@@ -274,6 +274,46 @@ def sec_gate():
     )
 
 
+STATS4 = tuple(n for n in LABEL if n != "hnsw_recall_k10_ef176_id")
+
+
+def layer_distance(recs, refs):
+    """Per real-style statistic, the mean over the layers of |value - mean of the reference
+    draws|, each value pooled over the layer's 8 heads as `kv_gate.compare_layers` pools it."""
+    from src.eval.kv_gate import compare_layers
+
+    per = compare_layers(recs, refs)["layers"]
+    out = {}
+    for n in STATS4:
+        vals = [per[L]["statistics"][n] for L in per]
+        check(
+            all(v["value"] is not None and v["mean"] is not None for v in vals),
+            f"{n} has a value at every layer",
+        )
+        out[n] = float(np.mean([abs(v["value"] - v["mean"]) for v in vals]))
+    return out
+
+
+def real_yardstick(refs):
+    """Per statistic, the largest layer distance that one reference draw has from the others."""
+    loo = [layer_distance(refs[i], refs[:i] + refs[i + 1 :]) for i in range(len(refs))]
+    return {n: max(x[n] for x in loo) for n in STATS4}
+
+
+def distance_table(named, yard):
+    """Rows of (label, distances) under real's yardstick; a tick marks a value within it."""
+    rows = [
+        ["real, largest of five leave-one-out values"]
+        + [f"{yard[n]:.3f}" for n in STATS4]
+    ]
+    for label, dist in named:
+        rows.append(
+            [label]
+            + [f"{dist[n]:.3f}" + (" ✓" if dist[n] <= yard[n] else "") for n in STATS4]
+        )
+    return table(["set"] + [LABEL[n] for n in STATS4], rows)
+
+
 def sec_layers():
     from src.eval.kv_gate import compare_layers
 
@@ -374,6 +414,36 @@ def sec_layers():
         )
     else:
         reading += " " + caution
+    # a distance with a yardstick, because the status table has none
+    recs = read_jsonl(HERE / "gate" / "distill.jsonl")
+    yard = real_yardstick(refs)
+    loo_inside = []
+    for i in range(len(refs)):
+        others = compare_layers(refs[i], refs[:i] + refs[i + 1 :])["layers"]
+        loo_inside.append(
+            sum(others[L]["statistics"][name]["status"] == "inside" for L in LAYERS)
+        )
+    final_books = read_json(HERE / "gate" / "capture_meta.json")["checkpoint_books"]
+    named = [
+        (
+            f"v2 seed {s}",
+            layer_distance(read_jsonl(SCOUT / "v2" / f"gate_s{s}.jsonl"), refs),
+        )
+        for s in (42, 1)
+    ]
+    if snap:
+        named.append(
+            (f"student at {early:,} books", layer_distance(read_jsonl(snap_p), refs))
+        )
+    mine = layer_distance(recs, refs)
+    named.append((f"student at {final_books:,} books", mine))
+    v2_best = {n: min(named[0][1][n], named[1][1][n]) for n in STATS4}
+    nearer = [LABEL[n] for n in STATS4 if mine[n] < v2_best[n]]
+    within = [LABEL[n] for n in STATS4 if mine[n] <= yard[n]]
+    dist_reading = (
+        f"Layer by layer the student is nearer to real than v2 at both of v2's seeds on: {', '.join(nearer) if nearer else 'none'}. "
+        f"It is within the spread of real's own draws on: {', '.join(within) if within else 'none'}."
+    )
     return (
         "<p>The gate pools the 96 corpora, so it does not say where the student differs from real. Here each statistic is pooled "
         "over the 8 KV heads of one layer and set against the range of the same value over the gate's five draws of real h "
@@ -384,7 +454,15 @@ def sec_layers():
         + img(fig, "gate statistics per layer")
         + table(["statistic"] + [f"L{L}" for L in LAYERS], rows)
         + f"<p>Layers out of 12, against real's range. {'; '.join(counts)}. Each layer has 8 corpora, and the GAN diagnostics "
-        "found per-layer HNSW values moving with retraining noise, so single layers are indicative only.</p>"
+        "found per-layer HNSW values moving with retraining noise, so single layers are indicative only. The range of five "
+        f"draws is also a narrow target: one of real's own draws is inside the range of the other four at {min(loo_inside)} to "
+        f"{max(loo_inside)} of the 12 layers for HNSW recall@10.</p>"
+        "<h3>Distance to real, layer by layer</h3>"
+        "<p>For a measure with a yardstick we take, per statistic, the mean over the 12 layers of |value - mean of real's five "
+        "draws|, and set it against the largest value that one of real's own draws has from the mean of the other four. "
+        "A tick marks a value within that.</p>"
+        + distance_table(named, yard)
+        + f"<p>{dist_reading}</p>"
         "<h3>HNSW recall@10 at L11, L15 and L43</h3>"
         "<p>Every GAN rung made HNSW search too easy at these three layers, and the surgery test on real h "
         "(<code>docs/results/scout-kv/v3-surgery/README.md</code>) found that the hardness there goes with the body hubs. "
@@ -730,8 +808,9 @@ def sec_cov():
 
 
 RESID = (
-    ("shuffled", "student + shuffled residual", "#1b9e77"),
-    ("gaussian", "student + Gaussian residual", "#7570b3"),
+    ("shuffled", "shuffled residual", "#1b9e77"),
+    ("gaussian", "Gaussian residual", "#7570b3"),
+    ("neighbour", "residual of a near prediction", "#e7298a"),
 )
 
 
@@ -739,14 +818,17 @@ def sec_residual():
     from src.eval.kv_gate import compare_layers
 
     d = HERE / "residual"
+    for m in ("shuffled", "gaussian"):
+        need(d / f"{m}_check.json")
+    present = [r for r in RESID if (d / f"{r[0]}_check.json").is_file()]
     by = lambda c: {s["statistic"]: s for s in c["statistics"]}  # noqa: E731
     real = by(read_json(HERE / "gate" / "real_seed0_check.json"))
     base = by(read_json(HERE / "snap1000" / "distill_check.json"))
     early = read_json(HERE / "snap1000" / "meta.json")["checkpoint_books"]
-    chk = {m: read_json(d / f"{m}_check.json") for m, _, _ in RESID}
-    for m, _, _ in RESID:
+    chk = {m: read_json(d / f"{m}_check.json") for m, _, _ in present}
+    for m, _, _ in present:
         check(chk[m]["n_records"] == 96, f"the {m} set covers all 96 corpora")
-    sets = {m: by(chk[m]) for m, _, _ in RESID}
+    sets = {m: by(chk[m]) for m, _, _ in present}
     strip = lambda r: {k: v for k, v in r.items() if k not in ("seconds", "source")}  # noqa: E731
     snap_recs = read_jsonl(HERE / "snap1000" / "distill.jsonl")
     sanity = read_jsonl(d / "student_L3.jsonl")
@@ -756,9 +838,8 @@ def sec_residual():
         == [strip(r) for r in snap_recs if r["layer"] == 3],
         "the diagnostic's path reproduces the student's own gate records at L3",
     )
-    rows = []
-    closer = {m: [] for m, _, _ in RESID}
-    edges = {m: [] for m, _, _ in RESID}
+    # pooled
+    rows, edges = [], {m: [] for m, _, _ in present}
     for name in LABEL:
         band, r = real[name]["band"], real[name]["value"]
         lo = "—" if band["min"] is None else f"{band['min']:g}"
@@ -769,7 +850,7 @@ def sec_residual():
             f3(r),
             f"{f3(base[name]['value'])} ({base[name]['status']})",
         ]
-        for m, _, _ in RESID:
+        for m, _, _ in present:
             v = sets[m][name]
             # as in section 1: within EDGE of a bound, except a recall of 1 against a floor
             near = any(
@@ -781,91 +862,108 @@ def sec_residual():
             row.append(
                 f"<b>{f3(v['value'])}</b> ({v['status']}{', at the edge' if near else ''})"
             )
-            if abs(v["value"] - r) < abs(base[name]["value"] - r):
-                closer[m].append(LABEL[name])
         rows.append(row)
-    passes = {
-        m: [LABEL[n] for n in LABEL if sets[m][n]["status"] == "pass"]
-        for m, _, _ in RESID
-    }
     fails = {
         m: [LABEL[n] for n in LABEL if sets[m][n]["status"] != "pass"]
-        for m, _, _ in RESID
+        for m, _, _ in present
     }
-    if not fails["shuffled"]:
-        reading = (
-            "The shuffled set passes all five bands. By the rule stated before the run, a generator that draws a residual "
-            "for each token without looking at its context would be enough on top of the student, provided that it reproduces "
-            "the residuals' distribution within each book and segment."
-        )
-    else:
-        reading = (
-            f"The shuffled set passes {len(passes['shuffled'])} of the five bands and fails {', '.join(fails['shuffled'])}. "
-            "By the rule stated before the run, the residual's relation to its context matters for the gate, so a generator "
-            "that draws a residual for each token without looking at its context would not be enough on top of this student."
-        )
-    if not fails["gaussian"]:
-        reading += (
-            " The Gaussian set passes all five as well, so within a book and segment the residual's mean and covariance "
-            "are enough for the gate."
-        )
-    else:
-        reading += (
-            f" The Gaussian set passes {len(passes['gaussian'])} of five and fails {', '.join(fails['gaussian'])}, so "
-            "the residual's mean and covariance within a book and segment are not enough for the gate."
-        )
-    for m, label, _ in RESID:
-        reading += (
-            f" Closer to real than the student alone, {label}: "
-            f"{', '.join(closer[m]) if closer[m] else 'none'}."
+    # layer by layer
+    refs = [read_jsonl(SCOUT / "reference" / f"seed{s}.jsonl") for s in range(5)]
+    yard = real_yardstick(refs)
+    dist = {"alone": layer_distance(snap_recs, refs)}
+    per = {}
+    for m, _, _ in present:
+        recs = read_jsonl(d / f"{m}.jsonl")
+        dist[m] = layer_distance(recs, refs)
+        per[m] = compare_layers(recs, refs)["layers"]
+    alone = compare_layers(snap_recs, refs)["layers"]
+    within = {
+        m: [LABEL[n] for n in STATS4 if dist[m][n] <= yard[n]] for m, _, _ in present
+    }
+    nearer = {
+        m: [LABEL[n] for n in STATS4 if dist[m][n] < dist["alone"][n]]
+        for m, _, _ in present
+    }
+    names_of = lambda xs: ", ".join(xs) if xs else "none"  # noqa: E731
+
+    def para(m, label, rule):
+        n_pass = len(LABEL) - len(fails[m])
+        t = (
+            f"<p><b>Student + {label}.</b> It passes {n_pass} of the five bands"
+            + (f" and fails {names_of(fails[m])}" if fails[m] else "")
+            + f". Layer by layer it is nearer to real than the student alone on: {names_of(nearer[m])}; "
+            f"within the spread of real's own draws on: {names_of(within[m])}."
         )
         if edges[m]:
-            reading += (
-                f" Within {EDGE} of a band edge in that set: {', '.join(edges[m])}."
-            )
-    best = max(len(passes[m]) for m, _, _ in RESID)
-    if best > V2_BEST_PASSES:
-        reading += (
-            f" The better of the two sets passes {best} bands and v2 at its better seed passes {V2_BEST_PASSES}. The sets "
-            "contain real residuals, so this is what a residual generator without context could reach at best, and not a "
-            "result for a generator."
-        )
-    # per layer, against the five draws of real
-    refs = [read_jsonl(SCOUT / "reference" / f"seed{s}.jsonl") for s in range(5)]
-    per = {
-        m: compare_layers(read_jsonl(d / f"{m}.jsonl"), refs)["layers"]
-        for m, _, _ in RESID
-    }
-    alone = compare_layers(snap_recs, refs)["layers"]
-    # the pooled HNSW recall against the same value layer by layer
+            t += f" Within {EDGE} of a band edge: {names_of(edges[m])}."
+        return t + " " + rule + "</p>"
+
     rec = "hnsw_recall_k10_ef176"
-    at = lambda src, L: src[L]["statistics"][rec]  # noqa: E731
-    n = {
-        k: sum(at(per["shuffled"], L)["status"] == k for L in LAYERS)
-        for k in ("above", "inside", "below")
-    }
-    n_alone = sum(at(alone, L)["status"] == "inside" for L in LAYERS)
-    by_layer = ""
-    if sets["shuffled"][rec]["status"] == "pass" and n["inside"] < n_alone:
-        by_layer = (
-            f"<p>The shuffled set's pooled HNSW recall is inside the band, but layer by layer it is inside real's range at "
-            f"{n['inside']} of the 12 layers, above it at {n['above']} and below it at {n['below']}; the student alone is "
-            f"inside at {n_alone}. The pooled value is a median over the 96 corpora, so here it is a median over layers that "
-            "are too easy and layers that are too hard, and not a match layer by layer."
+    a11, s11 = alone[11]["statistics"][rec], per["shuffled"][11]["statistics"][rec]
+    rule_s = (
+        "By the rule stated before the run the set fails the gate, so the residual's relation to its context matters: "
+        "a generator that draws a residual for each token without looking at its context would not be enough on top of "
+        "this student."
+        if fails["shuffled"]
+        else "By the rule stated before the run, a generator that draws a residual for each token without looking at its "
+        "context would be enough on top of this student."
+    )
+    if (
+        sets["shuffled"][rec]["status"] == "pass"
+        and dist["shuffled"][rec] > dist["alone"][rec]
+    ):
+        rule_s += (
+            " Its pooled HNSW recall is inside the band, but layer by layer it is further from real than the student "
+            "alone, so the pooled value is a median over layers that are too easy and layers that are too hard."
         )
-        a, b = at(alone, 11), at(per["shuffled"], 11)
-        if a["status"] == "inside" and b["status"] == "above":
-            by_layer += (
-                f" At L11 the student alone scores {a['value']:.3f} and the shuffled set {b['value']:.3f}, against "
-                f"{a['min']:.3f} to {a['max']:.3f} for real: adding residuals that belong to other tokens removes the "
-                "hardness that the student's h had there."
+        if a11["status"] == "inside" and s11["status"] == "above":
+            rule_s += (
+                f" At L11 the student alone scores {a11['value']:.3f} and this set {s11['value']:.3f}, against "
+                f"{a11['min']:.3f} to {a11['max']:.3f} for real: residuals that belong to other tokens remove the hardness "
+                "that the student's h had there."
             )
-        by_layer += "</p>"
-    names = [n for n in LABEL if n != "hnsw_recall_k10_ef176_id"]
+    rule_g = (
+        "The residual's mean and covariance within a book and segment are therefore not enough for the gate."
+        if fails["gaussian"]
+        else "Within a book and segment the residual's mean and covariance are therefore enough for the gate."
+    )
+    paras = para("shuffled", RESID[0][1], rule_s) + para(
+        "gaussian", RESID[1][1], rule_g
+    )
+    intro_n = ""
+    if "neighbour" in sets:
+        ok_bands = not fails["neighbour"]
+        ok_layers = len(within["neighbour"]) == len(STATS4)
+        if ok_bands and ok_layers:
+            rule_n = (
+                "By the rule fixed before its run, a residual generator conditioned on the student's output is enough: "
+                "the set passes all five bands and is within real's own spread on all four statistics layer by layer."
+            )
+        elif ok_bands or ok_layers:
+            rule_n = "By the rule fixed before its run this is a partial result: " + (
+                "the set passes all five bands but is not within real's own spread on every statistic layer by layer."
+                if ok_bands
+                else "the set is within real's own spread layer by layer but does not pass all five bands."
+            )
+        else:
+            rule_n = (
+                "By the rule fixed before its run, conditioning the residual on the student's output is not enough: the "
+                "set neither passes all five bands nor is within real's own spread on every statistic layer by layer."
+            )
+        n11 = per["neighbour"][11]["statistics"][rec]
+        rule_n += f" At L11 its HNSW recall is {n11['value']:.3f} ({n11['status']} real's range)."
+        paras += para("neighbour", RESID[2][1], rule_n)
+        intro_n = (
+            "<li><b>residual of a near prediction</b>: each token gets the real residual of one of the 10 nearest other "
+            "tokens of its book and segment, by distance between student rows, drawn uniformly. The residual then depends "
+            "on the token only through the student's output, so this set is what a residual generator conditioned on the "
+            "student's output could reach at best. We added it after the first two results.</li>"
+        )
+    # figure
     num = lambda v: np.nan if v is None else v  # noqa: E731
     x = np.arange(len(LAYERS))
-    fig, axes = plt.subplots(1, len(names), figsize=(4.2 * len(names), 3.4))
-    for ax, name in zip(axes, names):
+    fig, axes = plt.subplots(1, len(STATS4), figsize=(4.2 * len(STATS4), 3.4))
+    for ax, name in zip(axes, STATS4):
         st = [alone[L]["statistics"][name] for L in LAYERS]
         ax.fill_between(
             x,
@@ -882,70 +980,58 @@ def sec_residual():
             color="#d95f02",
             label="student alone",
         )
-        for m, label, colour in RESID:
+        for m, label, colour in present:
             vals = [per[m][L]["statistics"][name] for L in LAYERS]
             ax.plot(
-                x, [num(t["value"]) for t in vals], "o", ms=4, color=colour, label=label
+                x,
+                [num(t["value"]) for t in vals],
+                "o",
+                ms=4,
+                color=colour,
+                label=f"+ {label}",
             )
         ax.set_xticks(x, [str(L) for L in LAYERS])
         ax.set_xlabel("global layer")
         ax.set_title(LABEL[name], fontsize=10)
     axes[0].legend(fontsize=7)
-    inside_rows = []
-    for name in names:
-        row = [
-            LABEL[name],
-            str(
-                sum(alone[L]["statistics"][name]["status"] == "inside" for L in LAYERS)
-            ),
-        ]
-        for m, _, _ in RESID:
-            row.append(
-                str(
-                    sum(
-                        per[m][L]["statistics"][name]["status"] == "inside"
-                        for L in LAYERS
-                    )
-                )
-            )
-        inside_rows.append(row)
     return (
         "<p>Real h is the student's prediction plus a residual, h = h_hat + r. Sections 1 to 3 show that h_hat alone is too easy "
-        "to search and has no hubs, so the question for a next generator is what r has to contain. Here we give r back in two "
+        "to search and has no hubs, so the question for a next generator is what r has to contain. Here we give r back in "
         f"reduced forms, on the h of the {early:,}-book copy, and measure each through the gate "
-        "(<code>src/distill/residual.py</code>, seed 0):</p>"
-        "<ul><li><b>shuffled</b>: each token gets the real residual of another token of the same book and the same segment "
-        "(body or tail). Every residual vector stays whole, so the residuals keep their distribution and lose their relation "
-        "to the token they are added to.</li>"
-        "<li><b>Gaussian</b>: each token gets a Gaussian draw with the mean and covariance of the real residuals of its book and "
-        "segment, which also removes everything in r beyond its covariance.</li></ul>"
-        "<p>The rule, stated before the run: if the shuffled set passes the gate, a per-token residual generator on top of the "
-        "student is enough; if it fails, the residual's dependence on context matters. Both sets use real residuals of the "
-        "books they are scored on, so they are an upper bound on what a generator of r could reach, not a generator.</p>"
+        "(<code>src/distill/residual.py</code>, seed 0). This diagnostic is not in the design; we added it after the first "
+        "gate result.</p>"
+        "<ul><li><b>shuffled residual</b>: each token gets the real residual of another token of the same book and the same "
+        "segment (body or tail). Every residual vector stays whole, so the residuals keep their distribution and lose their "
+        "relation to the token they are added to.</li>"
+        "<li><b>Gaussian residual</b>: each token gets a Gaussian draw with the mean and covariance of the real residuals of "
+        "its book and segment, which also removes everything in r beyond its covariance.</li>"
+        + intro_n
+        + "</ul>"
+        "<p>The rule for the first two sets, stated before their run: if the shuffled set passes the gate, a per-token residual "
+        "generator on top of the student is enough; if it fails, the residual's dependence on context matters. All sets use "
+        "real residuals of the books they are scored on, so each is an upper bound on what a generator of r could reach, and "
+        "not a generator.</p>"
         + table(
             [
                 "statistic",
                 "band",
                 "real, this capture",
                 f"student alone ({early:,} books)",
-                "student + shuffled residual",
-                "student + Gaussian residual",
-            ],
+            ]
+            + [f"+ {label}" for _, label, _ in present],
             rows,
         )
-        + f"<p>{reading} This is one draw of each set and one student checkpoint.</p>"
-        + img(fig, "residual sets per layer")
-        + "<p>Layers, out of 12, at which each statistic is inside the range of real's five draws:</p>"
-        + table(
-            [
-                "statistic",
-                "student alone",
-                "student + shuffled residual",
-                "student + Gaussian residual",
-            ],
-            inside_rows,
+        + paras
+        + "<p>Each set is one draw, on one student checkpoint.</p>"
+        + "<h3>Distance to real, layer by layer</h3>"
+        "<p>Mean over the 12 layers of |value - mean of real's five draws|, as in section 2. A tick marks a value within "
+        "the largest distance that one of real's own draws has from the other four.</p>"
+        + distance_table(
+            [(f"student alone ({early:,} books)", dist["alone"])]
+            + [(f"student + {label}", dist[m]) for m, label, _ in present],
+            yard,
         )
-        + by_layer
+        + img(fig, "residual sets per layer")
         + "<p>As a check of the diagnostic's path through the gate, the student's h alone gives the same records at L3 as "
         "<code>kv_gate measure-real</code> gave on the student's capture (all fields except the label and the time).</p>"
     )

@@ -130,18 +130,38 @@ Each task: failing test, implementation, passing test, `ruff`, commit.
 ### Task 8: evaluation (written while the main run trains)
 - `write_h`, `evaluate`, the covariance comparison, the gate, the report, the checkpoint transfer.
 
-## State on 2026-12-18, 12:25 UTC
+## State on 2026-12-18, 13:00 UTC
 
-- Tasks 1-6 and the code of Task 8 are written, tested and pushed (`make check`: 1438 passed,
-  1 skipped, MEASURED). Mutation checks: 20 mutations across the new modules, all caught after
-  two tests were added (RoPE on queries only; a selection that always overwrites).
-- Task 7 has not run. The box (`tig-gpu-vast`) refused SSH from 12:12 UTC: the host answers
-  ping, port 40330 is closed. The last thing seen on it was the v1 retrain at L15 (started
-  11:38) and the PG-19 train download in progress (PID 19695, to `/workspace/data/pg19-train`).
-- Not measured, because they need the card: the student's peak memory and seconds per step at
-  32,768 tokens (Review Focus 5), the pinned buffer's allocation time, and the teacher's
-  agreement with the capture. The student-only smoke is `scripts/kv/smoke_distill_student.py`:
-  it runs `distill_backward` on random targets at the real sizes, without Scout.
-- When the box is back: clone or fetch branch `scout-kv-distill` into `/workspace/wgan-distill`,
-  run `scripts/kv/smoke_distill_student.py`, then `pilot.yaml`, then size `training.n_books` in `main.yaml`
-  from the pilot's seconds per book.
+Tasks 1-6 and the code of Task 8 are written, tested and pushed. The box refused SSH from
+12:12 to 12:31 UTC (stopped and started: the filesystem survived, every process died, including
+the v1 retrain during L15).
+
+### Measured on the box
+
+| what | value | how |
+|---|---|---|
+| student step, 32,768 tokens | 0.30 s, peak 23.1 GiB | `scripts/kv/smoke_distill_student.py`, 12:33 UTC |
+| pinned slot: allocate + fill / fill only | 1.4 s / 0.07 s | same |
+| book to the card from pinned RAM (4 GB) | 0.07 s | same |
+| teacher h on book 0 against the capture | relative error 0.0 at all 12 layers | first pilot's start-up check |
+| GPU peak with teacher and student | 225.7 GiB of 268.6 | first pilot, `train_log.jsonl` |
+| seconds per teacher book (4 student steps) | 7.5 s, 6.3 s of it teacher and slot allocation | first pilot |
+| real body hubness, books 0-11 | L11 31.8, L15 45.3, L43 55.5 | first pilot |
+| mean predictor's whitened loss | 0.25 (L3) to 0.52, 0.468 averaged | `Whitening.mean_predictor_loss` on the saved statistics |
+| first pilot, validation loss at 0 / 25 / 50 / 75 books | 2.61 / 0.685 / 0.500 / 0.491 | first pilot (zero bias, random readout weights) |
+
+### Changes made after the first pilot and the branch review
+
+| found | change |
+|---|---|
+| After 240 steps the student was still above the mean predictor (0.491 against 0.468), and plain R2 was negative at every layer. Real h has a mean with entries above 100. | The readouts start at the mean: zero weights, bias along mean / norm weight (`Student.init_readout_at_mean`). |
+| Review: TF32 was on process-wide and Scout computes RoPE angles with a float32 matmul. Measured: the teacher's h was bit-identical to the capture with the flag on, so it does not bite on this box. | Kept as a precaution: TF32 is on only around the student's step and evaluation (`tf32`). |
+| Review: slots were allocated on first use, so a host that cannot hold or pin the buffer would fail after an hour. Process RSS in the first pilot is consistent with about 4 GiB per pinned 3.75 GiB slot. | All slots are allocated before the first teacher book; the memory check counts a pinned slot at the next power of two. |
+| Review: `readout_bias` has two dimensions, so the by-dimension init drew it at random. | It starts at zero (or at the mean, above). |
+
+### Open
+
+- The second pilot (mean start, review fixes) and the main run.
+- The v1 retrain is not restarted: L11 finished, L15 stopped after its 20,000-step checkpoint,
+  L43 never started (`/workspace/wgan-synthetic/runs/scout_kv/v1/`). It needs the card lock, so
+  it has to run before or after the main run, not beside it.

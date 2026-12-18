@@ -132,6 +132,7 @@ Kept outside git, on the laptop under `~/TIG/wgan-synthetic/runs/scout_kv/distil
 | `main/best_student.pt` (1.08 GB, the selected checkpoint) | `7ac605b76495de3de9cd4d03997eed1d5bb40fd1e3cf3cb1eb3b2d54c5d6fd6c` |
 | `main/cov.npz` (1.15 MB, with block and correlation matrices) | `a2c0241f45120c314c1c52dddc315332c2166f655d86099d2053ec5f261e1e55` |
 | `main-snap1000/cov.npz` | `a4510b43f315d2165a8a381111e7b5e700ad31f2cdba35145458e01999f386d3` |
+| `main-snap1000/best_student.pt` (1.08 GB, the 1,000-book copy the residual sets used) | `fca16e8a6ec243a0d21b96fdfb1983f09677dbdc86c1385bd168402493cf683b` |
 | `whitening.pt` (1.26 GB: mean, principal axes and variances of real `h` at the 12 layers, books 0-11) | `f26a0748a8ac86f1caa3d8b0be305f9fa7532e1bcf0df713e37d4ca0180f2018` |
 
 The checkpoint was trained with that whitening file; its sha256 is also in
@@ -141,8 +142,7 @@ spec has it.
 ## Not measured
 
 - A second training seed. Every statement about single layers rests on one run.
-- The residual sets on the 2,000-book checkpoint; they used the 1,000-book copy, whose
-  checkpoint (sha256 `fca16e8a...`) was not kept.
+- The residual sets on the 2,000-book checkpoint; they used the 1,000-book copy.
 - A second draw of any residual set, and a second student checkpoint or training seed for them.
 - A generator of the residual. The sets above use real residuals; whether a model can learn the
   residual given the student's output is untested.

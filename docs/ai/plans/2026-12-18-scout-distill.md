@@ -390,7 +390,9 @@ Everything below is MEASURED today; files and times are in the claim table of
 
 - Distillation: the selected checkpoint (`~/TIG/wgan-synthetic/runs/scout_kv/distill/main/`,
   sha256 `7ac605b7...`), both full `cov.npz` files and the logs. The 1,000-book checkpoint was
-  deleted from the laptop to make room and went with the box.
+  deleted from the laptop at 19:33 UTC to make room and fetched again at 21:18 UTC, once there
+  was room (`main-snap1000/best_student.pt`, sha256 `fca16e8a...`). This retracts "went with
+  the box" in an earlier version of this section.
 - v1 (todo 74e880): `best_generator.pt` for L11, L15 and L43 with their configs and metadata,
   the body covariance output of the earlier session's script and a tail variant we added
   (`~/TIG/wgan-synthetic/runs/scout_kv/v1/`). All hashes matched.
@@ -398,7 +400,7 @@ Everything below is MEASURED today; files and times are in the claim table of
   holds real `h`'s mean, principal axes and variances at the 12 layers and cannot be rebuilt
   without the capture.
 - The laptop's disk had 1.9 GB free at 20:24 UTC, 5.1 GB at 21:03 (other use of the laptop
-  moved it) and 3.8 GB after the whitening file.
+  moved it), 3.8 GB after the whitening file and 2.8 GB after the 1,000-book checkpoint.
 
 ### Corrections made on the way
 

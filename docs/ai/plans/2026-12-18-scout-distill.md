@@ -265,3 +265,42 @@ gate on student `h`; none of them needed a change. Results are in
   `docs/datasets/scout_kv.md`.
 - The laptop's disk has 3.8 GB free, so the 1,000-book checkpoint is deleted once the final one
   is verified, to leave room for the v1 generators (0.66 GB per layer).
+
+## Residual diagnostic (added 2026-12-18, approved by the owner at 17:40 and 18:44 UTC)
+
+Not in the spec. Real `h` is the student's prediction plus a residual, and the student's `h`
+alone fails the gate, so we give the residual back in reduced forms and measure each through
+the gate (`src/distill/residual.py`, on the 1,000-book copy's `h`, books 12-19, seed 0).
+`shuffled` and `gaussian` ran 17:48-18:40 UTC; results are in
+`docs/results/scout-kv/distill/residual/`.
+
+### Rule for the third set, `neighbour`, fixed at 18:50 UTC before its run
+
+`neighbour` gives each token the real residual of one of the 10 nearest other tokens of its book
+and segment, by distance between student rows.
+
+- Pooled: the gate's five bands.
+- Layer by layer: for each of the four real-style statistics, the mean over the 12 layers of
+  |value - mean of real's five draws| (`kv_gate.compare_layers`). The yardstick is the largest
+  value that one of real's five draws scores against the mean of the other four (MEASURED
+  18:46 UTC from `docs/results/scout-kv/reference/`).
+
+| | HNSW reach | HNSW recall@10 | IVF scan ratio | IVF recall@128 |
+|---|---|---|---|---|
+| real, largest of five leave-one-out values | 0.112 | 0.053 | 0.144 | 0.021 |
+| student alone (1,000 books) | 0.181 | 0.098 | 0.469 | 0.051 |
+| student + shuffled residual | 0.312 | 0.136 | 0.465 | 0.049 |
+| student + Gaussian residual | 0.396 | 0.118 | 0.382 | 0.044 |
+| v2 seed 42 / seed 1 | 0.265 / 0.254 | 0.119 / 0.112 | 0.430 / 0.438 | 0.042 / 0.040 |
+
+- Reading: a residual generator conditioned on the student's output is enough if the set passes
+  all five bands and is within real's yardstick on all four statistics. If only one of the two
+  holds we report it as partial and say which. Otherwise conditioning on the student's output is
+  not enough.
+
+Correction to what was reported at 18:44 UTC: "the shuffled set is inside real's range at 1 of
+12 layers, the student alone at 4" is true but was given without a yardstick. One of real's own
+draws is inside the range of the other four at 3 to 11 layers for HNSW recall, so the count is a
+weak measure. The table above replaces it: layer by layer the shuffled set is further from real
+than the student alone on both HNSW statistics, and the student alone is about twice real's
+draw-to-draw spread.

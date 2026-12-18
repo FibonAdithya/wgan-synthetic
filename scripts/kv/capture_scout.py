@@ -16,7 +16,8 @@ existing top-level meta.json; it checks that the new run is compatible with it i
 
 The model runs unquantized in bf16, held in CPU RAM and streamed to the GPU per module by
 accelerate. Heavy imports (torch, transformers, ...) happen in main() so the pure helpers
-can be imported and tested without them.
+can be imported and tested without them. The hooks are in src/kv/scout_teacher.py, shared
+with the distillation trainer.
 """
 
 import argparse
@@ -27,7 +28,18 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
-TOKEN_CHUNK = 4096
+# Run as a script, sys.path[0] is scripts/kv; the hook code lives in src.kv.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from src.kv.scout_teacher import (  # noqa: E402
+    CAP,
+    GLOBAL_LAYERS,
+    TOKEN_CHUNK,  # noqa: F401  (re-exported: the capture's chunk size)
+    h_hook,
+    install_patches,
+    read_tensor,
+)
+
 REL_ERR_LIMIT = 2e-2  # bf16 rounding is ~4e-3; a wrong formula or layer is off by >5e-2
 META_COMPAT_KEYS = ("global_layers", "attn_scale", "floor_scale", "gqa")
 
@@ -68,63 +80,6 @@ def planned_dirs(out_dir: Path, books: Sequence[int]) -> list[Path]:
                 f"{d} already exists; refusing to overwrite book data"
             )
     return dirs
-
-
-GLOBAL_LAYERS: list[int] = []
-CAP = {"on": False, "q": {}, "k": {}, "h": {}}
-
-
-def install_patches():
-    """Experts chunking patch and the SDPA capture registration (need transformers)."""
-    import torch
-    from transformers import AttentionInterface
-    from transformers.integrations.sdpa_attention import sdpa_attention_forward
-    from transformers.models.llama4 import modeling_llama4 as M
-
-    def chunked_experts_forward(self, hidden_states):
-        """Llama4TextExperts.forward, token-chunked. Experts are per-token, so this is exact."""
-        n_exp = self.gate_up_proj.shape[0]
-        hs = hidden_states.view(n_exp, -1, self.hidden_size)
-        out = torch.empty_like(hs)
-        for s in range(0, hs.shape[1], TOKEN_CHUNK):
-            gate, up = torch.bmm(hs[:, s : s + TOKEN_CHUNK], self.gate_up_proj).chunk(
-                2, dim=-1
-            )
-            out[:, s : s + TOKEN_CHUNK] = torch.bmm(
-                up * self.act_fn(gate), self.down_proj
-            )
-        return out.view(-1, self.hidden_size)
-
-    M.Llama4TextExperts.forward = (
-        chunked_experts_forward  # before load, so accelerate wraps it
-    )
-
-    def capture_sdpa(module, query, key, value, attention_mask, **kw):
-        if CAP["on"] and module.layer_idx in GLOBAL_LAYERS:
-            CAP["q"][module.layer_idx] = (
-                query[0].transpose(0, 1).contiguous()
-            )  # (T, n_q, d)
-            CAP["k"][module.layer_idx] = (
-                key[0].transpose(0, 1).contiguous()
-            )  # (T, n_kv, d)
-        return sdpa_attention_forward(module, query, key, value, attention_mask, **kw)
-
-    AttentionInterface.register("capture_sdpa", capture_sdpa)
-
-
-def h_hook(layer_idx):
-    def hook(_module, _args, kwargs):
-        if CAP["on"]:
-            CAP["h"][layer_idx] = kwargs["hidden_states"][0].detach()
-
-    return hook
-
-
-def read_tensor(model_dir: Path, weight_map: dict, name: str):
-    from safetensors import safe_open
-
-    with safe_open(model_dir / weight_map[name], "pt") as f:
-        return f.get_tensor(name)
 
 
 def verify(cfg, weights, h, q, k, positions):

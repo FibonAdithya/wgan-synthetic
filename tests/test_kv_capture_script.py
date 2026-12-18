@@ -48,3 +48,45 @@ def test_meta_compat():
         cs.check_meta_compatible(m, dict(m, attn_scale=0.2))
     with pytest.raises(ValueError, match="global_layers"):
         cs.check_meta_compatible(m, dict(m, global_layers=[3]))
+
+
+def test_hook_code_is_shared_with_the_teacher_module():
+    """Catches a copy left in the script: the trainer and the capture must fill and
+    read the same CAP and GLOBAL_LAYERS objects."""
+    from src.kv import scout_teacher as st
+
+    assert cs.CAP is st.CAP and cs.GLOBAL_LAYERS is st.GLOBAL_LAYERS
+    assert cs.install_patches is st.install_patches and cs.h_hook is st.h_hook
+    assert cs.read_tensor is st.read_tensor and cs.TOKEN_CHUNK == 4096
+    assert st.CAP["qk"] is True  # the capture's default: store q and k
+
+
+def test_h_hook_stores_only_while_capturing():
+    from src.kv import scout_teacher as st
+
+    class H:
+        def detach(self):
+            return "h"
+
+    hook = st.h_hook(7)
+    st.CAP.update(on=False, h={})
+    hook(None, (), {"hidden_states": [H()]})
+    assert st.CAP["h"] == {}
+    st.CAP.update(on=True)
+    try:
+        hook(None, (), {"hidden_states": [H()]})
+        assert st.CAP["h"] == {7: "h"}
+    finally:
+        st.CAP.update(on=False, h={})
+
+
+def test_teacher_module_imports_without_torch():
+    import subprocess
+    import sys
+
+    code = (
+        "import sys; import src.kv.scout_teacher; "
+        "assert 'torch' not in sys.modules and 'transformers' not in sys.modules"
+    )
+    root = Path(__file__).parent.parent
+    subprocess.run([sys.executable, "-c", code], check=True, cwd=root)

@@ -105,3 +105,23 @@ def test_write_then_read_round_trips_bf16_exact_values(tmp_path):
     np.testing.assert_array_equal(
         read_safetensor(tmp_path / "b.safetensors", "h"), [[1.0, 1 + 2**-6]]
     )
+
+
+def test_read_bf16_tensor_matches_read_safetensor(tmp_path):
+    """Catches a wrong offset or byte order in the in-place reader."""
+    import torch
+
+    from src.data.kv_capture import (
+        read_bf16_tensor,
+        read_safetensor,
+        write_bf16_safetensor,
+    )
+
+    x = np.random.default_rng(0).normal(size=(7, 5)).astype(np.float32)
+    write_bf16_safetensor(tmp_path / "h.safetensors", "h", x)
+    got = read_bf16_tensor(tmp_path / "h.safetensors", "h")
+    assert got.dtype == torch.bfloat16 and got.shape == (7, 5)
+    want = read_safetensor(tmp_path / "h.safetensors", "h")
+    assert np.array_equal(got.float().numpy(), want)
+    with pytest.raises(KeyError):
+        read_bf16_tensor(tmp_path / "h.safetensors", "k")

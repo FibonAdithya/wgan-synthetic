@@ -58,6 +58,32 @@ def read_safetensor(path: Path, name: str) -> np.ndarray:
     return out.reshape(shape).astype(np.float32, copy=False)
 
 
+def read_bf16_tensor(path: Path, name: str) -> torch.Tensor:
+    """A BF16 tensor read straight into a bf16 torch tensor, with no float32 copy.
+
+    `read_safetensor` widens to float32 through numpy, which takes seconds per book;
+    this reads the bytes in place, so loading 12 books of 12 layers is disk-bound.
+    """
+    with open(path, "rb") as f:
+        header, base = _header(f)
+        if name not in header:
+            raise KeyError(f"{name} not in {path}")
+        meta = header[name]
+        if meta["dtype"] != "BF16":
+            raise ValueError(f"{path}:{name} has dtype {meta['dtype']}, not BF16")
+        start, end = meta["data_offsets"]
+        out = torch.empty(meta["shape"], dtype=torch.bfloat16)
+        buf = memoryview(out.view(torch.int16).numpy()).cast("B")
+        if end - start != len(buf):
+            raise ValueError(
+                f"{path}:{name} holds {end - start} bytes, shape needs {len(buf)}"
+            )
+        f.seek(base + start)
+        if f.readinto(buf) != len(buf):
+            raise ValueError(f"{path}:{name} is truncated")
+    return out
+
+
 def write_bf16_safetensor(path: Path, name: str, arr: np.ndarray) -> None:
     a = np.ascontiguousarray(arr, dtype=np.float32).view(np.uint32)
     rounded = ((a + 0x7FFF + ((a >> 16) & 1)) >> 16).astype("<u2")

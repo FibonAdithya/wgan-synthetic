@@ -1,0 +1,81 @@
+seed: 0
+device: cuda:0
+output_dir: runs/scout_kv/distill/main
+teacher:
+  model_dir: /workspace/models/scout
+  gpu_weights: 250GiB
+data:
+  train_parquet_dir: /workspace/data/pg19-train/data
+  dataset: emozilla/pg19
+  dataset_revision: d2f3c93e25bc848bd62bec2aa27a6bec14f4faf4
+  capture_dir: /workspace/kv/capture
+  capture_parquet: /workspace/data/pg19-test/data/test-00000-of-00001-29a571947c0b5ccc.parquet
+  val_books:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+  - 10
+  - 11
+  test_books:
+  - 12
+  - 13
+  - 14
+  - 15
+  - 16
+  - 17
+  - 18
+  - 19
+  layers:
+  - 3
+  - 7
+  - 11
+  - 15
+  - 19
+  - 23
+  - 27
+  - 31
+  - 35
+  - 39
+  - 43
+  - 47
+  ctx: 32768
+  n_sink: 1
+  n_tail: 1024
+model:
+  d_model: 2048
+  n_heads: 16
+  n_blocks: 2
+  mlp_hidden: 8192
+loss:
+  floor_index: 1024
+  plain_weight: 0.5
+  whitening_path: /workspace/kv/distill/whitening.pt
+training:
+  n_books: 2000
+  steps_per_book: 4
+  buffer_books: 128
+  warm_books: 16
+  pin_memory: true
+  lr: 0.0003
+  betas:
+  - 0.9
+  - 0.95
+  warmup_steps: 500
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_every_books: 250
+  log_every_steps: 50
+  hub_layers:
+  - 11
+  - 15
+  - 43
+  hub_rows: 20000
+  hub_seed: 42
+  gpu_lock_timeout_s: 7200

@@ -1,0 +1,75 @@
+% The NYTimes set critic, drawn as one architecture. Self-contained: \input
+% this file anywhere in a document body and it draws Figure "NYTimes critic".
+%
+% The host preamble needs only these, all standard:
+%
+%   \usepackage{amsmath,amssymb}
+%   \usepackage{xcolor}
+%   \usepackage{graphicx}                      % for \resizebox
+%   \usepackage{tikz}
+%   \usetikzlibrary{positioning,arrows.meta,calc}
+%
+% Colours and styles are defined INSIDE the figure environment, which is a
+% group, so they are local to this figure. Same palette as tikz_sift_gen.tex
+% and tikz_nyt_gen.tex.
+%
+% Grey: the per-vector MLP head the base WGAN's critic already is.
+% Blue: the EdgeConv path added in front of it.
+% Source: src/models/critic.py SetNeighbourhoodCritic; configs/nytimes/v3.yaml
+% (critic_k 20, critic_edge_dim 128, critic_edge_pool max).
+\begin{figure}[t]
+\centering
+
+% --- local styles ----------------------------------------------------------
+\definecolor{blk}{HTML}{EFEEEA}
+\definecolor{blkline}{HTML}{8A8983}
+\definecolor{new}{HTML}{DCE9F8}
+\definecolor{newline}{HTML}{2A78D6}
+\tikzset{
+  >={Stealth[length=4pt]},
+  every node/.style={font=\scriptsize},
+  box/.style={draw=blkline, fill=blk, rounded corners=2pt, minimum height=5.5mm, inner xsep=3pt, align=center},
+  nbox/.style={box, draw=newline, fill=new, line width=0.7pt},
+  var/.style={inner sep=1.5pt},
+  op/.style={draw=blkline, circle, inner sep=0.5pt, minimum size=4.2mm, fill=white},
+  flow/.style={->, draw=blkline, line width=0.5pt},
+  nflow/.style={->, draw=newline, line width=0.7pt},
+  lab/.style={font=\tiny, text=blkline},
+}
+
+% --- the diagram -----------------------------------------------------------
+% Shrinks to fit a narrow column; never enlarged beyond its natural size.
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tikzpicture}
+  % inputs
+  \node[var] (X) at (-1.4, -1.0) {batch $X$};
+  \node[var] (x) at (-1.4, 0) {$x_i$};
+  % neighbourhood path
+  \node[nbox] (knn) at (0.8, -1.0) {20 nearest rows\\$j \in \mathrm{kNN}_X(i)$};
+  \node[nbox] (edge) at (3.5, -1.0) {$[\,x_i,\ x_j - x_i\,]$\\one per neighbour};
+  \node[nbox] (emlp) at (6.4, -1.0) {edge MLP\\$2d \to 128 \to 128$\\LReLU};
+  \node[nbox] (pool) at (8.9, -1.0) {max over $j$\\per channel};
+  % head
+  \node[op] (cat) at (8.9, 0) {$\Vert$};
+  \node[box] (mlp) at (11.0, 0) {MLP head\\1024, 512, 256};
+  \node[var] (s) at (12.9, 0) {$D(x_i; X)$};
+
+  \draw[nflow] (X) -- (knn);
+  \draw[flow] (x) -- (cat);
+  \draw[nflow] (knn) -- (edge); \draw[nflow] (edge) -- node[lab, above] {20 edges} (emlp);
+  \draw[nflow] (emlp) -- (pool);
+  \draw[nflow] (pool) -- node[lab, left] {$a_i \in \mathbb{R}^{128}$} (cat);
+  \draw[flow] (cat) -- node[lab, above] {$d{+}128$} (mlp);
+  \draw[flow] (mlp) -- (s);
+\end{tikzpicture}}
+
+\caption{The NYTimes set critic. Grey is the per-vector MLP head the base
+WGAN's critic already is. Blue is the path added in front of it: each row's
+20 nearest rows in the batch are found, each neighbour contributes the pair
+$[x_i, x_j - x_i]$, a shared edge MLP maps every pair to 128 features, and
+the maximum over neighbours is taken per feature. The result $a_i$ is
+concatenated with $x_i$ before the head. Neighbours are chosen by distance,
+but no distance is an input, and gradients flow through the neighbours $x_j$
+as well as through $x_i$.}
+\label{fig:nyt-critic}
+\end{figure}

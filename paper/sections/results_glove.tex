@@ -1,0 +1,46 @@
+\section{Results: GloVe}
+\label{sec:res-glove}
+
+GloVe has one trained rung, the plain WGAN-GP \rung{0}, run with five
+training seeds (42--46) for 30k steps each. Each run was sampled at one fixed
+sampling seed, and all five were measured with the real corpus in one report.
+
+\begin{table}[t]
+\centering\small
+\input{tables/tab_glove_v0}
+\caption{GloVe \rung{0} across five training seeds against one real draw,
+with the range across eight independent real draws for comparison.}
+\label{tab:glove-v0}
+\end{table}
+
+\rung{0} misses real GloVe on all four statistics, each in the direction
+that makes the corpus easier to search (Table~\ref{tab:glove-v0}). LID is
+about half the real value, relative contrast is too high, and hubness skew
+and IVF Gini are too low. This is the result the corpus's structure
+predicts. Word frequency produces a density gradient, and the gradient
+produces hubs. An MLP generator trained with a Wasserstein objective
+spreads its mass more evenly than that, so neighbours stand out more and
+fewer points dominate neighbour lists.
+
+How far these misses are from noise depends on the floor used. Against the
+training-seed spread, the gaps range from 3.9 seed spreads (relative
+contrast) to 15 (hubness skew).
+% src: docs/datasets/glove_v0_noise_floor.json distance_in_spreads
+For LID,
+contrast and IVF Gini, the real-draw spread is also small, and the verdict
+is the same. For hubness skew it is not. The five \rung{0} seeds span
+1.54--1.80. The eight real draws span \gloveHubMin--\gloveHubMax. The two
+ranges do not overlap, so a band covering the real range would still reject
+\rung{0}. But the gap between the ranges is only a third of the real range's
+width. A later rung that closed most of the hubness gap would land inside
+the real range and could not be told apart from a redraw of real data. This
+is why \S\ref{sec:noise-glove} replaces hubness skew with the hub Gini
+coefficient, which separates real from \rung{0} by \gloveHubGiniSepTwentyK{}
+range widths at the locked $N$.
+% src: docs/datasets/glove.md "Hubness skew is coarse, not useless" (0.342 of range)
+
+\pending{GloVe \rung{1}. No design or trained run is committed. The
+starting facts are that hubs in real GloVe are associated with short raw
+norms and with alignment to a shared mean direction. Both come from a probe
+run on 2026-09-16 that is not yet committed, and both need a committed
+artefact before they appear here as results.}

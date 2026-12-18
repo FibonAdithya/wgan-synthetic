@@ -1,0 +1,351 @@
+\section{Generators and critics}
+\label{sec:generators}
+
+\subsection{Ladders}
+
+Each corpus has its own sequence of models, numbered from \rung{0}. We call
+each model a rung. Each rung changes one thing from the rung below it, so a
+difference in the gate statistics can be attributed to that change. Rung
+numbers are local to a corpus: SIFT \rung{2} and NYTimes \rung{2} are
+unrelated. Training length is a separate axis from the rung and is always
+stated. Table~\ref{tab:ladder} lists what each rung changes.
+Table~\ref{tab:arch} gives the resulting architecture and parameter count,
+obtained by building each rung's networks from its configuration file.
+Figures~\ref{fig:generators} and~\ref{fig:critics} show the blocks.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lll}
+\toprule
+Corpus & Rung & Change from the rung above \\
+\midrule
+All & \rung{0} & WGAN-GP, MLP generator and critic, L2-normalised output \\
+\addlinespace
+SIFT & \rung{1} & generator weight EMA, decay 0.999 \\
+ & \rung{1.5} & pairwise-distance regulariser $\mathcal{R}_\mathrm{dist}$, $\alpha = 0.1$ \\
+ & \rung{2} & gated generator: exact zeros \\
+ & \rung{3} & structured gate: over-dispersed, spatially correlated zeros \\
+ & \rung{4} & local log-ratio regulariser $\mathcal{R}_\mathrm{LR}$, $\alpha = 0.015$ \\
+\addlinespace
+NYTimes & \rung{1} & linear skip path; checkpoint selection by Eq.~\eqref{eq:select} \\
+ & \rung{2} & neighbourhood-profile critic; zero rows dropped \\
+ & \rung{2b} & \rung{2} with neighbours drawn from a 16{,}384-row bank \\
+ & \rung{2c} & \rung{2} with a learned set critic (EdgeConv) \\
+ & \rung{3} & spherical generator, constant angle (job submitted; no results) \\
+\addlinespace
+GloVe & \rung{1} & not yet designed \\
+\bottomrule
+\end{tabular}
+\caption{The rungs discussed in this paper. \rung{2b} and \rung{2c} are
+alternatives to \rung{2}, not successors to each other.}
+\label{tab:ladder}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\input{tables/tab_arch}
+\caption{Architecture per rung. $|\theta_G|$ and $|\theta_D|$ are trainable
+parameter counts from networks built with each rung's configuration file.
+Buffers such as the bank critic's 16{,}384-row banks and the structured gate's
+fixed noise kernel are not counted. ``(EMA)'' marks rungs whose checkpoints
+hold the weight average. The \rung{3} configuration and generator class are
+read from branch \texttt{nytimes-v3}.}
+\label{tab:arch}
+\end{table}
+
+\paragraph{Shared setup.} Unless stated otherwise, the generator has hidden
+widths 512, 1024 and 1024, and the critic 1024, 512 and 256. Latent width is 128
+on SIFT and GloVe, 256 for NYTimes \rung{0}, and 512 for the NYTimes
+skip-path and spherical rungs, split evenly between $z_t$ and $z_s$.
+Optimisation follows \S\ref{sec:gan}. A 30k-step SIFT run takes about 34
+minutes on an RTX~4060. A NYTimes \rung{2c} job took 67 minutes on an
+RTX~3060, including sampling and the report.
+% src: configs/{sift,glove,nytimes}/*.yaml; wall times docs/datasets/sift.md, docs/datasets/nytimes.md
+
+\input{figures/tikz_generators}
+
+\subsection{The MLP generator}
+\label{sec:gen-mlp}
+
+The base generator is
+\begin{equation}
+  y = W_4\,\sigma(W_3\,\sigma(W_2\,\sigma(W_1 z + b_1) + b_2) + b_3) + b_4,
+  \qquad x = \pi(y),
+\end{equation}
+with $\sigma$ the LeakyReLU (Figure~\ref{fig:gen-mlp}). Its local dimension is
+the rank of the Jacobian $\partial x/\partial z$. That rank is bounded by
+$\min(d_z, d-1)$. According to the project's design notes, the trained MLP
+generator's Jacobian had numerical rank of about 15 on every corpus
+checked, but that measurement is not committed and we do not report it as a
+result. What is committed is the consequence on NYTimes: \rung{0}'s samples
+have effective rank 35 against the corpus's 247 (\S\ref{sec:res-nyt}). Nothing in Eq.~\eqref{eq:gen-loss} rewards
+a higher rank, and a low-rank map that matches the first two moments leaves
+the per-vector critic little to discriminate.
+% src: src/models/generator.py LinearSkipGenerator docstring ("rank about 15 on every family measured")
+
+\subsection{SIFT: support}
+\label{sec:gen-sift}
+
+SIFT descriptors are 4$\times$4 grids of 8-bin gradient-orientation
+histograms~\citep{lowe2004sift}, quantised to \texttt{uint8}. They are
+non-negative, and a fraction \siftExactZero{} of all coordinates is exactly
+zero. A map of the form above emits no exact zeros, and emits negative
+coordinates.
+
+\paragraph{Gated generator (\rung{2}).} A shared trunk $h = T(z)$ feeds two
+linear heads (Figure~\ref{fig:gen-gated}, grey path):
+\begin{align}
+  m &= \max\bigl(\mathrm{softplus}(W_m h + b_m),\, 10^{-6}\bigr), \qquad
+  \ell = c \tanh\!\bigl((W_g h + b_g)/c\bigr), \\
+  L_j &\overset{\text{iid}}{\sim} \mathrm{Logistic}(0, 1), \qquad
+  g_j = \mathbf{1}[\ell_j + L_j > 0], \qquad x = \pi(g \odot m),
+\end{align}
+with $c = 4$. Since $L_j$ is logistic, $P(g_j = 1 \mid h) = \sigma_\text{logistic}(\ell_j)$
+exactly: the forward pass samples a Bernoulli gate with log-odds $\ell_j$.
+The gate is not differentiable, so the backward pass uses the
+binary-concrete relaxation~\citep{maddison2017concrete}
+$s_j = \sigma_\text{logistic}((\ell_j + L_j)/\tau)$ with $\tau = 0.5$ and
+passes gradients through $s_j$ as if $g_j = s_j$ (straight-through). The
+temperature affects only this surrogate gradient, not the samples. If every
+gate in a row closes, the coordinate with the largest logit is opened, so
+$\pi$ never divides by zero. Gates are sampled at inference too, because the
+critic was trained against sampled supports.
+% src: src/models/generator.py GatedGenerator; configs/sift/v2.yaml (logit_clamp 4.0, gate_temperature 0.5)
+
+\paragraph{Structured gate (\rung{3}).} Let $N = \sum_j g_j$ be the non-zero
+count of a sample. By the law of total variance,
+\begin{equation}
+  \mathrm{Var}(N) = \mathbb{E}_h\Bigl[\textstyle\sum_j \mathrm{Var}(g_j \mid h)
+    + \sum_{j \ne j'} \mathrm{Cov}(g_j, g_{j'} \mid h)\Bigr]
+    + \mathrm{Var}_h\bigl(\mathbb{E}[N \mid h]\bigr).
+  \label{eq:count-var}
+\end{equation}
+With independent noise the covariance term is zero. At a common open rate
+$p = 0.77$ the first term gives a standard deviation of
+$\sqrt{128\,p(1-p)} \approx 4.76$, while real SIFT has 14.45. Real zeros are
+also correlated between adjacent orientation bins ($+0.32$) and between the
+same bin in neighbouring cells ($+0.27$). The structured gate adds one
+mechanism for each remaining term of Eq.~\eqref{eq:count-var}
+(Figure~\ref{fig:gen-gated}, blue):
+\begin{align}
+  \ell &= c \tanh\!\Bigl(\bigl(C * \mathrm{pad}(W_g h + b_g) + (w_s^\top h + b_s)\,\mathbf{1}\bigr)/c\Bigr),
+  \label{eq:struct-logit}\\
+  \tilde{L} &= \kappa \odot \bigl(K * \mathrm{pad}(L)\bigr), \qquad g_j = \mathbf{1}[\ell_j + \tilde{L}_j > 0].
+  \label{eq:struct-noise}
+\end{align}
+Here $*$ is 3-D convolution over the $(4, 4, 8)$ descriptor grid. Orientation
+is padded circularly, since bin 8 neighbours bin 1, and the spatial axes are
+padded by replication.
+\begin{itemize}
+\item \emph{Per-vector offset} $w_s^\top h + b_s$: one scalar added to all
+  128 logits, so rows can differ in their overall open rate. This feeds the
+  $\mathrm{Var}_h$ term. \rung{2} can in principle shift all logits together
+  through $W_g h$. The offset makes that a single direct path.
+\item \emph{Logit coupling} $C$: a learned $3{\times}3{\times}3$ kernel,
+  initialised to the identity, so neighbouring cells' logits move together.
+\item \emph{Noise smoothing} $K$: a fixed separable Gaussian kernel with
+  $\sigma = 0.65$, L2-normalised. $\kappa_j$ rescales each position so that
+  $\mathrm{Var}(\tilde{L}_j) = \mathrm{Var}(L_j) = \pi^2/3$, including at the
+  padded edges. Correlated logits with independent noise would still sample
+  nearly independently. Correlated noise makes the draws correlated, which
+  feeds the covariance term. $K$ is fixed because a learned kernel could
+  shrink to zero and remove the randomness of the gate. With $\sigma = 0.65$
+  the sampled gates have correlation $+0.329$ at adjacent orientations and
+  $+0.271$ at neighbouring cells, against the real $+0.317$ and $+0.275$.
+\end{itemize}
+$\tilde{L}_j$ is a weighted sum of logistic variables and is not itself
+logistic, so $P(g_j = 1 \mid h)$ is only approximately
+$\sigma_\text{logistic}(\ell_j)$ in \rung{3}.
+% src: src/models/generator.py StructuredGateGenerator; PROJECT_DOCUMENTATION.md "Why v3 exists" (4.76, 14.45, +0.32, +0.27, sigma sweep)
+
+\subsection{Generator regularisers}
+\label{sec:gen-reg}
+
+Both regularisers are computed on a random subsample of $M = 256$ rows of
+one real batch and one generated batch, and added to Eq.~\eqref{eq:gen-loss}.
+
+\paragraph{Pairwise distance (\rung{1.5} onward on SIFT).}
+\begin{equation}
+  \mathcal{R}_\mathrm{dist} = \Bigl|\, \tbinom{M}{2}^{-1}\!\!\sum_{i<j} \lVert x^r_i - x^r_j\rVert
+    - \tbinom{M}{2}^{-1}\!\!\sum_{i<j} \lVert x^g_i - x^g_j\rVert \,\Bigr|.
+\end{equation}
+This matches one global scalar. It does not constrain local structure.
+
+\paragraph{Local log-ratio (\rung{4}).} For each row $q$ of the subsample, let
+$r_{q,1} \le \dots \le r_{q,k}$ be its distances to its $k = 20$ nearest
+other rows in the subsample. Rows with $r_{q,1} = 0$ or $r_{q,1} = r_{q,k}$
+are dropped, leaving the surviving set $Q$. The batch profile is
+\begin{equation}
+  \bar{p}_m = \frac{1}{|Q|} \sum_{q \in Q} \log \frac{r_{q,m}}{r_{q,k}}, \qquad m = 1, \dots, k-1,
+\end{equation}
+and the penalty is
+\begin{equation}
+  \mathcal{R}_\mathrm{LR} = \sum_{m=1}^{k-1} \bigl| \bar{p}^{\,g}_m - \hat{p}^{\,r}_m \bigr|,
+  \qquad \hat{p}^{\,r} \leftarrow 0.99\, \hat{p}^{\,r} + 0.01\, \bar{p}^{\,r},
+\end{equation}
+where the real profile is an exponential moving average and receives no
+gradient. The penalty is zero when either side has no surviving rows.
+Summing the profile and comparing with Eq.~\eqref{eq:lid} gives
+\begin{equation}
+  \sum_{m=1}^{k-1} \bar{p}_m = \frac{1}{|Q|}\sum_{q\in Q} \sum_{m=1}^{k} \log\frac{r_{q,m}}{r_{q,k}}
+  = -\frac{k}{|Q|} \sum_{q \in Q} \frac{1}{\widehat{\mathrm{LID}}(q)},
+\end{equation}
+so matching the profile fixes the batch mean of inverse LID. The penalty
+also constrains the shape of the log-ratio curve, which a scalar LID target
+would not. It stays bounded as the mean log-ratio approaches 0, where LID
+itself diverges.
+
+Two caveats apply. First, these neighbourhoods are among 256 rows, far
+coarser than the evaluation's 100 neighbours among 20{,}000. The resulting
+bias is the same on both sides, but it means $\mathcal{R}_\mathrm{LR}$ targets
+a different scale than the gate measures. Second, the gate reports the
+median LID, and $\mathcal{R}_\mathrm{LR}$ constrains the mean of its inverse.
+The two are not the same quantity, but they move together closely enough
+that we treat \rung{4}'s LID as fitted and do not count it as evidence.
+
+The weight $\alpha = 0.015$ was set from the measured size of
+$\mathcal{R}_\mathrm{LR}$ on real batches relative to the adversarial loss.
+Because the penalty is an L1 sum over $k-1$ terms, a weight chosen by
+analogy to $\alpha_\mathrm{dist}$ would be on the wrong scale.
+% src: src/train/log_ratio.py; configs/sift/v4.yaml
+
+\subsection{NYTimes: rank, then neighbourhoods, then hubs}
+\label{sec:gen-nyt}
+
+NYTimes is near-isotropic on the sphere (participation ratio
+\nytParticipation{} of 256, median pairwise cosine \nytPairCos), with a local
+dimension far below its global rank.
+
+\paragraph{Linear skip (\rung{1}).} Split the latent as
+$z = (z_t, z_s)$ with $z_t, z_s \in \mathbb{R}^{256}$ and set
+(Figure~\ref{fig:gen-skip})
+\begin{equation}
+  y = a + b, \qquad a = T(z_t), \qquad b = W z_s, \qquad x = \pi(y),
+\end{equation}
+with $W \in \mathbb{R}^{256\times256}$ bias-free and initialised orthogonal.
+Then $\partial y/\partial z_s = W$, so
+$\mathrm{rank}(\partial x/\partial z) \ge \mathrm{rank}(W) - 1 = 255$ whatever
+the trunk does, while $W$ stays full rank. With orthogonal $W$,
+$\mathbb{E}\lVert b\rVert^2 = \lVert W\rVert_F^2 = 256$. Nothing, however,
+fixes $\lVert a\rVert$ relative to $\lVert b\rVert$. Write the skip term's
+share of a sample as
+\begin{equation}
+  \rho = \frac{\lVert b\rVert^2}{\lVert a\rVert^2 + \lVert b\rVert^2}.
+\end{equation}
+The rank bound holds as long as $W$ does. It does not bound how much $b$
+contributes after normalisation: as $\rho \to 0$ the sample approaches
+$\pi(a)$, the trunk's low-rank sheet. On NYTimes the trunk energy grew
+throughout training, so $\rho$ fell, and once $\rho$ was near zero the
+singular values of $W$ decayed as well (\S\ref{sec:res-nyt}).
+
+\paragraph{Why a varying $\rho$ makes hubs.} The following is a first-order
+account that agrees with the probe in \S\ref{sec:res-nyt-probe}. It is not a
+separate measurement. The trunk and skip terms are nearly orthogonal (mean
+$|\cos(a, b)| \approx 0.05$ on the trained checkpoints), and for independent
+$z_s$ the skip terms of two samples are nearly orthogonal in 256 dimensions.
+Dropping those cross terms,
+\begin{equation}
+  x_i^\top x_j \approx \sqrt{(1-\rho_i)(1-\rho_j)}\;\hat{a}_i^\top \hat{a}_j,
+  \qquad \lVert x_i - x_j\rVert^2 = 2 - 2\, x_i^\top x_j,
+  \label{eq:hub}
+\end{equation}
+with $\hat{a} = a/\lVert a\rVert$. For pairs whose trunk directions are
+positively aligned, a row with a smaller skip share $\rho_i$ is closer to
+every such partner by the same factor. It therefore enters many rows'
+neighbour lists and becomes a hub. The effect needs only a small spread in
+$\rho$, since in 256 dimensions most distances are concentrated near
+$\sqrt{2}$ and small shifts reorder the nearest neighbours. We have not
+measured how often $\hat{a}_i^\top \hat{a}_j > 0$.
+% src: docs/datasets/nytimes.md v1 table (|cos(trunk, skip)| 0.045-0.053)
+
+\paragraph{Spherical generator (\rung{3}).} The design removes the
+per-sample $\rho$ and makes the residual's shape depend on position
+(Figure~\ref{fig:gen-sph}):
+\begin{align}
+  h &= T(z_t), \qquad u = \frac{W_u h}{\lVert W_u h\rVert}, \\
+  v &= W_\text{out}\,\sigma\bigl((W_\text{in} z_s + b_\text{in}) \odot (1 + \gamma(h)) + \beta(h)\bigr) + b_\text{out}, \\
+  t &= \frac{v - (v^\top u)\,u}{\lVert v - (v^\top u)\,u\rVert}, \qquad
+  x = \cos r\; u + \sin r\; t, \qquad r = 0.2 + 1.3\,\sigma_\text{logistic}(\varrho),
+\end{align}
+with $\gamma, \beta$ linear maps of $h$ in the manner of
+FiLM~\citep{perez2018film}, a tangent width of 512, and one scalar parameter
+$\varrho$ initialised so that $r = 0.95$. Three properties follow directly.
+\begin{enumerate}
+\item $\lVert x\rVert = 1$ and $x^\top u = \cos r$ for every sample, so the
+  residual share is $\sin^2 r$ for all rows. The pairwise inner product is
+  \begin{equation}
+    x_i^\top x_j = \cos^2 r\; u_i^\top u_j + \sin r \cos r\,(u_i^\top t_j + t_i^\top u_j) + \sin^2 r\; t_i^\top t_j,
+  \end{equation}
+  in which the weight on the direction term is the same for every pair. The
+  per-row factor in Eq.~\eqref{eq:hub} is gone. Hubs can still arise from
+  the distribution of $u$ itself, and the design's fallback plan covers that
+  case.
+\item $\partial x/\partial z_s = \sin r\; \partial t/\partial z_s$. $t$ is a unit
+  vector orthogonal to $u$, so its Jacobian has rank at most $d - 2 = 254$.
+  At initialisation the tangent head reaches that bound.
+\item Through $\gamma(h)$ and $\beta(h)$, the linear map from $z_s$ to $v$ is
+  rescaled channel by channel depending on the position $h$. The local
+  covariance of the residual can therefore vary over the sphere while the
+  global covariance stays near-isotropic. The probe shows that a single fixed
+  $W$ cannot do both (\S\ref{sec:res-nyt-probe}).
+\end{enumerate}
+% src: paper/sources/nytimes-v3/src/models/generator.py SphericalGenerator
+
+\input{figures/tikz_critics}
+
+\subsection{Critics}
+\label{sec:gen-critics}
+
+All critics end in the per-vector MLP head $D_0:\mathbb{R}^{n}\to\mathbb{R}$
+with widths $[1024, 512, 256]$. They differ in what they concatenate to
+$x_i$ before it (Figure~\ref{fig:critics}).
+
+\paragraph{Per-vector (up to NYTimes \rung{1}).} $D(x_i) = D_0(x_i)$. The critic
+receives no information about a row's neighbours and can respond to local
+dimension only through the density of single rows. In NYTimes \rung{1} it
+did not: the logged $\widehat{W}$ stayed below 0.07 while LID fell from 40 to 5.
+
+\paragraph{Neighbourhood profile (\rung{2}).} Let $r_{i,1} \le \dots \le r_{i,k}$
+be the distances from $x_i$ to its $k = 20$ nearest other rows of the same
+batch, each floored at $0.01$ so that an exact copy gives a bounded value.
+Then
+\begin{equation}
+  \phi_i = \Bigl[\log\frac{r_{i,1}}{r_{i,k}},\ \dots,\ \log\frac{r_{i,k-1}}{r_{i,k}},\ \log r_{i,k}\Bigr] \in \mathbb{R}^{k},
+  \qquad D(x_i; X) = D_0\bigl([x_i, \phi_i]\bigr).
+\end{equation}
+By Eq.~\eqref{eq:lid}, the first $k-1$ entries sum to
+$-k/\widehat{\mathrm{LID}}_i$ computed within the batch. The inverse of each
+row's LID estimate is therefore a linear function of the critic's input, and
+$\log r_{i,k}$ gives the neighbourhood's scale. Real rows are profiled among
+real rows and generated rows among generated rows. Within-batch distances
+are larger than corpus-level ones, but equally so on both sides.
+
+\paragraph{Bank (\rung{2b}).} Same features, but the neighbour set depends on
+what is being scored. For a real row it is a fixed bank of 16{,}384 training
+rows, excluding the row itself by index. For a generated row it is a ring
+buffer of the last $16{,}384 / 512 = 32$ generator batches, stored without
+gradient. For the penalty's interpolates it is the union of the two. The
+bank rows carry no gradient, so given the banks, $D$ is again a function of
+$x_i$ alone. Eq.~\eqref{eq:critic-loss} then involves three different
+functions: real rows are scored against the real bank, generated rows
+against the ring, and the penalty is applied to the union map. The two maps
+whose difference forms the loss are constrained by the penalty only
+indirectly.
+
+\paragraph{Set critic (\rung{2c}, \rung{3}).} One EdgeConv
+layer~\citep{wang2019dgcnn}:
+\begin{equation}
+  e_{ij} = E\bigl([x_i,\ x_j - x_i]\bigr), \quad j \in \mathrm{kNN}_X(i), \qquad
+  a_i = \max_j e_{ij}, \qquad D(x_i; X) = D_0\bigl([x_i, a_i]\bigr),
+\end{equation}
+where $E$ is a two-layer MLP $2d \to 128 \to 128$ with LeakyReLU, the max is
+per channel, and $k = 20$. The neighbour indices are chosen by distance but
+carry no gradient. The gradient flows through the gathered rows $x_j$, so
+moving one row changes the scores of the rows that list it as a neighbour.
+The spread of the differences $x_j - x_i$ over $j$ describes the local tangent
+structure around $x_i$, whose spectrum is what a collapsing sheet loses.
+Unlike the profile critic, the set critic learns its own features from
+those differences rather than receiving a fixed LID-shaped summary.
+
+For all three batch-reading critics, the penalty is applied as described in
+\S\ref{sec:gan-batch}.

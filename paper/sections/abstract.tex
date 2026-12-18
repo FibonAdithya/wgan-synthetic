@@ -1,0 +1,29 @@
+\begin{abstract}
+Approximate nearest-neighbour (ANN) algorithms are developed against a small,
+fixed set of benchmark corpora. We train Wasserstein GANs with gradient
+penalty to produce synthetic replacements for three of them (SIFT, GloVe and
+NYTimes). We judge a synthetic corpus only by whether a nearest-neighbour
+index finds it as hard to search as the real one. Distributional similarity
+does not count toward that judgement. Difficulty is measured by four
+statistics at fixed sample size: median local intrinsic dimensionality,
+median relative contrast, hubness skew and IVF cell-balance Gini. Each
+statistic is compared against a measured noise floor. We measured two kinds of
+floor. One redraws rows from the real corpus. The other retrains the same
+generator with a different seed. The floors change the conclusions:
+\begin{itemize}
+\item On GloVe, hubness skew varies by \gloveHubRangePct\% of its mean across
+  draws of the same real data, so it cannot support a pass band at the
+  sample size used. A hub Gini coefficient can.
+\item On NYTimes, 239 all-zero rows in the shipped file determine three of
+  the four statistics.
+\item On SIFT, a comparison at 30k training steps ranks a plain WGAN-GP above
+  a structured, regularised generator. At 100k steps the ranking reverses
+  on two of the three statistics that are not fitted directly.
+\end{itemize}
+We describe the generators built in response to each measured failure: a
+gated generator with exact zeros and a local log-ratio regulariser for SIFT,
+and for NYTimes a linear skip path, three neighbourhood-aware critics and a
+probe that locates the source of hubs in the generator's output. No generator
+yet passes all four statistics on any corpus. We report which failures the
+measurements have ruled out and what the remaining gaps are.
+\end{abstract}

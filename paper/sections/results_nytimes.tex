@@ -1,0 +1,188 @@
+\section{Results: NYTimes}
+\label{sec:res-nyt}
+
+\subsection{The shipped file is not the corpus}
+\label{sec:res-nyt-data}
+
+Of the 290{,}000 training rows in the ANN-Benchmarks NYTimes file, 239 are
+exactly zero, and 41{,}031 (14.1\%) exactly repeat another row. L2
+normalisation leaves a zero row at the origin, at distance exactly 1 from
+every unit vector. Within a 20{,}000-row draw the median row's fifth nearest
+neighbour is also at distance about 1. The 15 or so zero rows in a draw
+therefore fill the top of nearly every 10-NN list. The top zero row appears
+in \nytTopKocc{} of the 20{,}000 lists, \nytZeroKoccFrac\% of rows appear in
+none, and one $k$-means cell holds \nytTopCell{} of the 20{,}000 points.
+The profile of the file as shipped, with LID \nytAsIsLid{} and hubness skew
+\nytAsIsHub{}, describes those rows. With zero and duplicate rows removed
+before the draw, LID is \nytCleanLid{} and hubness skew \nytCleanHub{}
+(Table~\ref{tab:profiles}). The duplicates alone produce the extreme tail of
+relative contrast, where near-identical pairs leave $r_1$ at float rounding
+error. They do not move its median.
+% src: docs/datasets/nytimes.md "Structure" (239/290,000; 41,031, 14.1%) and "Three of the four numbers"
+
+\begin{table}[t]
+\centering\small
+\input{tables/tab_profiles}
+\caption{Real-corpus profiles at the locked conditions. SIFT and GloVe rows
+are from the evaluation reports; the NYTimes rows are one seed-42 draw from
+the 250k subset before and after dropping zero and duplicate rows.
+\textsuperscript{a}Recorded in the project's dataset notes without a
+committed JSON artefact.}
+\label{tab:profiles}
+\end{table}
+
+All NYTimes comparisons below are against the cleaned corpus. From \rung{2}
+onward the generator is also trained without the zero rows. Duplicate rows
+are kept in training.
+
+\subsection{Rung by rung}
+
+Table~\ref{tab:nyt-ladder} gives the gate statistics at the checkpoint each
+run's selector chose and at the final checkpoint. Figure~\ref{fig:nyt-traj}
+shows holdout LID and hubness skew over training for the four rungs that log
+them. Every run is a single seed.
+
+\begin{table}[t]
+\centering\small
+\input{tables/tab_nyt_ladder}
+\caption{NYTimes gate statistics against the cleaned corpus, 50{,}000
+samples per checkpoint, locked conditions. Bold marks values inside the
+ten-draw real range. The one-draw real Gini (0.777) sits just below the
+ten-draw range because the report draws from a 50{,}000-row cut rather than
+the whole subset. ``Selected'' is the checkpoint chosen by the run's
+selector: covariance gap for \rung{0}, the gate score from \rung{1} on.}
+\label{tab:nyt-ladder}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_nyt_trajectories}
+\caption{Holdout LID median (left) and hubness skew (right, log scale)
+measured at each evaluation during training, for the linear-skip generator
+under four critics. \rung{1} and \rung{2c} were continued from 30k to 100k
+steps (dotted vertical line). The grey band is the range of the real holdout
+reference across these runs (LID \nytRefLidLo--\nytRefLidHi). Holdout values
+are measured on about 12{,}500 rows and are not directly comparable with the
+table.}
+\label{fig:nyt-traj}
+\end{figure}
+
+\paragraph{\rung{0}: a low-rank cloud.} The plain generator never matches
+the corpus. At 30k steps its samples have effective rank \nytVzeroRank{}
+against the real \nytRealRank{}, LID \nytVzeroLid{} and relative contrast
+\nytVzeroContrast{}. A cloud of about 30 dimensions spread over a
+256-dimensional sphere has near neighbours much closer than its bulk, and
+an index exploits that. Its covariance-gap selector chose the step-1{,}000
+checkpoint, because that gap was lowest there and rose afterwards. Training
+to 100k improved the mean and the spread of the spectrum and lowered LID
+further, to 13.8. The objective was moving the first two moments toward the
+corpus while local dimension fell.
+
+\paragraph{\rung{1}: full rank, then collapse.} With the skip path, the gate
+selector found a checkpoint at step 20{,}000 whose LID and contrast are
+within 12\% and 3\% of real. That checkpoint is a transient. Over the 30k
+run the trunk's output energy grew 38-fold while the skip term's stayed
+near 256, and the skip term's share of the normalised output fell from 91\%
+to 20\%. The generator passed through the real LID and kept falling
+(Figure~\ref{fig:nyt-traj}). Continued to 100k, it collapsed to LID
+\nytVoneCollapseLid{} and effective rank \nytVoneCollapseRank{}. Once the
+skip term no longer contributed, $W$ lost rank as well, with only 50 of 256
+singular values above 0.1. Throughout the collapse the Wasserstein estimate
+stayed below \nytVoneMaxW{} in magnitude. By its own loss the critic was
+satisfied by a six-dimensional sheet. This is the direct evidence that a
+per-vector critic cannot see local dimension.
+% src: docs/datasets/nytimes.md "v1, measured" (38x, 0.91->0.20, 50 of 256 sv > 0.1)
+
+\paragraph{\rung{2}, \rung{2b}: no collapse, drift to the Gaussian end.}
+The neighbourhood-profile critic stopped the collapse, and its step-30k
+samples have effective rank 244. The generator moved the other way. From
+step 14{,}000 the holdout LID rose to 75--78 and stayed there, with the
+Wasserstein estimate under 0.01. That is most of the way to a Gaussian
+with the real covariance, which reads LID 82.5 and contrast 1.158. The bank
+critic behaved the same way. Both selectors picked early checkpoints whose
+neighbouring evaluations score more than twice as badly on at least one
+side, which is the transient test used throughout. Both selected
+checkpoints have hubness skew above 18 against a real value of 2.5.
+% src: docs/datasets/nytimes.md "v2, measured" (Gaussian row 82.5 / 1.158; transient check)
+
+\paragraph{\rung{2c}: holds near real, except hubness.} The set critic is
+the first critic that neither collapses nor drifts. After step 18{,}000 the
+holdout LID stays within 12\% of the reference, and over the last 20
+evaluations of the 100k continuation it stays within 7\%. The trunk and skip
+energies keep moving, but not in one direction. The critic appears to push
+back each time the balance shifts. Hubness is not fixed. On the holdout it
+is above twice real at 68 of the 70 evaluations of the continuation, and it
+is highest exactly where LID crosses the reference. The selection score
+(Eq.~\eqref{eq:select}) does not include hubness and is lowest at those
+crossings, so the selector again chose a transient: step 44{,}000, with
+hubness 13.9. The final checkpoint at 100k
+has the lowest hubness of any \rung{2}-family sample (\nytVtwocEndHub{},
+still twice real). Its Gini matches the one-draw real value but sits 0.009
+below the ten-draw range, and its LID is 9\% high.
+% src: docs/datasets/nytimes.md "v2c, measured" and its 100k continuation
+
+\subsection{Where the hubs come from}
+\label{sec:res-nyt-probe}
+
+Critic changes and longer training did not reduce hubness, so we probed
+the generator directly. For fixed \rung{2c} checkpoints and a fixed latent
+draw, we rescaled the trunk term by $s$ before adding the skip term and
+normalising, and measured the result at the locked conditions. In a second
+row family, each sample's trunk and skip terms were first rescaled to their
+mean norms. Every sample then has the same trunk-to-skip ratio, while the
+directions are unchanged.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_nyt_probe}
+\caption{Hubness skew of \rung{2c} samples as the trunk term is scaled by
+$s$, with each sample's trunk-to-skip ratio left free (solid) or equalised
+across samples (dashed). One panel per checkpoint. The grey band is the
+ten-draw real range. Source: unmerged branch \texttt{nytimes-v3}.}
+\label{fig:nyt-probe}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\input{tables/tab_nyt_probe}
+\caption{Trunk-scale probe on the \rung{2c} step-30k checkpoint.}
+\label{tab:nyt-probe}
+\end{table}
+
+Three findings follow (Figure~\ref{fig:nyt-probe},
+Table~\ref{tab:nyt-probe}).
+\begin{enumerate}
+\item \emph{The hubs are rows with a slightly smaller residual share.} At
+  $s \ge 1$ the free-ratio samples have hubness \nytFreeHubLo--\nytFreeHubHi{}
+  across the three checkpoints. Equalising the ratio brings it to
+  \nytEqHubLo--\nytEqHubHi. The per-row trunk norm varies with a coefficient
+  of variation of only \nytTrunkCvLo--\nytTrunkCvHi. In 256 dimensions, a row
+  whose residual is a few percent smaller is closer to every other row and
+  lands in many 10-NN lists. The skip term alone is not hubby, with hubness
+  at most \nytSkipOnlyHubHi.
+\item \emph{Some LID readings near real were caused by hubs.} At $s = 2$ on
+  the step-30k checkpoint the free ratio reads LID 56.7, close to real.
+  With the ratio equalised, the same mix reads 63.1. Hubs fill neighbour
+  lists and pull the estimator down, the same effect that the zero rows had
+  on the real file.
+\item \emph{A single linear residual cannot reach real LID at real global
+  rank.} The skip term alone reads LID \nytSkipOnlyLidLo--\nytSkipOnlyLidHi{}
+  at effective rank \nytSkipOnlyRankLo--\nytSkipOnlyRankHi. The real corpus
+  reads LID 56 at rank 248. With one global map $W$, lowering LID costs
+  global rank. The real corpus is globally near-isotropic and locally about
+  56-dimensional, so its local covariance must vary with position.
+\end{enumerate}
+
+Equalising the ratio does not reach the real hubness range on its own. The
+equalised values at $s \ge 1$ sit above the real maximum of 2.78. The
+probe's conclusions set the design of \rung{3}
+(\S\ref{sec:gen-nyt}): hold the residual share constant, which the constant
+angle $r$ does, and condition the residual's shape on position.
+
+\pending{NYTimes \rung{3} (spherical generator). The training job was
+submitted but no result is committed. The paper should report the gate table
+against the cleaned ten-draw range, holdout hubness at every evaluation (the
+design predicts at most about 4), the learned radius and direction-rank
+trajectories, the transient test, and wall time. The design's success bar is
+that the selected checkpoint lies inside the real range on all four
+statistics (LID and contrast within 3\%) and is not a transient.}

@@ -1,0 +1,63 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{What the measurements ruled out.} Several conclusions that looked
+safe before a floor or a matched comparison existed did not hold:
+\begin{itemize}
+\item A GloVe hubness band at $N = 20{,}000$ based on hubness skew.
+  Real data alone varies by more than a factor of two
+  (\S\ref{sec:noise-glove}).
+\item Reading the shipped NYTimes profile as a property of the corpus. It
+  is set by 0.08\% of the rows (\S\ref{sec:res-nyt-data}).
+\item Abandoning the structured-gate line on SIFT because it lost to the
+  plain baseline at 30k steps. At 100k it wins on two of the three
+  unfitted statistics (\S\ref{sec:res-sift-length}).
+\item Fixing NYTimes hubness through the critic or the selector. Three
+  critics and a 3.3$\times$ longer run left it above twice real, and the
+  probe places its cause in the generator's output geometry
+  (\S\ref{sec:res-nyt-probe}).
+\end{itemize}
+In each case the step that changed the conclusion was a measurement:
+redrawing the real data, retraining at a second seed or run length, or
+decomposing the generator. It was not a new model.
+
+\paragraph{Checkpoint selection is part of the method.} On NYTimes the
+covariance-gap selector picked \rung{0}'s first evaluation, because the gap it
+tracks grew over training while the mean gap shrank. The two diagnostics
+disagreed, and neither is a gate statistic. The gate score of
+Eq.~\eqref{eq:select} picked a transient in every rung from \rung{1} to
+\rung{2c}. It reads only LID and contrast, so it cannot tell a hubness spike
+from a quiet step, and on \rung{2c} hubness is highest where LID crosses the
+reference. Untested alternatives are a score that includes hubness, a
+selector restricted to a plateau, and one that requires each statistic to
+fall inside its band.
+
+\paragraph{Is geometry enough?} On relative contrast, the gate ranks a SIFT
+generator that emits negative coordinates and no exact zeros above one whose
+exact-zero fraction is within 0.0012 of real. Either support
+does not affect search difficulty on this corpus, and a support check
+belongs with fidelity rather than difficulty, or four statistics at
+$N = 20{,}000$ miss something an index would see at full scale. We have not
+decided between these. Running actual indexes on the synthetic corpora
+(recall at fixed query cost for HNSW and IVF) would decide it, and would
+also test the proxy statistics themselves.
+
+\paragraph{Sample size.} The statistics are measured at 20{,}000 rows, but
+indexes are built on millions. Nearest-neighbour distances shrink with $N$
+at a rate governed by intrinsic dimension. Two sets that agree at 20{,}000
+can diverge at 1M, and the GloVe sweep shows both the statistics and their
+floors changing with $N$ (Table~\ref{tab:glove-hub}).
+
+\paragraph{Limitations.}
+\begin{itemize}
+\item Every model comparison is one seed per rung. The only seed sweeps are
+  five GloVe \rung{0} seeds and two-seed SIFT \rung{0} pairs at 30k and 100k.
+\item Run-to-run nondeterminism on the GPU is not separated from the
+  training seed in any floor.
+\item No pass band is set for any corpus, so no model is reported as
+  passing or failing a gate, only as inside or outside a measured range.
+\item Two results depend on work not yet merged into the project's main
+  branch: the SIFT 100k comparison and the NYTimes probe. The GloVe
+  hub-statistic sweep is also unmerged. Their exact commits are listed in
+  Appendix~\ref{app:repro}.
+\end{itemize}

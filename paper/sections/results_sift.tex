@@ -1,0 +1,136 @@
+\section{Results: SIFT}
+\label{sec:res-sift}
+
+All SIFT results are single-seed runs measured at the locked conditions of
+\S\ref{sec:eval-stats} on a 1M-row SIFT file. On the \rung{3} and \rung{4}
+comparison, the real-side statistics reproduced an earlier report on the
+original file to full floating-point precision, which confirms the two
+files hold the same rows.
+% src: docs/results/v4-logratio/README.md "Why v3 was re-run"
+
+\subsection{The structured gate alone: \rung{3}}
+
+At 30k steps \rung{3} missed real SIFT on all four statistics in the same
+direction. LID was too low (\siftVthreeLid{} against \siftRealLid{}),
+relative contrast too high, hubness skew too low and Gini too low. Each of
+these makes the synthetic corpus easier to search. Four misses in one
+direction suggested one cause rather than four: the generator was not
+reproducing the variation in local density that makes real descriptor
+neighbourhoods hard. \rung{4} was designed to target that cause.
+
+\subsection{Adding the log-ratio regulariser: \rung{3} against \rung{4}}
+
+\begin{table}[t]
+\centering\small
+\input{tables/tab_sift_v3v4}
+\caption{SIFT \rung{3} and \rung{4} at 30k steps, measured in one report.
+``Gap closed'' is the fraction of \rung{3}'s absolute gap to real that
+\rung{4} removes. ``$\div$ floor'' is the \rung{3}$\to$\rung{4} change
+divided by the spread between two \rung{3} runs. \textsuperscript{fit}:
+\rung{4} trains on this statistic's sufficient statistic, so its value is
+not evidence.}
+\label{tab:sift-v3v4}
+\end{table}
+
+Table~\ref{tab:sift-v3v4} compares the pair. \rung{4} moves all four
+statistics toward real. Relative contrast and hubness skew are not touched
+by the penalty. Their gaps shrink by \siftVfourContrastClosed\% and
+\siftVfourHubClosed\%, at about 35 and 18 times the spread between two runs
+of \rung{3}. The IVF Gini change is 1.6 times that spread, and we do not
+count it as an improvement. This was the first result on SIFT in which a
+change aimed at difficulty moved statistics it did not fit.
+
+\subsection{Against the dense baseline, and why run length matters}
+\label{sec:res-sift-length}
+
+Compared at 30k steps against the plain WGAN-GP \rung{0}, \rung{4} lost on
+all four statistics. On LID the difference was about 11 times the \rung{0}
+floor. Read at that length, the structured-gate line was behind the model
+it was built to improve on. The reading does not hold at a longer training
+length.
+% src: docs/results/v4-logratio/README.md "Against the baseline" (10.7x)
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_sift_runlength}
+\caption{Absolute gap to real SIFT at 30k and 100k generator steps for the
+plain WGAN-GP (\rung{0}, solid) and the structured gate with the log-ratio
+regulariser (\rung{4}, dashed). Log scale. The dashed horizontal line is the
+100k \rung{0} two-seed floor. There is no matching floor for \rung{4}.}
+\label{fig:sift-length}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\input{tables/tab_sift_v0v1v4}
+\caption{SIFT at 100k steps, all three measured in one report. Bold marks
+the value closest to real. \rung{4} is excluded from the comparison on LID
+because it fits that statistic. The floor is the difference between two
+\rung{0} runs at 100k that differ only in training seed ($n = 2$). Source:
+unmerged branch \texttt{benchmark-algos}.}
+\label{tab:sift-100k}
+\end{table}
+
+Between 30k and 100k steps, \rung{4} removes
+\siftVfourClosedContrast\% of its relative-contrast gap,
+\siftVfourClosedHub\% of its hubness gap and \siftVfourClosedGini\% of its
+Gini gap. Over the same interval \rung{0} removes \siftVzeroClosedContrast\%,
+\siftVzeroClosedHub\% and \siftVzeroClosedGini\% (Figure~\ref{fig:sift-length}).
+At 100k (Table~\ref{tab:sift-100k}), \rung{4} is closest on hubness skew and
+IVF Gini, with Gini \siftVfourGini{} against real \siftRealGini. It matches
+the exact-zero fraction to within \siftVfourZeroGap{} and emits no negative
+coordinates. \rung{0} remains closest on relative contrast, at
+\siftVzeroContrastInFloors{} times its 100k floor, while \siftVzeroNeg\% of
+its coordinates are negative. Neither \rung{0} nor \rung{1} has a gap inside
+one floor on any statistic. We give no floor multiples for \rung{4}: the
+only floor for its architecture was measured at 30k, and the \rung{0} floor
+moved by a factor of 12 between 30k and 100k.
+
+A comparison at a run length that leaves the regularised model undertrained
+will favour the simpler model. Between 30k and 100k, the plain WGAN-GP
+closes a small fraction of its gaps, while the structured gate with the
+regulariser closes most of them and had not plateaued by 100k. Every rung comparison in this paper is made at
+matched run length.
+
+\paragraph{The full ladder at 100k.} Table~\ref{tab:sift-ladder} gives every
+rung that has a 100k run. The dense rungs reproduce SIFT's intrinsic
+dimensionality better than the gated rungs, and \rung{1.5} leads \rung{4} on
+LID by about 12 times the \rung{3} run-to-run spread, even though \rung{4}
+is trained on LID's sufficient statistic. The gated rungs reproduce the
+support. That \rung{4} still loses on LID points to the gating mechanism
+costing local dimension. A tuning problem is a less likely explanation.
+% src: docs/results/v4-logratio/README.md "At matched length" (12.1x, 4.3x)
+
+\begin{table}[t]
+\centering\small
+\input{tables/tab_sift_ladder100k}
+\caption{Absolute gap to real SIFT for every rung with a 100k run, measured in
+one report. Bold marks the smallest gap in each row. \rung{4}'s LID is fitted.}
+\label{tab:sift-ladder}
+\end{table}
+
+\subsection{Weight averaging alone}
+
+With run length matched, \rung{0} and \rung{1} differ only in generator EMA.
+EMA moves LID, hubness and Gini by less than one 100k floor each. It moves
+relative contrast by \siftEmaContrastInFloors{} floors, away from real. On
+this corpus and objective, EMA's only measurable effect on the gate is a
+small regression.
+
+\subsection{What remains}
+
+\begin{itemize}
+\item At 100k, \rung{4} is still on the easier side of real SIFT on all four
+  statistics: lower LID, higher contrast, lower hubness skew and lower Gini.
+  Its Gini and hubness gaps are small, and the dense rungs are closer on LID
+  and contrast.
+\item No rung produces duplicate rows. Real SIFT has 0.062\% duplicate rows,
+  because its values lie on an integer lattice. A continuous generator does
+  not produce exact duplicates.
+\item Every comparison uses one seed per rung, and the 100k floor is a single
+  paired difference. Three to five seeds are needed before any band is set.
+\item The gate statistics rank \rung{0}, which has negative coordinates and
+  no zeros, above \rung{4} on relative contrast. Either support does not
+  matter for search difficulty on this corpus, or four geometric statistics
+  are not sufficient on their own. \S\ref{sec:discussion} returns to this.
+\end{itemize}

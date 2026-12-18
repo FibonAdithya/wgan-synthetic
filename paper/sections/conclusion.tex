@@ -1,0 +1,17 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+Judging synthetic vector corpora by search difficulty rather than by
+distributional similarity changes which models look good. That judgement is
+only reliable once each statistic's noise floor is measured under the same
+conditions as the comparison. On SIFT, a structured generator with a local
+log-ratio regulariser reproduces support almost exactly and wins on hubness
+and partition balance at 100k steps, but a plain WGAN-GP remains closer on
+intrinsic dimension and contrast. On NYTimes, a set critic holds the
+generator near real LID without collapse, and a probe traces the remaining
+hubness to per-sample variation in the residual share. On GloVe, the first
+result is methodological: hubness skew cannot carry a band at the locked
+sample size, and the hub Gini coefficient can.
+
+\pending{Update this section once NYTimes \rung{3} and GloVe \rung{1} have
+committed results.}

@@ -1,0 +1,82 @@
+% The base WGAN-GP on NYTimes: generator and critic. Self-contained: \input
+% this file anywhere in a document body and it draws Figure "NYTimes base".
+%
+% The host preamble needs only these, all standard:
+%
+%   \usepackage{amsmath,amssymb}
+%   \usepackage{xcolor}
+%   \usepackage{graphicx}                      % for \resizebox
+%   \usepackage{tikz}
+%   \usetikzlibrary{positioning,arrows.meta,calc}
+%
+% Colours and styles are defined INSIDE the figure environment, which is a
+% group, so they are local to this figure. Same palette as tikz_sift_gen.tex,
+% tikz_nyt_gen.tex and tikz_nyt_critic.tex; everything here is grey because
+% this is the baseline the blue blocks in those figures are added to.
+% Source: configs/nytimes/v0.yaml (latent_dim 256, generator_hidden_dims
+% [512, 1024, 1024], critic_hidden_dims [1024, 512, 256], negative_slope 0.2,
+% lambda_gp 5.0); src/models/generator.py Generator; src/models/critic.py
+% Critic; src/train/train_wgan_gp.py normalize_l2 applied to generator output.
+\begin{figure}[t]
+\centering
+
+% --- local styles ----------------------------------------------------------
+\definecolor{blk}{HTML}{EFEEEA}
+\definecolor{blkline}{HTML}{8A8983}
+\tikzset{
+  >={Stealth[length=4pt]},
+  every node/.style={font=\scriptsize},
+  box/.style={draw=blkline, fill=blk, rounded corners=2pt, minimum height=5.5mm, inner xsep=3pt, align=center},
+  var/.style={inner sep=1.5pt},
+  op/.style={draw=blkline, circle, inner sep=0.5pt, minimum size=4.2mm, fill=white},
+  flow/.style={->, draw=blkline, line width=0.5pt},
+  lab/.style={font=\tiny, text=blkline},
+}
+
+% --- the diagram -----------------------------------------------------------
+% Shrinks to fit a narrow column; never enlarged beyond its natural size.
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tikzpicture}
+  % ---------------------------------------------------------------- generator
+  \node[anchor=west, font=\footnotesize\bfseries] at (-2.7, 0.75) {Generator};
+  \node[var] (z) at (-0.6, 0) {$z \sim \mathcal{N}(0, I_{256})$};
+  \node[box] (g1) at (1.6, 0) {Linear\\LReLU};
+  \node[box] (g2) at (2.9, 0) {Linear\\LReLU};
+  \node[box] (g3) at (4.2, 0) {Linear\\LReLU};
+  \node[box] (go) at (5.5, 0) {Linear};
+  \node[var] (y) at (6.5, 0) {$y$};
+  \node[box] (pi) at (7.7, 0) {$\pi(y) = y / \lVert y\rVert$};
+  \node[var] (xf) at (9.3, 0) {$\tilde x$};
+  \draw[flow] (z) -- (g1); \draw[flow] (g1) -- (g2); \draw[flow] (g2) -- (g3);
+  \draw[flow] (g3) -- (go); \draw[flow] (go) -- (y); \draw[flow] (y) -- (pi);
+  \draw[flow] (pi) -- (xf);
+  \node[lab, below=0.8mm of g2] {widths 512, 1024, 1024};
+
+  % ---------------------------------------------------------------- critic
+  \node[anchor=west, font=\footnotesize\bfseries] at (-2.7, -1.45) {Critic};
+  \node[var, align=center] (xr) at (-0.6, -2.2) {real row $x$\\or generated $\tilde x$};
+  \node[box] (c1) at (1.6, -2.2) {Linear\\LReLU};
+  \node[box] (c2) at (2.9, -2.2) {Linear\\LReLU};
+  \node[box] (c3) at (4.2, -2.2) {Linear\\LReLU};
+  \node[box] (co) at (5.5, -2.2) {Linear};
+  \node[var] (d) at (6.7, -2.2) {$D(x) \in \mathbb{R}$};
+  \draw[flow] (xr) -- (c1); \draw[flow] (c1) -- (c2); \draw[flow] (c2) -- (c3);
+  \draw[flow] (c3) -- (co); \draw[flow] (co) -- (d);
+  \node[lab, below=0.8mm of c2] {widths 1024, 512, 256};
+  \node[lab, anchor=west, align=left] at (7.6, -2.2)
+    {score, not a probability;\\gradient penalty $\lambda = 5$};
+
+  % generated rows feed the critic
+  \draw[flow, dashed] (xf) -- (9.3, -1.1) -| (xr.north);
+\end{tikzpicture}}
+
+\caption{The base WGAN-GP on NYTimes. The generator is an MLP from a
+256-dimensional Gaussian latent to $\mathbb{R}^{256}$, followed by
+normalisation onto the unit sphere, where the real rows also lie. The critic
+is a second MLP that scores one row at a time; it sees no other row, so
+nothing it computes depends on a row's neighbours. The generator's three
+hidden layers and the whole critic MLP are kept in the later architectures,
+where they are drawn grey (Figures~\ref{fig:nyt-gen}
+and~\ref{fig:nyt-critic}).}
+\label{fig:nyt-base}
+\end{figure}

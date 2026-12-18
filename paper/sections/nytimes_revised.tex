@@ -1,0 +1,259 @@
+\section{NYTimes}
+\label{sec:res-nyt}
+
+\subsection{Background}
+\label{sec:nyt-corpus}
+
+The NYTimes dataset is a set of 256-dimensional embeddings of New York Times
+articles, one vector per document, distributed as part of ANN-Benchmarks and
+searched by angle. Unlike a SIFT descriptor, an embedding coordinate has no
+meaning of its own: the vectors are dense and signed, and after L2
+normalisation they lie on the unit sphere. The generator of \S\ref{sec:gan}
+already ends in a projection onto the sphere, so on NYTimes the support is
+right by construction. The difficulty is elsewhere.
+
+Globally the corpus is close to isotropic. The top principal component
+carries 2.1\% of the variance, the participation ratio is 224 of 256, and the
+median cosine between two random rows is 0.015. Locally it is not: its median
+LID is 56. The corpus therefore has near-full rank over the whole sphere,
+while the neighbourhood of any one row spans about 56 dimensions. A generator
+has to reproduce both.
+
+Before any of this can be measured the file has to be cleaned. Of its
+290{,}000 rows, 239 are exactly zero and 41{,}031 (14.1\%) repeat another row.
+After normalisation a zero row stays at the origin, at distance exactly 1 from
+every unit vector, which is closer than most rows' fifth nearest real
+neighbour. The 15 or so zero rows in a 20{,}000-row draw therefore fill the top
+of nearly every neighbour list and set three of the four statistics
+(Table~\ref{tab:nyt-clean}). All comparisons below are against the corpus with
+zero and duplicate rows removed. The base WGAN was trained on the file as
+shipped; from the neighbourhood-reading critics onward the zero rows are also
+dropped from training. They are 197 of 250{,}000 rows, so they change what the
+statistics measure far more than what the generator sees.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{lcc}
+    \toprule
+    Statistic & As shipped & Cleaned \\
+    \midrule
+    Median LID        & 19.22 & 55.84 \\
+    Relative contrast & 1.405 & 1.269 \\
+    Hubness skew      & 36.47 &  2.59 \\
+    IVF Gini          & 0.982 & 0.796 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Search-difficulty measures of one 20{,}000-row draw of NYTimes,
+  before and after removing zero and duplicate rows.}
+  \label{tab:nyt-clean}
+\end{table}
+
+\subsection{Basic WGAN}
+\label{sec:gen-nyt}
+
+\input{tikz_nyt_base}
+
+Training the WGAN-GP of \S\ref{sec:gan} (Figure~\ref{fig:nyt-base}) on
+NYTimes for 30{,}000 steps gives the measures of Table~\ref{tab:nyt-v0} and
+the distributions of Figure~\ref{fig:nyt-weak}.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{lcc}
+    \toprule
+    Statistic & Real & WGAN \\
+    \midrule
+    Median LID        & 55.97 & 13.77 \\
+    Relative contrast & 1.271 & 2.297 \\
+    Hubness skew      & 2.53  &  1.14 \\
+    IVF Gini          & 0.777 & 0.187 \\
+    Effective rank    & 247   &    34 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Search-difficulty measures of real NYTimes (cleaned) and of the base
+  WGAN after 30{,}000 steps.}
+  \label{tab:nyt-v0}
+\end{table}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{fig_nyt_base.png}
+  \caption{Real NYTimes (blue) and the base WGAN (orange) after 30{,}000
+  steps. (a) Eigenvalues of the covariance, as a share of the total variance,
+  largest first; effective ranks are measured on the same 20{,}000 rows as the
+  other statistics. (b) Distribution of the per-row LID estimate; dotted lines
+  mark the medians.}
+  \label{fig:nyt-weak}
+\end{figure}
+
+On SIFT the base WGAN had the right search difficulty and the wrong support.
+On NYTimes it is the other way round. Its variance is concentrated in a few
+dozen directions (Figure~\ref{fig:nyt-weak}a): the effective rank is 34
+against the corpus's 247. Around any one sample the set is therefore
+low-dimensional: 98\% of its rows have a per-row LID between 9 and 27, where
+real rows spread from 11 to 98 (Figure~\ref{fig:nyt-weak}b). A query's nearest
+neighbours are then much closer than the bulk of the set: median LID is a
+quarter of real and relative contrast is 81\% higher. An index would find the
+synthetic set much easier to search. Training to 100{,}000 steps does not
+help: the effective rank rises to 45, but LID stays at 13.6.
+
+The numbers above are from a second training of the same configuration,
+made for these figures because the first run's samples were lost. The first
+run read LID 18.0, contrast 2.08, hubness 2.04, Gini 0.295 and effective
+rank 35 at the same step. Both runs fail in the same way; the difference
+between them is a measure of how much one configuration varies from run to
+run.
+
+\subsection{Architectural Changes}
+
+\input{tikz_nyt_gen}
+
+\subsubsection{Full rank through a linear skip path}
+\label{sec:nyt-skip}
+
+The first change guarantees rank. The latent is split into two halves
+$z = (z_t, z_s)$; the trunk maps $z_t$ as before, and a bias-free linear map
+$W$, initialised orthogonal, adds $W z_s$ to its output before the projection.
+As long as $W$ stays full rank the samples cannot lie on a low-dimensional
+sheet.
+
+This recovers the rank but does not hold it. Nothing fixes the size of the
+trunk output relative to the skip term, and during training the trunk's
+output energy grew 38-fold while the skip term's stayed constant. The skip
+term's share of the normalised sample fell from 91\% to 20\%. The generator
+passed through the real LID at step 20{,}000 (62.6) and kept falling; by
+100{,}000 steps it had collapsed to LID 5.2 and effective rank 6. Throughout
+the collapse the critic's Wasserstein estimate stayed below 0.07. A critic
+that scores one vector at a time cannot see local dimension, so it had no
+reason to object.
+
+\subsubsection{A critic that reads neighbourhoods}
+\label{sec:nyt-critic}
+
+The next changes are to the critic, so that it scores each row together with
+its neighbours in the batch. We tried three ways of doing this. A fixed
+feature vector of log-distance ratios to the row's 20 nearest neighbours
+(which determines the row's LID estimate) stopped the collapse, but the
+generator moved the other way, towards a Gaussian with the real covariance
+(LID 77 against 56). Computing the same features against a large bank of
+stored rows instead of the batch behaved the same way.
+
+\input{tikz_nyt_critic}
+
+The third is a learned set critic (Figure~\ref{fig:nyt-critic}): one EdgeConv
+layer over each row's 20 nearest neighbours in the batch. Instead of a fixed
+summary of distances it receives the differences $x_j - x_i$ themselves. How
+these differences spread over $j$ describes the local shape of the set around
+$x_i$, and that is exactly what a generator collapsing onto a sheet loses. It
+was the first critic to hold LID near real: over the last 20 evaluations of a
+100{,}000-step run it stayed within 7\% of the reference.
+
+It did not fix hubness. At the end of that run the hubness skew was 5.45
+against a real 2.53, and on the holdout set it was above twice real at 68 of
+70 evaluations.
+
+\subsubsection{A constant residual share on the sphere}
+\label{sec:nyt-sph}
+
+To find where the hubs came from we took trained checkpoints and rescaled
+each sample's trunk and skip terms to their mean norms, keeping their
+directions. This dropped hubness from 10.3 to 4.7 on the same samples. The
+hubs are rows whose skip term is a few percent smaller than average: in 256
+dimensions most distances are close to $\sqrt{2}$, so a row that is slightly
+closer to every other row lands in many neighbour lists. The same probe
+showed that the skip term alone has LID 65 at effective rank 185. A single
+fixed $W$ cannot give real LID at real global rank; the local shape of the
+residual has to depend on where the sample is.
+
+The spherical generator (Figure~\ref{fig:nyt-gen}) addresses both findings:
+\begin{itemize}
+  \item \emph{Direction.} The trunk output $h$ is mapped to a unit vector $u$.
+  \item \emph{Tangent.} The second latent $z_s$ passes through a small
+    network whose channels are rescaled and shifted by functions of $h$. Its
+    output has its component along $u$ removed and is normalised, giving a
+    unit vector $t$ orthogonal to $u$. Because the modulation depends on $h$,
+    the residual's local covariance can change over the sphere while the
+    global covariance stays near-isotropic.
+  \item \emph{Fixed angle.} The sample is $x = \cos r\,u + \sin r\,t$, with
+    one learned angle $r$ shared by every sample. Every row then has residual
+    share exactly $\sin^2 r$, which removes the per-row variation that made
+    the hubs.
+\end{itemize}
+The critic is the set critic of Figure~\ref{fig:nyt-critic}, unchanged.
+
+\subsection{Results}
+
+The run's checkpoint selector chose step 9{,}000. Figure~\ref{fig:nyt-dist}
+compares that checkpoint's samples with real NYTimes and with the base WGAN
+after 100{,}000 steps, and Table~\ref{tab:nyt-100k} gives the four measures,
+along with the spherical generator's own step-100{,}000 checkpoint.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_nyt_dist.png}
+  \caption{Real NYTimes (blue), the base WGAN after 100{,}000 steps (orange)
+  and the custom architecture at its selected checkpoint (green), each
+  measured on 20{,}000 rows. (a) Covariance eigenvalues as a share of the
+  total variance. (b)--(c) Per-row LID and relative contrast; dotted lines mark
+  the medians, which are the values in Table~\ref{tab:nyt-100k}. (d) Fraction
+  of rows that appear in at least $c$ other rows' 10-NN lists; the tail is the
+  hubs. (e) IVF cell sizes with 256 cells, largest first.}
+  \label{fig:nyt-dist}
+\end{figure}
+
+Every panel of Figure~\ref{fig:nyt-dist} shows the same pattern. The custom
+architecture's variance is spread over nearly as many directions as the
+corpus's (effective rank 230 against 246 on these rows), while the base WGAN
+still puts most of its variance in a few dozen (a). Its per-row LID covers
+the same range as real, though its upper tail is shorter: 99\% of rows are
+below 84, against 98 for real (b). Its relative contrast sits where real's
+does, where the base WGAN's median is 76\% higher (c). The IVF partition is
+lopsided in the same way as real's, with a few large cells and many nearly
+empty ones, where the base WGAN's is much more even: its largest cell holds
+1\% of the rows, against 4\% for real (e). The
+custom partition is somewhat more extreme than real's: 157 of its 256 cells
+hold at most one row, against 93 for real.
+
+Hubness (d) is the one measure the base WGAN underestimates. No base row
+appears in more than 52 neighbour lists, against 102 for real, because a set
+with LID 14 has flat neighbourhoods that form few hubs. The custom
+architecture overshoots instead: its largest hub appears in 133 lists, and
+0.9\% of its rows appear in 50 or more, against 0.4\% of real rows.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{l rrrr}
+\toprule
+ & Real & Base WGAN & \multicolumn{2}{c}{Spherical} \\
+ & & 100k & 9k (selected) & 100k \\
+\midrule
+LID median        & 55.97 & 13.60 & \textbf{55.69} & 13.46 \\
+Rel.\ contrast    & 1.271 & 2.243 & \textbf{1.218} & 1.831 \\
+Hubness skew      & 2.53  & 1.12  & \textbf{3.39}  & 0.99 \\
+IVF Gini          & 0.777 & 0.216 & \textbf{0.770} & 0.278 \\
+Effective rank    & 247   & 45    & \textbf{230}   & 191 \\
+\bottomrule
+\end{tabular}
+\caption{NYTimes generators against the cleaned corpus, 50{,}000 samples each.
+Bold marks the value closest to real. Across ten disjoint draws of the real
+corpus the ranges are LID 54.97--56.86, contrast 1.265--1.276, hubness
+2.31--2.78 and Gini 0.783--0.823.}
+\label{tab:nyt-100k}
+\end{table}
+
+In the table, the selected checkpoint is the first NYTimes model whose LID
+falls inside the real range, and it does so at near-real global rank (230
+against 247). Gini is within 1\% of real, contrast is 4\% low, and hubness is
+34\% high. The earlier generators with neighbourhood-reading critics had
+hubness two to seven times real.
+
+Two limits apply to this result. First, the good checkpoint is a point the
+run passes through, not one it settles at. The selection score at step 8{,}000
+is already twice that at step 9{,}000, and by step 100{,}000 the generator has
+lost most of its local dimension (LID 13.5) while keeping its global spread;
+the learned angle $r$ rose throughout and ended at the ceiling of its allowed
+range. Second, the spherical generator was trained once. The only measure of
+run-to-run variation we have is the base WGAN, whose two trainings of one
+configuration differ by 4 in LID and by 0.9 in hubness skew at step 30{,}000
+(\S\ref{sec:gen-nyt}). A second run of the spherical generator could move its
+numbers by a comparable amount.

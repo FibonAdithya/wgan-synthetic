@@ -1,0 +1,160 @@
+\section{Adversarial training}
+\label{sec:gan}
+
+This section derives the objective every model in the paper is trained
+with, and states which parts of the derivation still hold once the critic
+reads more than one row at a time.
+
+\subsection{Setting}
+
+The real corpus is a sample from a distribution $P_r$ on $\mathbb{R}^d$.
+Every corpus is L2-normalised, so after preprocessing $P_r$ is supported on
+the unit sphere $S^{d-1}$ (NYTimes exact-zero rows excepted,
+\S\ref{sec:res-nyt-data}). A generator $G_\theta:\mathbb{R}^{d_z}\to\mathbb{R}^d$
+maps a latent $z \sim \mathcal{N}(0, I_{d_z})$ to a raw output $y = G_\theta(z)$,
+and the sample is its projection onto the sphere,
+\begin{equation}
+  x = \pi(y) = \frac{y}{\max(\lVert y\rVert, \epsilon)}, \qquad \epsilon = 10^{-8}.
+  \label{eq:proj}
+\end{equation}
+$P_\theta$ denotes the distribution of $x$. The trainer applies $\pi$ to every
+generator output before the critic sees it, so every architecture in
+\S\ref{sec:generators} is trained as $\pi \circ G_\theta$. The spherical
+generator already outputs unit vectors, and $\pi$ leaves them unchanged.
+
+The Jacobian of $\pi$ at $y$ is $(I - xx^\top)/\lVert y\rVert$, which has rank
+$d-1$. Composing with $\pi$ therefore reduces the rank of the generator's
+Jacobian by at most one. We use this in the rank arguments of
+\S\ref{sec:generators}.
+
+\subsection{From the original GAN to the Wasserstein critic}
+
+The original GAN~\citep{goodfellow2014gan} trains a discriminator
+$D:\mathbb{R}^d\to(0,1)$ and a generator in the game
+\begin{equation}
+  \min_\theta \max_D\; \mathbb{E}_{x\sim P_r}[\log D(x)] + \mathbb{E}_{x\sim P_\theta}[\log(1 - D(x))].
+\end{equation}
+For fixed $P_\theta$ with density $p_\theta$, the inner maximum is attained at
+$D^\star = p_r/(p_r + p_\theta)$, and substituting it gives
+$2\,\mathrm{JS}(P_r \,\Vert\, P_\theta) - \log 4$. The generator therefore
+minimises a Jensen--Shannon divergence.
+
+That divergence gives no useful gradient in the situation this project is
+in. $P_\theta$ is the image of $\mathbb{R}^{d_z}$ under a smooth map, so it is
+supported on a set of dimension at most $d_z$. SIFT is quantised to an
+integer lattice, so its support is a finite set of points. If the two
+supports do not overlap, and a low-dimensional image and a lattice
+generically do not, then $\mathrm{JS} = \log 2$ for every $\theta$ and the
+gradient is zero~\citep{arjovsky2017principled}. In practice the
+discriminator saturates and the generator stops learning.
+
+The Wasserstein-1 distance does not saturate in this way:
+\begin{equation}
+  W_1(P_r, P_\theta) = \inf_{\gamma \in \Pi(P_r, P_\theta)} \mathbb{E}_{(x, x')\sim\gamma}\,\lVert x - x'\rVert,
+  \label{eq:w1-primal}
+\end{equation}
+where $\Pi$ is the set of couplings with the two distributions as marginals.
+$W_1$ is continuous in $\theta$ under weak conditions on $G_\theta$, and moving
+$P_\theta$ closer to $P_r$ decreases it even when the supports are
+disjoint~\citep{arjovsky2017wgan}. The infimum over couplings cannot be
+computed directly. The Kantorovich--Rubinstein duality turns it into a
+supremum over functions,
+\begin{equation}
+  W_1(P_r, P_\theta) = \sup_{\lVert f\rVert_L \le 1}\; \mathbb{E}_{x\sim P_r}[f(x)] - \mathbb{E}_{x\sim P_\theta}[f(x)],
+  \label{eq:kr}
+\end{equation}
+over 1-Lipschitz $f$. A WGAN parametrises $f$ as a network $D_w$, called a
+critic because its output is an unbounded score rather than a probability,
+and alternates between maximising Eq.~\eqref{eq:kr} over $w$ and minimising
+it over $\theta$. Only the second expectation depends on $\theta$, so the
+generator loss is $-\mathbb{E}_{z}[D_w(\pi(G_\theta(z)))]$.
+
+\subsection{Enforcing the Lipschitz constraint: the gradient penalty}
+
+Eq.~\eqref{eq:kr} holds only over 1-Lipschitz functions, and an unconstrained
+network can make the difference of means arbitrarily large. The first WGAN
+clipped weights to a box, which limits the Lipschitz constant only loosely
+and biases the critic toward simple functions~\citep{gulrajani2017wgangp}.
+WGAN-GP instead uses a property of the optimal critic. If $\gamma^\star$
+attains Eq.~\eqref{eq:w1-primal}, the optimal $f^\star$ has gradient norm 1
+almost everywhere on the segments between coupled pairs $(x, x')$, because
+$f^\star$ increases at unit rate along them~\citep[Prop.~1]{gulrajani2017wgangp}.
+The penalty pushes the gradient norm toward 1 on points of those segments.
+The optimal coupling is unknown, so pairs are drawn independently, one real
+and one generated:
+\begin{align}
+  \hat{x} &= \varepsilon\, x_r + (1 - \varepsilon)\, x_g, \qquad x_r \sim P_r,\; x_g \sim P_\theta,\; \varepsilon \sim U[0,1], \\
+  \mathcal{L}_D(w) &= \mathbb{E}[D_w(x_g)] - \mathbb{E}[D_w(x_r)] + \lambda\, \mathbb{E}_{\hat{x}}\bigl[(\lVert \nabla_{\hat{x}} D_w(\hat{x})\rVert_2 - 1)^2\bigr], \label{eq:critic-loss}\\
+  \mathcal{L}_G(\theta) &= -\mathbb{E}_z[D_w(\pi(G_\theta(z)))] + \textstyle\sum_j \alpha_j \mathcal{R}_j(\theta). \label{eq:gen-loss}
+\end{align}
+The $\mathcal{R}_j$ are the optional generator regularisers of
+\S\ref{sec:gen-reg}. The penalty is two-sided. It penalises gradient norms
+below 1 as well as above, which matches the optimal critic but is stronger
+than the Lipschitz condition requires. The interpolates $\hat{x}$ lie inside
+the ball, not on the sphere. The critic is constrained on the chords between
+real and generated points, and the data themselves lie only on the sphere.
+
+The trainer logs $\widehat{W} = \overline{D_w(x_r)} - \overline{D_w(x_g)}$
+over each critic batch. It estimates Eq.~\eqref{eq:kr} only to the extent
+that the critic is near-optimal and near 1-Lipschitz, so we read it as a
+diagnostic and not as a distance. \S\ref{sec:res-nyt} shows a run in which
+$|\widehat{W}| < 0.07$ throughout a collapse from LID 40 to LID 5.
+
+\subsection{Critics that read the batch}
+\label{sec:gan-batch}
+
+A per-vector critic $D_w(x)$ scores each row alone, so Eq.~\eqref{eq:kr} is a
+statement about the distributions of single rows. Search difficulty depends
+on how rows sit relative to each other. Three of the critics in
+\S\ref{sec:gen-critics} therefore score row $i$ as a function of the row and
+its batch, $D_w(x_i; X)$ with $X = (x_1, \dots, x_B)$. Two properties of the
+derivation above then no longer hold.
+\begin{enumerate}
+\item \emph{The dual is over a different class.} The critic loss is
+  $\frac{1}{B}\sum_i D_w(x_{g,i}; X_g) - \frac{1}{B}\sum_i D_w(x_{r,i}; X_r)$,
+  with real rows scored among real batch-mates and generated rows among
+  generated ones. This is a difference of expectations of a function of a
+  whole batch. It is the dual form of $W_1$ between the distributions of
+  $B$-row batches, provided the batch function is 1-Lipschitz. It is not
+  $W_1$ between single rows.
+\item \emph{The penalty constrains the sum.} The implementation computes
+  $g_i = \nabla_{\hat{x}_i} \sum_j D_w(\hat{x}_j; \hat{X})$ on an interpolated
+  batch $\hat{X}$ and penalises $(\lVert g_i\rVert - 1)^2$ for each row. The
+  gradient includes how moving row $i$ changes every other row's
+  neighbourhood features. This bounds the per-row gradient of the summed
+  batch score, which is the Lipschitz constant of the batch function along
+  one row at a time. It is not a bound on the full batch Jacobian.
+\end{enumerate}
+We have no guarantee that these critics estimate a distance. We use them
+because they give the generator a gradient that depends on local structure.
+Whether that gradient helps is decided by the gate statistics, not by the
+loss.
+
+\subsection{Optimisation}
+
+Each generator step is preceded by $n_\text{critic} = 3$ critic steps, each on
+a fresh real batch of $B = 512$ rows and fresh latents. Both networks use Adam
+with learning rate $10^{-4}$ and $(\beta_1, \beta_2) = (0, 0.9)$. The penalty
+weight is $\lambda = 5$. \citet{gulrajani2017wgangp} used $\lambda = 10$ and
+5 critic steps, and we did not tune either value. Where enabled, generator
+weights are averaged~\citep{yazici2019ema} as
+$\bar\theta_t = \beta\bar\theta_{t-1} + (1-\beta)\theta_t$ with $\beta = 0.999$.
+The average starts at zero, so it is multiplied by $1/(1-\beta^t)$ when read
+out, the same bias correction Adam applies to its moment estimates. All networks use
+LeakyReLU with slope 0.2 and no normalisation layers, and the critic has no
+output nonlinearity.
+
+\paragraph{Checkpoint selection.} Every 1{,}000 generator steps the trainer
+samples the holdout's size from the generator. By default it keeps the
+checkpoint with the smallest covariance gap
+$\lVert \Sigma_\text{fake} - \Sigma_\text{holdout}\rVert_F$. From NYTimes
+\rung{1} onward it instead keeps the checkpoint minimising
+\begin{equation}
+  s = \frac{|\mathrm{LID}_\text{fake} - \mathrm{LID}_\text{real}|}{\mathrm{LID}_\text{real}}
+    + \frac{|\mathrm{RC}_\text{fake} - \mathrm{RC}_\text{real}|}{\mathrm{RC}_\text{real}},
+  \label{eq:select}
+\end{equation}
+where both statistics are measured on the holdout at $k = 100$. Hubness skew
+and IVF Gini are measured and logged but do not enter $s$. A checkpoint with
+more than half its LID queries discarded scores $s = \infty$.
+% src: src/train/selection.py selection_score, SCORED = (lid_median, relative_contrast_median)

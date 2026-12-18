@@ -1,0 +1,89 @@
+% The SIFT v4 generator, drawn as one architecture. Self-contained: \input
+% this file anywhere in a document body and it draws Figure "SIFT v4".
+%
+% The host preamble needs only these, all standard:
+%
+%   \usepackage{amsmath,amssymb}
+%   \usepackage{xcolor}
+%   \usepackage{graphicx}                      % for \resizebox
+%   \usepackage{tikz}
+%   \usetikzlibrary{positioning,arrows.meta,calc}
+%
+% Colours and styles are defined INSIDE the figure environment, which is a
+% group, so they are local to this figure and do not leak into the rest of the
+% document or clash with styles of the same name.
+%
+% Grey: the dense backbone (an MLP trunk and the projection onto the sphere).
+% Blue: the four mechanisms added in response to a measured mismatch with real
+% SIFT.
+\begin{figure}[t]
+\centering
+
+% --- local styles ----------------------------------------------------------
+\providecommand{\rung}[1]{$v_{#1}$}
+\definecolor{blk}{HTML}{EFEEEA}
+\definecolor{blkline}{HTML}{8A8983}
+\definecolor{new}{HTML}{DCE9F8}
+\definecolor{newline}{HTML}{2A78D6}
+\tikzset{
+  >={Stealth[length=4pt]},
+  every node/.style={font=\scriptsize},
+  box/.style={draw=blkline, fill=blk, rounded corners=2pt, minimum height=5.5mm, inner xsep=3pt, align=center},
+  nbox/.style={box, draw=newline, fill=new, line width=0.7pt},
+  var/.style={inner sep=1.5pt},
+  op/.style={draw=blkline, circle, inner sep=0.5pt, minimum size=4.2mm, fill=white},
+  nop/.style={op, draw=newline, line width=0.7pt},
+  flow/.style={->, draw=blkline, line width=0.5pt},
+  nflow/.style={->, draw=newline, line width=0.7pt},
+  lab/.style={font=\tiny, text=blkline},
+}
+
+% --- the diagram -----------------------------------------------------------
+% Shrinks to fit a narrow column; never enlarged beyond its natural size.
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tikzpicture}[node distance=4mm]
+  \node[var] (z) {$z$};
+  \node[box, right=3mm of z] (tr) {trunk\\3$\times$(Linear, LReLU)};
+  \node[var, right=3mm of tr] (h) {$h$};
+  % magnitude path
+  \node[nbox, above right=2mm and 5mm of h] (mag) {Linear, softplus};
+  \node[var, right=3mm of mag] (m) {$m > 0$};
+  % gate path
+  \node[nbox, below right=2mm and 5mm of h] (gh) {Linear};
+  \node[nbox, right=3mm of gh] (conv) {Conv3d $3^3$\\on $(4,4,8)$ grid};
+  \node[nop, right=3mm of conv] (plus) {$+$};
+  \node[nbox, below=4mm of conv] (sp) {Linear $\to 1$\\(per-vector offset)};
+  \node[nbox, right=3mm of plus] (clamp) {$c\tanh(\cdot/c)$};
+  \node[var, right=2mm of clamp] (ell) {$\ell$};
+  \node[nbox, right=4mm of ell] (gate) {$\mathbf{1}[\ell + \tilde L > 0]$\\straight-through};
+  \node[nbox, below=4mm of gate] (noise) {$\tilde L = \kappa \odot (K * L)$\\fixed Gaussian $K$};
+  \node[var, left=4mm of noise] (L) {$L \sim \text{Logistic}$};
+  \node[nop] (mult) at (gate.north |- m) {$\odot$};
+  \node[box, right=4mm of mult] (pi) {$\pi$};
+  \node[var, right=3mm of pi] (x) {$x \in S^{d-1}$};
+  % regulariser annotation
+  \node[nbox, above=5mm of pi, align=center] (reg)
+    {$\mathcal{R}_\mathrm{LR}$: match the batch\\log-ratio profile};
+  \draw[flow] (z) -- (tr); \draw[flow] (tr) -- (h);
+  \draw[nflow] (h) |- (mag); \draw[nflow] (h) |- (gh);
+  \draw[nflow] (mag) -- (m); \draw[nflow] (m) -- (mult);
+  \draw[nflow] (gh) -- (conv); \draw[nflow] (conv) -- (plus);
+  \draw[nflow] (h) |- (sp); \draw[nflow] (sp) -| (plus);
+  \draw[nflow] (plus) -- (clamp); \draw[nflow] (clamp) -- (ell); \draw[nflow] (ell) -- (gate);
+  \draw[nflow] (L) -- (noise); \draw[nflow] (noise) -- (gate);
+  \draw[nflow] (gate) -- node[lab, left, pos=0.55] {$g \in \{0,1\}^d$} (mult);
+  \draw[flow] (mult) -- (pi); \draw[flow] (pi) -- (x);
+  \draw[nflow, dashed] (x) |- (reg);
+\end{tikzpicture}}
+
+\caption{The SIFT \rung{4} generator. Grey is the dense backbone: a trunk of
+three Linear--LeakyReLU blocks, and the projection $\pi$ onto the sphere. Blue
+marks each mechanism added in response to a measured mismatch with real SIFT:
+the magnitude--gate product, which makes exact zeros and non-negative entries
+reachable; the per-vector offset, which gives the non-zero count its observed
+spread; the logit convolution and the fixed noise-smoothing kernel $K$, which
+make neighbouring gates open and close together; and
+$\mathcal{R}_\mathrm{LR}$, a loss term rather than a layer (dashed), which
+constrains the local distance profile the critic does not see.}
+\label{fig:sift-gen}
+\end{figure}

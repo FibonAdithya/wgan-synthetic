@@ -1,0 +1,119 @@
+% Generator block diagrams. Grey: carried over from the rung below. Blue: added by the rung.
+\begin{figure}[t]
+\centering
+% ---------------------------------------------------------------- (a) MLP
+\begin{subfigure}[t]{\linewidth}
+\centering
+\begin{tikzpicture}[node distance=4mm]
+  \node[var] (z) {$z \in \mathbb{R}^{d_z}$};
+  \node[box, right=of z] (l1) {Linear\\LReLU};
+  \node[box, right=3mm of l1] (l2) {Linear\\LReLU};
+  \node[box, right=3mm of l2] (l3) {Linear\\LReLU};
+  \node[box, right=3mm of l3] (lo) {Linear};
+  \node[var, right=of lo] (y) {$y \in \mathbb{R}^d$};
+  \node[box, right=of y] (pi) {$\pi$: $y/\lVert y\rVert$};
+  \node[var, right=of pi] (x) {$x \in S^{d-1}$};
+  \draw[flow] (z) -- (l1); \draw[flow] (l1) -- (l2); \draw[flow] (l2) -- (l3);
+  \draw[flow] (l3) -- (lo); \draw[flow] (lo) -- (y); \draw[flow] (y) -- (pi); \draw[flow] (pi) -- (x);
+  \node[lab, below=0.5mm of l2] {widths 512, 1024, 1024};
+\end{tikzpicture}
+\caption{MLP generator (\rung{0}; SIFT \rung{1}, \rung{1.5}).}
+\label{fig:gen-mlp}
+\end{subfigure}
+
+\vspace{3mm}
+% ---------------------------------------------------------------- (b) gated / structured gate
+\begin{subfigure}[t]{\linewidth}
+\centering
+\begin{tikzpicture}[node distance=4mm]
+  \node[var] (z) {$z$};
+  \node[box, right=3mm of z] (tr) {trunk\\3$\times$(Linear, LReLU)};
+  \node[var, right=3mm of tr] (h) {$h$};
+  % magnitude path
+  \node[box, above right=2mm and 5mm of h] (mag) {Linear, softplus};
+  \node[var, right=3mm of mag] (m) {$m$};
+  % gate path
+  \node[box, below right=2mm and 5mm of h] (gh) {Linear};
+  \node[nbox, right=3mm of gh] (conv) {Conv3d $3^3$\\on $(4,4,8)$ grid};
+  \node[nop, right=3mm of conv] (plus) {$+$};
+  \node[nbox, below=4mm of conv] (sp) {Linear $\to 1$\\(per-vector offset)};
+  \node[box, right=3mm of plus] (clamp) {$c\tanh(\cdot/c)$};
+  \node[var, right=2mm of clamp] (ell) {$\ell$};
+  \node[box, right=4mm of ell] (gate) {$\mathbf{1}[\ell + \tilde L > 0]$\\straight-through};
+  \node[nbox, below=4mm of gate] (noise) {$\tilde L = \kappa \odot (K * L)$\\fixed Gaussian $K$};
+  \node[var, left=4mm of noise] (L) {$L \sim \text{Logistic}$};
+  \node[op] (mult) at (gate.north |- m) {$\odot$};
+  \node[box, right=4mm of mult] (pi) {$\pi$};
+  \node[var, right=3mm of pi] (x) {$x$};
+  \draw[flow] (z) -- (tr); \draw[flow] (tr) -- (h);
+  \draw[flow] (h) |- (mag); \draw[flow] (h) |- (gh);
+  \draw[flow] (mag) -- (m); \draw[flow] (m) -- (mult);
+  \draw[flow] (gh) -- (conv); \draw[nflow] (conv) -- (plus);
+  \draw[nflow] (h) |- (sp); \draw[nflow] (sp) -| (plus);
+  \draw[flow] (plus) -- (clamp); \draw[flow] (clamp) -- (ell); \draw[flow] (ell) -- (gate);
+  \draw[nflow] (L) -- (noise); \draw[nflow] (noise) -- (gate);
+  \draw[flow] (gate) -- node[lab, right] {$g \in \{0,1\}^d$} (mult);
+  \draw[flow] (mult) -- (pi); \draw[flow] (pi) -- (x);
+\end{tikzpicture}
+\caption{Gated generator (SIFT \rung{2}) and structured gate (\rung{3}, \rung{4}). \rung{2} has the grey
+path only: $\ell$ comes straight from the gate head and the noise is i.i.d.\ logistic. \rung{3} adds the
+three blue blocks.}
+\label{fig:gen-gated}
+\end{subfigure}
+
+\vspace{3mm}
+% ---------------------------------------------------------------- (c) linear skip  and (d) spherical
+\begin{subfigure}[t]{0.33\linewidth}
+\centering
+\begin{tikzpicture}[node distance=4mm]
+  \node[var] (zt) {$z_t$};
+  \node[box, right=3mm of zt] (tr) {MLP trunk};
+  \node[var, below=7mm of zt] (zs) {$z_s$};
+  \node[nbox] (w) at (tr |- zs) {$W$ (bias-free,\\orthogonal init)};
+  \node[op, right=6mm of tr] (plus) {$+$};
+  \path (plus) ++(0,-6.2mm) coordinate (mid);
+  \node[box, right=4mm of plus] (pi) {$\pi$};
+  \node[var, right=3mm of pi] (x) {$x$};
+  \draw[flow] (zt) -- (tr); \draw[flow] (tr) -- node[lab, above] {$a$} (plus);
+  \draw[nflow] (zs) -- (w); \draw[nflow] (w) -| node[lab, near start, below] {$b$} (plus);
+  \draw[flow] (plus) -- (pi); \draw[flow] (pi) -- (x);
+\end{tikzpicture}
+\caption{Linear skip (NYTimes \rung{1}--\rung{2c}).}
+\label{fig:gen-skip}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.65\linewidth}
+\centering
+\begin{tikzpicture}
+  \node[var] (zt) at (0, 0) {$z_t$};
+  \node[box] (tr) at (0.9, 0) {trunk};
+  \node[var] (h) at (1.9, 0) {$h$};
+  \node[nbox] (dir) at (3.3, 0) {Linear, unit};
+  \node[var] (u) at (4.6, 0) {$u$};
+  \node[nbox] (gb) at (3.35, -0.95) {$1+\gamma(h)$ \quad $\beta(h)$};
+  \node[var] (zs) at (0, -1.9) {$z_s$};
+  \node[nbox] (win) at (0.9, -1.9) {Linear};
+  \node[nop] (mod) at (2.75, -1.9) {$\odot$};
+  \node[nop] (add) at (3.95, -1.9) {$+$};
+  \node[nbox] (wout) at (5.0, -1.9) {LReLU,\\Linear};
+  \node[nbox] (proj) at (6.2, -1.9) {$\perp u$,\\unit};
+  \node[var] (t) at (7.0, -1.9) {$t$};
+  \node[nbox] (out) at (7.75, -0.95) {$\cos r\, u$\\$+\sin r\, t$};
+  \node[var] (x) at (8.7, -0.95) {$x$};
+  \draw[flow] (zt) -- (tr); \draw[flow] (tr) -- (h); \draw[nflow] (h) -- (dir); \draw[nflow] (dir) -- (u);
+  \draw[nflow] (h) |- (gb.west);
+  \draw[nflow] (gb.south -| mod) -- (mod); \draw[nflow] (gb.south -| add) -- (add);
+  \draw[nflow] (zs) -- (win); \draw[nflow] (win) -- (mod); \draw[nflow] (mod) -- (add);
+  \draw[nflow] (add) -- (wout); \draw[nflow] (wout) -- (proj); \draw[nflow] (proj) -- (t);
+  \draw[nflow] (u) -| (proj.north);
+  \draw[nflow] (u) -| (out.north);
+  \draw[nflow] (t) -| (out.south);
+  \draw[nflow] (out) -- (x);
+\end{tikzpicture}
+\caption{Spherical generator (NYTimes \rung{3}), with one learned angle $r$ shared by all samples.
+$\pi$ is not needed: $\lVert x\rVert = 1$ by construction.}
+\label{fig:gen-sph}
+\end{subfigure}
+\caption{Generator architectures. Blue blocks are the change each architecture introduces relative to
+the one it replaced.}
+\label{fig:generators}
+\end{figure}

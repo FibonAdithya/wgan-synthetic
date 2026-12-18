@@ -1,0 +1,46 @@
+\section{Background and related work}
+\label{sec:background}
+
+\paragraph{Wasserstein GANs.} A GAN~\citep{goodfellow2014gan} trains a
+generator $G$ that maps a Gaussian latent $z$ to a sample, against a critic
+$D$ that scores samples. The Wasserstein GAN~\citep{arjovsky2017wgan}
+replaces the classifier with a critic whose score difference estimates the
+1-Wasserstein distance, provided $D$ is 1-Lipschitz; WGAN-GP~\citep{gulrajani2017wgangp}
+enforces that constraint with a penalty on the critic's gradient norm at
+interpolates between real and generated samples. The critic maximises
+$\mathbb{E}[D(x)] - \mathbb{E}[D(G(z))] - \lambda\,\mathrm{GP}$ and the
+generator minimises $-\mathbb{E}[D(G(z))]$. We use WGAN-GP throughout because
+its objective behaves stably on continuous vector data without weight
+clipping. An exponential moving average of generator weights~\citep{yazici2019ema}
+is one of the ladder rungs we test.
+
+\paragraph{Measures of search difficulty.} Several quantities predict how
+hard a corpus is for ANN search.
+\emph{Local intrinsic dimensionality} (LID) measures how fast the number of
+neighbours grows with radius around a point; the maximum-likelihood (Hill)
+estimator~\citep{levina2004mle,amsaleg2015lid} computes it from the ratios
+of the $k$ nearest distances. \citet{aumuller2021lid} study LID as a
+predictor of per-query difficulty across index families.
+\todo[inline]{Check the exact claim in \citet{aumuller2021lid} before
+strengthening this sentence.}
+\emph{Relative contrast}~\citep{he2012difficulty} is the ratio of a query's
+mean distance to the corpus to its nearest-neighbour distance; values near 1
+mean the nearest neighbour barely stands out.
+\emph{Hubness}~\citep{radovanovic2010hubs} is the tendency, in high
+dimension, for a few points to appear in the $k$-NN lists of many others; it
+is measured by the skewness of the $k$-occurrence distribution and affects
+graph indexes such as HNSW~\citep{malkov2018hnsw}, whose searches funnel
+through hubs. We add the balance of a $k$-means partition, measured as the
+Gini coefficient of cell occupancy, as a proxy for how unevenly an
+inverted-file (IVF) index would split the corpus~\citep{jegou2011pq}.
+
+\paragraph{Benchmarks.} ANN-Benchmarks~\citep{aumuller2020annbench}
+distributes the corpora we use and fixes their query sets and distance
+functions; the NeurIPS'21 billion-scale challenge~\citep{simhadri2022bigann}
+extended evaluation to larger corpora. Both evaluate algorithms on fixed
+data. The aim here is the complementary one: data whose difficulty can be
+controlled and regenerated.
+
+\todo[inline]{Related work on synthetic data for ANN benchmarking and on
+difficulty-controlled dataset generation needs a literature search; none is
+cited yet and none should be added from memory.}

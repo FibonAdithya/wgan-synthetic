@@ -1,0 +1,919 @@
+\documentclass{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+
+% Diagram colours and TikZ styles live inside figures/tikz_sift_gen.tex, which
+% is self-contained and scopes them to its own figure.
+
+\newcommand{\rung}[1]{$v_{#1}$}
+
+\title{Training GANs to emulate Vector Search Benchmarks}
+\author{Adithya Kumar (TIG)}
+\date{Draft, \today}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+
+For the TIG vector-search challenge we want a method of generating synthetic
+data that closely resembles real-world instances of vector search, so that
+instances can be produced on demand instead of being drawn from a small,
+fixed set of public benchmarks.
+
+\subsection{The vector search problem}
+\label{sec:objects}
+
+A \emph{database} is a finite set $X = \{x_1, \dots, x_n\} \subset \mathbb{R}^d$.
+Its elements are called \emph{rows}. Every database discussed here has been
+L2-normalised, so $X \subset S^{d-1}$. On the sphere
+\begin{equation}
+  \lVert x - y\rVert^2 = 2 - 2\cos(x, y),
+  \label{eq:chord}
+\end{equation}
+so Euclidean distance and cosine distance order every pair of rows the same
+way, and we use the single distance $\lVert x - y\rVert$ for all three
+databases. (The one exception, rows that are exactly zero, is dealt with in
+\S\ref{sec:res-nyt-data}.)
+
+For a query $q \in S^{d-1}$, write
+\begin{equation}
+  r_1(q) \le r_2(q) \le \dots \le r_n(q)
+  \label{eq:sorted}
+\end{equation}
+for its distances to the rows of $X$, sorted. The answer to a
+$k$-nearest-neighbour query is the set of rows attaining $r_1, \dots, r_k$,
+which we call the query's \emph{$k$-NN list}.
+
+We assume that the rows of the database are independent draws from a
+distribution $P_r$ on $S^{d-1}$, and that queries are drawn from the same
+$P_r$. In all our measurements the queries are rows of the database itself,
+each searched against the others.
+
+\subsection{How search is made fast}
+\label{sec:why-hard}
+
+Exact search computes all $n$ distances, at a cost of $nd$ operations per
+query. An \emph{index} is a rule that, given $q$, cheaply chooses a
+\emph{candidate set} $C(q) \subset X$ with $|C(q)| \ll n$, computes distances
+only to the candidates, and returns the best $k$ among them. Its quality is
+its \emph{recall},
+\begin{equation}
+  \mathrm{recall}(q) = \frac{|\,C(q) \cap k\text{-NN}(q)\,|}{k},
+  \label{eq:recall}
+\end{equation}
+at a given candidate-set size.
+
+To be cheap, the rule has to reject most rows \emph{without} computing their
+distance to $q$. It does so through a proxy for nearness.
+\begin{itemize}
+\item An \emph{inverted-file (IVF)} index partitions $X$ into cells with $k$-means. A row is a candidate if it lies in one of the few cells whose centroids are closest to $q$.
+\item A \emph{graph} index such as HNSW links each row to some of its near neighbours. A row is a candidate if a short greedy walk on the graph, moving toward $q$, reaches it.
+\end{itemize}
+
+\subsection{What makes a database hard}
+\label{sec:consequences}
+
+An index works when proxy-near coincides with truly-near, and whether it does is determined by the geometry of the database, not by the algorithm.
+Consider two idealised extremes.
+\begin{itemize}
+\item $r_1(q) = r_2(q) = \dots = r_n(q)$. No index carries any information about which rows are neighbours, so no index can beat choosing $C(q)$ at random, and the expected recall is $|C(q)|/n$.
+\item The database separates cleanly into tight clusters of more than $k$ rows each. An index only needs to identify the cluster $q$ belongs to, and recall is 1.
+\end{itemize}
+Real databases lie between these extremes, but we use them as reference points.
+
+One consequence is that the usual summaries for judging a generative model (mean, covariance, marginals) are poor measures of success here. Each is an average over all rows or all pairs, whereas search depends only on $r_1, \dots, r_k$, the near end of Eq.~\eqref{eq:sorted}: at $k = 100$ among
+$20{,}000$ rows, the smallest $0.5\%$ of each row's distances. A generator can match all three summaries while its samples lie on a lower-dimensional sheet, which is far easier to search.
+
+\section{Evaluation Metrics}
+\label{sec:eval}
+
+We want measures that locate a database between the two extremes of
+\S\ref{sec:consequences}. From the argument there, we want to measure:
+\begin{itemize}
+    \item how fast the number of neighbours grows as the radius increases;
+    \item how close a neighbourhood is to the rest of the database;
+    \item a proxy for how hard the database is for a graph index;
+    \item a proxy for how hard the database is for a cluster index.
+\end{itemize}
+
+\subsection{Measuring distances}
+\label{sec:eval-stats}
+
+\paragraph{Local intrinsic dimension.}
+Suppose that around $q$ the expected number of points within distance $r$ grows like $r^m$, as it would if the points near $q$ were spread uniformly over an $m$-dimensional surface. We call $m$ the \emph{local intrinsic dimension} (LID) at $q$. It can be far smaller than $d$.
+
+Let $r_k$, the distance to the $k$-th neighbour. The $k-1$ closer neighbours are spread over the ball of radius $r_k$ with the density that gives the $r^m$ growth law, so each one independently
+lies within distance $r$ of $q$ with probability
+\begin{equation}
+  \mathbb{P}(r_i \le r \mid r_k) = \Bigl(\frac{r}{r_k}\Bigr)^m, \qquad 0 \le r \le r_k.
+\end{equation}
+Let $t_i = r_i / r_k \in [0, 1]$, then $\mathbb{P}(t_i \le t) = t^m$.
+
+Let $u_i = -\log t_i \ge 0$. Then
+\begin{equation}
+  \mathbb{P}(u_i \ge s) = \mathbb{P}(t_i \le e^{-s}) = e^{-ms}, \qquad s \ge 0,
+\end{equation}
+so $u_i\sim Exp(m)$ and $\mathbb{E}[u_i] = \frac{1}{m}$. Constructing the MLE gives:
+\begin{equation}
+  \widehat{\mathrm{LID}}(q)
+  = \Bigl(\tfrac{1}{k}\textstyle\sum_{i=1}^{k} u_i\Bigr)^{-1}
+  = -\Bigl(\tfrac{1}{k}\textstyle\sum_{i=1}^{k} \log \tfrac{r_i}{r_k}\Bigr)^{-1}.
+  \label{eq:lid}
+\end{equation}
+We take the median LID for a query set. A higher median LID means a much harder search.
+
+\paragraph{Relative contrast.}
+To find the distance from the neighbourhood is to the rest of the database we use relative contrast.
+\begin{equation}
+  \mathrm{RC}(q) = \frac{\bar{r}(q)}{r_1(q)},
+  \label{eq:rc}
+\end{equation}
+where $\bar{r}(q)$ is the mean distance from $q$ to a fixed random sample of the database. We use a sample of 2{,}000 rows, shared by all queries. This is large enough that its sampling error is negligible, especially because in high dimension distances concentrate around their mean. A value near 1 means the nearest neighbour is barely closer than a random row, so a lower RC means a harder search. Same as LID we take the median value.
+
+\subsection{Graph index: hubness}
+\label{sec:eval-hub}
+
+A graph index walks along links between near neighbours. Draw an edge $i \to j$ whenever $x_j$ is in the $k_\mathrm{hub}$-NN list of $x_i$, and let
+\begin{equation}
+  O_j = \#\{\, i \ne j : x_j \in k_\mathrm{hub}\text{-NN}(x_i) \,\}
+  \label{eq:kocc}
+\end{equation}
+be the number of lists row $j$ appears in. Every row has exactly $k_\mathrm{hub}$ outgoing edges, so the mean of $O_j$ is always $k_\mathrm{hub}$. In high dimension a few rows, called \emph{hubs}, appear in very many lists and many rows appear in none, and walks on the graph touch the hubs. We measure this by the \emph{hubness skew}, the skewness (standardised third moment) of $O_1, \dots, O_N$.
+
+\subsection{Cluster index: cell balance}
+\label{sec:eval-gini}
+
+A cluster index with $n_\mathrm{list}$ cells of sizes $c_1, \dots, c_{n_\mathrm{list}}$ searches the cell the query falls in. A query falls in cell $i$ with probability $c_i/n$ and then costs $c_i$ distance computations, so the expected cost of searching one cell is
+\begin{equation}
+  \sum_i \frac{c_i}{n}\, c_i = \bar{c}\,\bigl(1 + \mathrm{CV}^2\bigr),
+  \label{eq:ivf-cost}
+\end{equation}
+where $\bar{c}$ is the mean cell size and CV the coefficient of variation of the sizes. Uneven cells cost more. We measure unevenness by the Gini coefficient (like the economic index)
+\begin{equation}
+  \mathrm{Gini}(c) = \frac{\sum_{i}\sum_{j} |c_i - c_j|}{2\, n_\mathrm{list}^2\, \bar{c}},
+  \label{eq:gini}
+\end{equation}
+which is 0 for equal cells and approaches 1 when one cell holds almost everything.
+
+\subsection{Reading the four numbers}
+\label{sec:eval-direction}
+
+Higher LID, lower relative contrast and higher hubness skew all mean a harder database. For Gini the interpretation is harder, because uneven cells raise the cost of searching a cell but also change the recall it gives. Hence we try to match to the real value.
+
+\section{Generative Adversarial Networks}
+\label{sec:gan}
+
+We now have four numbers that say how hard a database is to search. The goal is a sampler whose output matches them. This section builds the sampler from first principles: what it is, why it cannot be fitted by likelihood, why the first adversarial objective fails on our data, and how
+the Wasserstein distance repairs it.
+
+\subsection{The generator}
+\label{sec:gan-setting}
+
+Treat the real database as a sample from an unknown distribution $P_r$ on $S^{d-1}$. A \emph{generator} is a parametric map $G_\theta : \mathbb{R}^{d_z} \to \mathbb{R}^d$ applied to Gaussian noise $z \sim \mathcal{N}(0, I_{d_z})$, followed by projection onto the sphere,
+\begin{equation}
+  x = \pi(G_\theta(z)), \qquad \pi(y) = \frac{y}{\max(\lVert y\rVert, \epsilon)}, \quad \epsilon = 10^{-8}.
+  \label{eq:proj}
+\end{equation}
+Write $P_\theta$ for the distribution of $x$. A synthetic database is $n$ independent draws from $P_\theta$, and the aim of training is to choose $\theta$ so that $P_\theta$ is close to $P_r$.
+
+$G_\theta$ is a \emph{neural network}: a composition of affine maps
+$y \mapsto Wy + b$ alternating with a fixed coordinatewise nonlinearity, here
+$\sigma(t) = \max(t, 0.2\,t)$. The parameters $\theta$ are the entries of
+all the $W$ and $b$. Two properties are all we need. The map is continuous
+and almost-everywhere differentiable in both $z$ and $\theta$, so it can be
+trained by gradient descent. And its image is a set of dimension at most
+$d_z$, so $P_\theta$ is supported on a low-dimensional subset of the sphere.
+The Jacobian of $\pi$ at $y$ is $(I - xx^\top)/\lVert y\rVert$, of rank $d-1$,
+so the projection lowers the rank of the generator's Jacobian by at most one.
+
+\subsection{Why likelihood is unavailable}
+\label{sec:gan-nolik}
+
+The natural way to fit a parametric distribution is to maximise the
+likelihood of the data. That needs the density $p_\theta(x)$, and $P_\theta$
+has none: it lives on a set of dimension $d_z < d$, so its density with
+respect to the surface measure on $S^{d-1}$ is zero almost everywhere. What
+we \emph{can} do is draw samples from $P_\theta$ cheaply. So we need a way to
+compare two distributions using only samples from each, and to take the
+gradient of the comparison with respect to $\theta$.
+
+\subsection{The adversarial idea}
+\label{sec:gan-js}
+
+The generative adversarial network~\citep{goodfellow2014gan} answers this
+with a second network. A \emph{discriminator} $D : \mathbb{R}^d \to (0,1)$
+is trained to output the probability that its input is real, and the
+generator is trained to make it fail:
+\begin{equation}
+  \min_\theta \max_D\;
+  \mathbb{E}_{x \sim P_r}[\log D(x)] + \mathbb{E}_{x \sim P_\theta}[\log(1 - D(x))].
+  \label{eq:gan}
+\end{equation}
+Both expectations are estimated from samples, which is what makes the
+objective usable. To see what it measures, fix $P_\theta$ and suppose for a
+moment both distributions had densities. The inner maximum is attained
+pointwise at
+\begin{equation}
+  D^\star(x) = \frac{p_r(x)}{p_r(x) + p_\theta(x)},
+\end{equation}
+and substituting it back gives
+$2\,\mathrm{JS}(P_r \Vert P_\theta) - \log 4$, where
+\begin{equation}
+  \mathrm{JS}(P \Vert Q) = \tfrac12 \mathrm{KL}(P \Vert M) + \tfrac12 \mathrm{KL}(Q \Vert M),
+  \qquad M = \tfrac12 (P + Q),
+\end{equation}
+is the Jensen--Shannon divergence. With an optimal discriminator, the
+generator is minimising JS.
+
+\subsection{Why JS fails on our data}
+\label{sec:gan-jsfail}
+
+JS is a good distance when the two distributions overlap. Ours do not.
+$P_\theta$ is supported on a $d_z$-dimensional set. $P_r$ is supported, for
+SIFT, on a finite lattice of integer vectors, and for the others on a set we
+have no reason to think meets the generator's image. When the supports are
+disjoint, $M$ puts mass $\tfrac12$ on each and
+$\mathrm{KL}(P \Vert M) = \log 2$ for both terms, so
+\begin{equation}
+  \mathrm{JS}(P_r \Vert P_\theta) = \log 2 \quad \text{for every } \theta.
+\end{equation}
+The objective is constant, its gradient is zero, and the generator cannot
+learn~\citep{arjovsky2017principled}. In practice the discriminator becomes
+confident, $D \to 1$ on real and $0$ on generated, and the generator's
+gradient vanishes. We need a distance between distributions that still
+decreases as $P_\theta$ moves toward $P_r$ even while their supports are
+disjoint.
+
+\subsection{The Wasserstein distance}
+\label{sec:gan-w1}
+
+The Wasserstein-1 distance is
+\begin{equation}
+  W_1(P_r, P_\theta) = \inf_{\gamma \in \Pi(P_r, P_\theta)}
+  \mathbb{E}_{(x, x') \sim \gamma} \lVert x - x' \rVert,
+  \label{eq:w1-primal}
+\end{equation}
+where $\Pi$ is the set of \emph{couplings}: joint distributions of $(x, x')$
+whose marginals are $P_r$ and $P_\theta$. It is the least average distance
+that mass must be moved to turn one distribution into the other. Two
+point masses at distance $\delta$ have $W_1 = \delta$ and $\mathrm{JS} = \log 2$
+for every $\delta > 0$; that is the whole difference. $W_1$ is continuous
+in $\theta$ under mild conditions on $G_\theta$, and it decreases as
+$P_\theta$ moves toward $P_r$ whether or not the supports
+overlap~\citep{arjovsky2017wgan}.
+
+Eq.~\eqref{eq:w1-primal} cannot be computed from samples: the infimum is
+over couplings, which we cannot enumerate. Kantorovich--Rubinstein duality
+rewrites it as a supremum over functions,
+\begin{equation}
+  W_1(P_r, P_\theta) = \sup_{\lVert f \rVert_L \le 1}
+  \mathbb{E}_{x \sim P_r}[f(x)] - \mathbb{E}_{x \sim P_\theta}[f(x)],
+  \label{eq:kr}
+\end{equation}
+where the supremum is over 1-Lipschitz $f$. Both expectations are now
+sample averages, exactly as in Eq.~\eqref{eq:gan}. A \emph{Wasserstein GAN}
+parametrises $f$ by a network $D_w$, called a \emph{critic} because its
+output is an unbounded score rather than a probability, and alternates
+between maximising Eq.~\eqref{eq:kr} over $w$ and minimising it over
+$\theta$. Only the second expectation depends on $\theta$, so the generator
+loss is $-\mathbb{E}_z[D_w(\pi(G_\theta(z)))]$: the generator moves its
+samples toward where the critic scores highly.
+
+\subsection{Enforcing the Lipschitz constraint}
+\label{sec:gan-gp}
+
+Eq.~\eqref{eq:kr} holds only over 1-Lipschitz $f$. An unconstrained network
+would make the difference of means arbitrarily large, so the constraint must
+be enforced. The first WGAN clipped the weights of $D_w$ to a box, which
+bounds the Lipschitz constant only loosely and biases the critic toward
+simple functions.
+
+The gradient penalty uses a property of the optimal critic instead. If
+$\gamma^\star$ attains Eq.~\eqref{eq:w1-primal}, then the optimal $f^\star$
+has $\lVert \nabla f^\star \rVert = 1$ almost everywhere on the straight
+segments between coupled pairs $(x, x')$, because $f^\star$ increases at
+unit rate along them~\citep[Prop.~1]{gulrajani2017wgangp}. So instead of
+constraining $D_w$ everywhere, we penalise its gradient norm for departing
+from 1 on such segments. The optimal coupling is unknown, so pairs are drawn
+independently and points chosen uniformly along the chord:
+\begin{align}
+  \hat{x} &= \varepsilon x_r + (1-\varepsilon) x_g,
+  \qquad x_r \sim P_r,\; x_g \sim P_\theta,\; \varepsilon \sim U[0,1], \\
+  \mathcal{L}_D(w) &= \mathbb{E}[D_w(x_g)] - \mathbb{E}[D_w(x_r)]
+  + \lambda\, \mathbb{E}_{\hat{x}}\bigl[(\lVert \nabla_{\hat{x}} D_w(\hat{x}) \rVert_2 - 1)^2\bigr],
+  \label{eq:critic-loss} \\
+  \mathcal{L}_G(\theta) &= -\mathbb{E}_z[D_w(\pi(G_\theta(z)))]
+  + \textstyle\sum_j \alpha_j \mathcal{R}_j(\theta).
+  \label{eq:gen-loss}
+\end{align}
+Both are minimised. $\mathcal{L}_D$ is the negative of Eq.~\eqref{eq:kr}
+plus the penalty; the $\mathcal{R}_j$ are optional extra terms on the
+generator, used only for SIFT and defined in \S\ref{sec:gen-reg}. This is
+\emph{WGAN-GP}, and every model in the paper is trained with it.
+
+Three caveats about the penalty are needed later. It is two-sided,
+penalising gradient norms below 1 as well as above, which matches the
+optimal critic but is stronger than the Lipschitz condition requires. The
+interpolates $\hat{x}$ lie inside the ball, not on the sphere, so the critic
+is constrained on chords while the data lie on the surface. And it is a soft
+penalty, so $D_w$ is only approximately 1-Lipschitz, and the logged value
+$\widehat{W} = \overline{D_w(x_r)} - \overline{D_w(x_g)}$ is a diagnostic
+rather than a measurement of $W_1$. \S\ref{sec:gen-nyt} shows a run in which
+$|\widehat{W}| < 0.07$ throughout a collapse from LID 40 to LID 5.
+
+\subsection{What this objective does not see}
+\label{sec:gan-limits}
+
+Nothing in Eqs.~\eqref{eq:critic-loss}--\eqref{eq:gen-loss} mentions
+$r_1, \dots, r_k$, hubs or cells. The critic scores rows one at a time, so
+the objective is a statement about single rows, whereas the four measures of
+\S\ref{sec:eval} are about how rows sit relative to each other. In the
+limit $W_1 = 0$ the two agree, but a finite network trained for finitely
+many steps reaches only an approximate optimum, and whether the approximation
+respects the four measures is an empirical question. Every model change in
+the corpus sections is a response to one measured way in which it did not.
+
+\section{SIFT}
+\label{sec:sift}
+
+SIFT is the first corpus because its failure mode is the clearest. A plain
+WGAN-GP reproduces the four statistics of \S\ref{sec:eval} to within a few
+percent and still produces vectors that cannot be SIFT descriptors. That gap
+between the statistics and the data is what the rest of this section is
+about.
+
+We use two models. \rung{0} is the WGAN-GP of \S\ref{sec:gan} with nothing
+added. \rung{4} replaces the generator's output map and adds two terms to
+Eq.~\eqref{eq:gen-loss}. Both are trained for 100{,}000 generator steps on
+the same 1M-row SIFT corpus, and every comparison below is made at that
+matched length.\footnote{Run length is not a free choice. Compared at
+30{,}000 steps, \rung{4} loses to \rung{0} on all four statistics, because
+the added terms are still far from converged; between 30{,}000 and 100{,}000
+steps \rung{0} closes a small fraction of its gaps while \rung{4} closes most
+of them. A comparison at a length that leaves the constrained model
+undertrained will favour the simpler one.}
+
+\subsection{What SIFT is, and why it is the reference case}
+\label{sec:sift-why}
+
+The Scale-Invariant Feature Transform~\citep{lowe2004sift} was designed to
+pick out points in an image that can be recognised again under a change of
+scale, rotation or illumination, and to describe the neighbourhood of each
+such point as a vector. For roughly a decade it was the standard way to turn
+an image into a set of vectors, and comparing two images meant comparing their
+descriptor sets. Retrieval over a large image collection therefore became a
+nearest-neighbour problem over a very large set of 128-dimensional vectors,
+and this is the workload the first generation of approximate
+nearest-neighbour indexes was built for; the inverted-file and quantisation
+methods of \S\ref{sec:why-hard} were developed and reported on exactly this
+kind of data~\citep{jegou2011pq}.
+
+The corpus used here is the one distributed as \texttt{sift-128-euclidean} by
+ANN-Benchmarks~\citep{aumuller2020annbench}, which packages the SIFT1M
+collection that accompanied product quantisation~\citep{jegou2011pq}. Read
+from the file, it holds $1{,}000{,}000$ base vectors of dimension 128,
+$10{,}000$ held-out queries, and the exact 100 nearest neighbours of every
+query under Euclidean distance. This paper uses the base vectors, and takes
+its queries from among them (\S\ref{sec:objects}).
+
+Four properties explain why it is a reference rather than merely an available
+dataset.
+\begin{itemize}
+\item \emph{It is real.} The variation in local density that makes parts of
+  the corpus hard to search comes from the statistics of natural images, not
+  from a generative assumption. That is the whole point of testing an index on
+  it, and it is also what makes it a target worth imitating.
+\item \emph{Its ground truth is exact and shipped with it.} Recall,
+  Eq.~\eqref{eq:recall}, can be computed rather than estimated, so two
+  published numbers mean the same thing.
+\item \emph{It is fixed.} It has been the same collection since 2011, so a new
+  index can be placed against more than a decade of published results on
+  identical bytes.
+\item \emph{It is a convenient size.} At $1.28 \times 10^{8}$ coordinates it is
+  large enough that an index's asymptotic behaviour is visible, and small
+  enough to build many of them in a day.
+\end{itemize}
+
+The last two properties are also the problem this paper exists to address. A
+benchmark that never changes is a benchmark that can be tuned against, and a
+fixed set of them is a small target; \S\ref{sec:intro} is the argument for
+being able to draw new instances instead. One caveat should be stated
+plainly: SIFT is a hand-designed descriptor from before learned embeddings,
+and its statistics are not those of a modern neural text or image embedding.
+It is the reference case, not the only case, which is why this paper does not
+stop here.
+
+\subsection{The corpus}
+\label{sec:sift-corpus}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_sift_descriptor}
+\caption{Three real SIFT descriptors, drawn at random from the 1M-row corpus
+under a fixed seed and not selected. Each is a $4 \times 4$ grid of spatial
+cells; within a cell the eight rays point along the eight orientation bins and
+their lengths are the bin values, on one scale shared by all three glyphs. A
+cell with no ray in a given direction has an empty bin there. Cells are sparse
+and spiky rather than bushy, and neighbouring cells tend to agree in
+direction, which is the local correlation \S\ref{sec:sift-v4} has to
+reproduce. The glyph geometry is \texttt{src/eval/descriptor\_glyph.py}; scan
+order and the zero direction of the orientation bins vary between SIFT
+implementations and we do not know which produced SIFT1M, so a glyph may be
+rotated or transposed relative to the image patch. Nothing here depends on
+that.}
+\label{fig:sift-descriptor}
+\end{figure}
+
+A SIFT descriptor summarises the image gradients around a
+keypoint~\citep{lowe2004sift}. Its 128 coordinates are a $4 \times 4$ grid of
+spatial cells, each holding an 8-bin histogram of gradient orientations,
+quantised to \texttt{uint8}. Figure~\ref{fig:sift-descriptor} shows three of
+them. Three properties follow from that construction and none is incidental:
+
+\begin{itemize}
+\item \emph{Coordinates are non-negative.} A histogram bin counts gradient
+  mass; it cannot be negative.
+\item \emph{Most bins are empty.} A fraction $0.2298$ of all coordinates in
+  the real corpus is exactly zero.
+\item \emph{Large bins are clamped.} Lowe's construction normalises the
+  descriptor, thresholds every bin at $0.2$, and renormalises, so that no
+  single gradient direction dominates the match~\citep{lowe2004sift}. The
+  effect is visible in every descriptor: each row's maximum is attained by
+  more than one bin, on average by $7.2$ of them, and the ratio of that
+  maximum to the row norm has mean $0.2428$ and never falls below $0.1970$.
+  For the rare rows whose maximum is unique the ratio is
+  $0.2018 \pm 0.0037$. Clamping lowers the norm, so the renormalisation that
+  follows lifts the clamped bins a little above $0.2$, which is the rise in
+  Figure~\ref{fig:sift-values}.
+\end{itemize}
+
+The values therefore lie on an integer lattice. After L2 normalisation the
+rows lie on $S^{127}$ but keep the lattice's exact ties: $0.062\%$ of real
+rows are exact duplicates of another row, and those duplicates sit at the top
+of every neighbour list that contains them.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_sift_values}
+\caption{The distribution of real SIFT coordinate values, over all
+$1.28 \times 10^{8}$ coordinates of the 1M-row corpus, on a log scale. The
+raw values are integers and row norms span under $1\%$ (506.3 to 511.4), so
+the distribution is discrete: each mark is one of the 213 occupied levels,
+and the mass at exactly zero is simply the leftmost of them. Every coordinate
+is non-negative, so the shaded half of the axis is empty; this is the region a
+dense generator fills (\S\ref{sec:sift-v0}). The rise near $0.235$ is the
+clamp of \S\ref{sec:sift-corpus}.}
+\label{fig:sift-values}
+\end{figure}
+
+Figure~\ref{fig:sift-values} draws that distribution. It is worth looking at
+because a generator of the form of Eq.~\eqref{eq:proj} can reproduce none of
+its structure: a continuous map places zero probability on any single value,
+so it occupies no lattice, produces no exact zeros, and generates no exact
+duplicates. The distribution a trained one does produce is
+Figure~\ref{fig:sift-dist}(b).
+
+None of this appears in the four statistics of \S\ref{sec:eval}. Each of them
+is computed from distances alone, so a corpus can match all four while its
+128 numbers are not a plausible histogram. \S\ref{sec:sift-v0} is that case,
+measured.
+
+\subsection{The real profile and its noise floor}
+\label{sec:sift-real}
+
+Every measurement in this section uses $N = 20{,}000$ rows, $k = 100$,
+$k_\mathrm{hub} = 10$ and $n_\mathrm{list} = 256$. These are fixed, because
+LID, contrast and hubness all drift with sample count and with $k$, so a
+number measured under different conditions is not comparable with one
+measured under these.
+
+Each comparison below is one trained run against a corpus we can redraw. So
+before reading any gap we measure how far the four statistics move between
+draws of the \emph{real} data alone. Table~\ref{tab:sift-real} gives ten
+disjoint 20{,}000-row draws of a 1M-row SIFT file.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lccc}
+\toprule
+Statistic & Mean & Range over ten draws & Range (\% of mean) \\
+\midrule
+LID median & 17.6911 & 17.6209--17.7458 & 0.7 \\
+Relative contrast & 2.2599 & 2.2556--2.2739 & 0.8 \\
+Hubness skew & 1.9026 & 1.8284--1.9652 & 7.2 \\
+IVF Gini & 0.3039 & 0.2866--0.3180 & 10.4 \\
+\bottomrule
+\end{tabular}
+\caption{Real SIFT measured ten times, on disjoint 20{,}000-row draws of the
+same 1M-row file. The two distance statistics barely move between draws; the
+two index statistics move by 7--10\% of their mean.}
+\label{tab:sift-real}
+\end{table}
+
+The two distance statistics are stable: LID and relative contrast vary by
+under $1\%$ of their mean across draws. The two index statistics are not.
+Hubness skew is a third moment set by a handful of tail rows and varies by
+$7.2\%$; IVF Gini depends on a $k$-means fit and varies by $10.4\%$. A gap to
+real smaller than the corresponding range is not evidence of anything, since
+a redraw of the real corpus itself produces gaps that large. We therefore
+report every gap twice: as a percentage of the real mean, and in units of
+this range.
+
+\subsection{A plain WGAN-GP}
+\label{sec:sift-v0}
+
+\rung{0} is Eq.~\eqref{eq:proj} with an MLP trunk, a per-vector critic and
+the gradient penalty of Eq.~\eqref{eq:critic-loss}. On the four statistics it
+does well. Hubness skew and IVF Gini both land $+0.4$ range widths from the
+real mean, which is to say inside the spread of real redraws and not
+distinguishable from one. Relative contrast is $1.1$ ranges high and LID
+$3.8$ ranges low. Full values are in Table~\ref{tab:sift-results}, and
+\S\ref{sec:sift-results} shows that a second run of this same configuration
+moves each of these by about one range width, so the individual figures should
+not be read too closely.
+
+Its coordinates are not SIFT descriptors:
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+ & Real & \rung{0} & \rung{4} \\
+\midrule
+Exact-zero fraction & 0.2298 & 0.0000 & 0.2394 \\
+Negative fraction & 0.0000 & 0.1275 & 0.0000 \\
+Duplicate-row fraction & 0.00062 & 0.00000 & 0.00000 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\rung{0} emits no exact zeros at all, and $12.8\%$ of its coordinates are
+negative. A negative gradient-orientation count does not correspond to
+anything in an image, and an unbroken absence of zeros is not a near miss of
+a $23\%$ zero rate but a different kind of object. Yet two of the four
+statistics cannot tell this corpus from real data.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_sift_overlay}
+\caption{Coordinate-value distributions of real SIFT and of the base WGAN
+(\rung{0}) at 100{,}000 steps, binned identically. Both curves cover the
+non-zero coordinates only, normalised over all of them: a density cannot
+carry the mass at exactly zero, which is $0.230$ of real SIFT and none of
+\rung{0}'s, so those fractions are given in the legend instead. Over
+$[0, 0.25]$ the two lie almost on top of each other. The differences are at
+the ends: \rung{0} places $12.7\%$ of its coordinates in the shaded region,
+where a gradient-magnitude histogram cannot go, and carries a heavier upper
+tail beyond $0.27$.}
+\label{fig:sift-overlay}
+\end{figure}
+
+Figure~\ref{fig:sift-overlay} shows the shape of that failure. Over the
+positive range \rung{0}'s coordinate values track real SIFT closely: across
+most of $[0, 0.25]$ the two densities lie on top of each other, which is the
+part of the distribution the objective of \S\ref{sec:gan} is in a position to
+reward. The mass that should sit at exactly zero is instead spread over a tail
+reaching to about $-0.1$, and a second difference appears in the upper tail,
+where \rung{0} puts more weight beyond $0.27$ than the clamp of
+\S\ref{sec:sift-corpus} allows. Panel (c) of Figure~\ref{fig:sift-dist} shows
+the consequence for whole rows.
+Real SIFT rows hold $98.6$ non-zero coordinates on average with a standard
+deviation of $14.4$; because \rung{0} produces no exact zeros, every one of
+its rows holds exactly $128$, and the distribution collapses to a point mass
+of zero width.
+
+The reason is in Eqs.~\eqref{eq:critic-loss}--\eqref{eq:gen-loss}. Nothing in
+either loss refers to the sign of a coordinate or to the value zero, and the
+smooth map of \S\ref{sec:gan-setting} cannot produce an exact zero except by
+accident. The critic could in principle learn to reject negative entries, but
+it scores rows one at a time and a row with the right distance profile is
+scored well whatever its entries are. This is the concrete form of the
+limitation stated in \S\ref{sec:gan-limits}.
+
+\subsection{The gated generator}
+\label{sec:sift-v4}
+
+\input{figures/tikz_sift_gen}
+
+\rung{4} keeps the trunk and the projection and changes what happens between
+them (Figure~\ref{fig:sift-gen}). It has four mechanisms, and each one exists
+because of a specific measured mismatch. We take them in the order the
+mismatches were found.
+
+\paragraph{1. A magnitude and a gate, so zeros are reachable.} The trunk
+output $h = T(z)$ feeds two linear heads instead of one:
+\begin{align}
+  m &= \max\bigl(\mathrm{softplus}(W_m h + b_m),\, 10^{-6}\bigr), \qquad
+  \ell = c \tanh\!\bigl((W_g h + b_g)/c\bigr), \\
+  L_j &\overset{\text{iid}}{\sim} \mathrm{Logistic}(0, 1), \qquad
+  g_j = \mathbf{1}[\ell_j + L_j > 0], \qquad x = \pi(g \odot m),
+\end{align}
+with $c = 4$. The magnitude $m$ is positive by construction, so no coordinate
+is ever negative. The gate $g$ is binary, so a closed gate gives an exact
+zero rather than a small number. Because $L_j$ is logistic,
+$P(g_j = 1 \mid h) = \sigma_\text{logistic}(\ell_j)$ exactly: the forward pass
+samples a Bernoulli gate whose log-odds the network controls.
+
+The indicator has zero gradient, so the backward pass substitutes the
+binary-concrete relaxation~\citep{maddison2017concrete}
+$s_j = \sigma_\text{logistic}((\ell_j + L_j)/\tau)$ with $\tau = 0.5$, and
+passes gradients as if $g_j = s_j$. The temperature affects only this
+surrogate; the samples themselves stay exactly binary. If every gate in a row
+closes, the coordinate with the largest logit is opened, so $\pi$ never
+divides by zero. Gates are sampled at inference as well as in training,
+because the critic was trained against sampled supports.
+
+\paragraph{2. A per-vector offset, so the number of zeros varies enough.}
+A gate fixes the zero \emph{rate} but not its \emph{distribution}. Let
+$N = \sum_j g_j$ be a row's non-zero count. By the law of total variance,
+\begin{equation}
+  \mathrm{Var}(N) = \mathbb{E}_h\Bigl[\textstyle\sum_j \mathrm{Var}(g_j \mid h)
+    + \sum_{j \ne j'} \mathrm{Cov}(g_j, g_{j'} \mid h)\Bigr]
+    + \mathrm{Var}_h\bigl(\mathbb{E}[N \mid h]\bigr).
+  \label{eq:count-var}
+\end{equation}
+With gates sampled independently, the covariance term vanishes and only the
+first and third survive. At the observed open rate $p = 0.77$ the first term
+alone gives a standard deviation of $\sqrt{128\,p(1-p)} \approx 4.76$. Real
+SIFT measures $14.45$, three times as variable. The gap has to come from the
+third term, which is the variation in how open a given row is.
+
+The fix is one scalar, added to all 128 logits of a row:
+\begin{equation}
+  \ell = c \tanh\!\Bigl(\bigl(C * \mathrm{pad}(W_g h + b_g)
+    + (w_s^\top h + b_s)\,\mathbf{1}\bigr)/c\Bigr).
+  \label{eq:struct-logit}
+\end{equation}
+The term $(w_s^\top h + b_s)\mathbf{1}$ lets a row be uniformly sparser or
+denser than another, which is exactly $\mathrm{Var}_h(\mathbb{E}[N \mid h])$.
+Panel (c) of Figure~\ref{fig:sift-dist} is the statistic this mechanism
+targets, and it substantially works: \rung{4}'s non-zero count has mean
+$97.4$ and standard deviation $11.8$, against real SIFT's $98.6$ and $14.4$.
+The mechanism recovers most of a spread that is zero without it, and
+undershoots the rest by about a fifth.
+The plain gate head $W_g h$ could in principle shift all logits together
+already; the offset makes that a single direct path rather than a direction
+the head has to discover.
+
+\paragraph{3. Correlated logits and correlated noise, so the zeros cluster.}
+Real SIFT zeros are not scattered. Adjacent orientation bins are correlated
+at $+0.32$, and the same bin in neighbouring spatial cells at $+0.27$: when a
+region of the patch has no gradient, a contiguous block of bins is empty
+together. This is the covariance term of Eq.~\eqref{eq:count-var}, and it
+needs two separate pieces.
+
+The first is the convolution $C$ in Eq.~\eqref{eq:struct-logit}: a learned
+$3 \times 3 \times 3$ kernel over the $(4, 4, 8)$ descriptor grid,
+initialised to the identity, so that neighbouring cells' logits move
+together. Orientation is padded circularly, since bin 8 neighbours bin 1, and
+the spatial axes by replication.
+
+Correlated logits alone are not enough, because the gates are still
+\emph{sampled} independently and independent draws wash out the correlation.
+So the noise is smoothed too:
+\begin{equation}
+  \tilde{L} = \kappa \odot \bigl(K * \mathrm{pad}(L)\bigr), \qquad
+  g_j = \mathbf{1}[\ell_j + \tilde{L}_j > 0].
+  \label{eq:struct-noise}
+\end{equation}
+$K$ is a separable Gaussian kernel, and $\kappa_j$ rescales each position so
+that $\mathrm{Var}(\tilde{L}_j) = \mathrm{Var}(L_j) = \pi^2/3$, including at
+the padded edges, so smoothing does not quietly reduce the randomness. $K$ is
+held \emph{fixed} rather than learned: a learnable kernel can shrink toward
+zero, which would make the gate deterministic and remove the stochasticity it
+exists to provide. Its width therefore has to be right in advance, and it was
+calibrated by sweeping $\sigma$ against the measured correlation profile. At
+$\sigma = 0.65$ the sampled gates correlate at $+0.329$ across adjacent
+orientations and $+0.271$ across neighbouring cells, against the real
+$+0.317$ and $+0.275$.
+
+One consequence is worth stating: $\tilde{L}_j$ is a weighted sum of logistic
+variables and is not itself logistic, so the exact identity
+$P(g_j = 1 \mid h) = \sigma_\text{logistic}(\ell_j)$ from mechanism 1 becomes
+an approximation.
+
+\paragraph{4. A penalty on the local distance profile.} Mechanisms 1--3 are
+all about the support. None of them refers to $r_1, \dots, r_k$, so none
+gives the objective any information about local density, which is what LID
+measures. The fourth mechanism is not a layer but a term added to
+Eq.~\eqref{eq:gen-loss}, and \S\ref{sec:gen-reg} derives it.
+
+\subsection{Generator regularisers}
+\label{sec:gen-reg}
+
+Both terms are computed on a random subsample of $M = 256$ rows of one real
+batch and one generated batch, and enter Eq.~\eqref{eq:gen-loss} as
+$\mathcal{R}_j$.
+
+\paragraph{Pairwise distance.} The simpler term matches one global scalar:
+\begin{equation}
+  \mathcal{R}_\mathrm{dist} = \Bigl|\, \tbinom{M}{2}^{-1}\!\!\sum_{i<j} \lVert x^r_i - x^r_j\rVert
+    - \tbinom{M}{2}^{-1}\!\!\sum_{i<j} \lVert x^g_i - x^g_j\rVert \,\Bigr|,
+    \qquad \alpha_\mathrm{dist} = 0.1.
+\end{equation}
+It constrains the mean pairwise distance and nothing about local structure,
+which is the argument of \S\ref{sec:consequences} in miniature.
+
+\paragraph{Local log-ratio.} For each row $q$ of the subsample let
+$r_{q,1} \le \dots \le r_{q,k}$ be its distances to its $k = 20$ nearest
+other rows \emph{in the subsample}. Rows with $r_{q,1} = 0$ or
+$r_{q,1} = r_{q,k}$ are dropped, leaving a surviving set $Q$. The batch
+profile is
+\begin{equation}
+  \bar{p}_m = \frac{1}{|Q|} \sum_{q \in Q} \log \frac{r_{q,m}}{r_{q,k}},
+  \qquad m = 1, \dots, k-1,
+\end{equation}
+and the penalty compares it with a running estimate of the real profile,
+\begin{equation}
+  \mathcal{R}_\mathrm{LR} = \sum_{m=1}^{k-1} \bigl| \bar{p}^{\,g}_m - \hat{p}^{\,r}_m \bigr|,
+  \qquad \hat{p}^{\,r} \leftarrow 0.99\, \hat{p}^{\,r} + 0.01\, \bar{p}^{\,r},
+\end{equation}
+where $\hat{p}^{\,r}$ receives no gradient. The penalty is zero when either
+side has no surviving rows.
+
+The connection to \S\ref{sec:eval-stats} is direct. Summing the profile and
+comparing with Eq.~\eqref{eq:lid},
+\begin{equation}
+  \sum_{m=1}^{k-1} \bar{p}_m
+  = \frac{1}{|Q|}\sum_{q\in Q} \sum_{m=1}^{k} \log\frac{r_{q,m}}{r_{q,k}}
+  = -\frac{k}{|Q|} \sum_{q \in Q} \frac{1}{\widehat{\mathrm{LID}}(q)},
+\end{equation}
+using $\log(r_{q,k}/r_{q,k}) = 0$ to extend the sum. Matching the profile
+therefore fixes the batch mean of inverse LID. Constraining the whole profile
+rather than that one sum also fixes the \emph{shape} of the log-ratio curve,
+which a scalar LID target would not, and it stays bounded as the mean
+log-ratio approaches zero, where LID itself diverges.
+
+The weight $\alpha_\mathrm{LR} = 0.015$ was set from the measured size of
+$\mathcal{R}_\mathrm{LR}$ on real batches relative to the adversarial loss.
+Because the penalty is an L1 sum over $k-1$ terms, a weight chosen by analogy
+with $\alpha_\mathrm{dist}$ would be on the wrong scale.
+
+Two caveats bear on how \rung{4}'s LID should be read. First, these
+neighbourhoods are among 256 rows, far coarser than the evaluation's 100
+neighbours among 20{,}000, so $\mathcal{R}_\mathrm{LR}$ targets a different
+scale than the gate measures; the resulting bias is the same on both sides.
+Second, and more importantly, the gate reports the \emph{median} LID while
+$\mathcal{R}_\mathrm{LR}$ constrains the \emph{mean of its inverse}. These
+are not the same quantity, but they move together closely enough that we
+treat \rung{4}'s LID as a fitted number and not as evidence.
+
+\subsection{Results}
+\label{sec:sift-results}
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lcccccccc}
+\toprule
+& Real & \multicolumn{3}{c}{\rung{0}} & \multicolumn{3}{c}{\rung{4}} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Statistic & mean & value & \% & ranges & value & \% & ranges \\
+\midrule
+LID median\textsuperscript{fit} & 17.6911 & 17.2190 & $-2.7$ & $-3.8$ & 16.4147 & $-7.2$ & $-10.2$ \\
+Relative contrast & 2.2599 & 2.2792 & $+0.9$ & $+1.1$ & 2.3231 & $+2.8$ & $+3.5$ \\
+Hubness skew & 1.9026 & 1.9631 & $+3.2$ & $+0.4$ & 1.7937 & $-5.7$ & $-0.8$ \\
+IVF Gini & 0.3039 & 0.3173 & $+4.4$ & $+0.4$ & 0.2987 & $-1.7$ & $-0.2$ \\
+\bottomrule
+\end{tabular}
+\caption{SIFT at 100{,}000 generator steps. ``Real mean'' is the mean of the
+ten draws of Table~\ref{tab:sift-real}; ``\%'' is the deviation from it, and
+``ranges'' the same deviation in units of that table's ten-draw range. A
+value within $\pm 1$ range is inside the spread of real redraws.
+\textsuperscript{fit}: \rung{4} trains on LID's sufficient statistic
+(\S\ref{sec:gen-reg}), so its LID is fitted and is not evidence. Both models
+are the selected checkpoint (\texttt{best\_generator}) of a 100k run, drawn at
+seed 42 and measured in one report, so the comparison is paired.
+Table~\ref{tab:sift-v0floor} gives the run-to-run spread that these gaps must
+be read against.}
+\label{tab:sift-results}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_sift_dist}
+\caption{Real SIFT, \rung{0} and \rung{4} at 100{,}000 steps, measured at the
+conditions of \S\ref{sec:sift-real}. (a) The two point masses none of the four
+statistics sees: the fraction of coordinates exactly zero, and the fraction
+below zero. (b) Density of the non-zero coordinate values, normalised over all
+coordinates, so each curve integrates to one minus that corpus's zero fraction.
+(c) The per-row non-zero count, log scale. A generator with no exact zeros puts
+every row at exactly 128, a point mass drawn as a stem rather than a curve.
+(d) Mean $\log(r_m / r_k)$ over query rows against neighbour rank $m$; the
+$m = k$ point is $0$ by construction and is omitted. Series carry a dash
+pattern as well as a colour, so the figure survives greyscale printing.}
+\label{fig:sift-dist}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lccc}
+\toprule
+Statistic & 2026-08-13 run & 2026-09-23 run & $|$difference$|$ in real ranges \\
+\midrule
+LID median & 17.3875 & 17.2190 & 1.35 \\
+Relative contrast & 2.2621 & 2.2792 & 0.94 \\
+Hubness skew & 2.0539 & 1.9631 & 0.66 \\
+IVF Gini & 0.2810 & 0.3173 & 1.15 \\
+\bottomrule
+\end{tabular}
+\caption{Two runs of the \emph{same} \rung{0} configuration at 100{,}000
+steps, on different machines. The last column is their difference in units of
+the real ten-draw range of Table~\ref{tab:sift-real}. This is a generator-side
+noise floor with one degree of freedom, and it is the same size as the gaps in
+Table~\ref{tab:sift-results}.}
+\label{tab:sift-v0floor}
+\end{table}
+
+Table~\ref{tab:sift-results} gives both models. Setting \rung{4}'s LID aside
+as fitted, three statistics carry evidence, and how much they carry depends on
+a quantity the earlier version of this section did not have.
+
+Table~\ref{tab:sift-v0floor} supplies it. The \rung{0} configuration was
+trained twice, in August and again for this report, and the two runs differ
+from \emph{each other} by 0.66 to 1.35 real-range widths. That is a
+generator-side floor, and it is as large as most of the gaps being discussed.
+Read against it, \rung{0}'s hubness skew ($+0.4$ ranges) and IVF Gini ($+0.4$)
+are well inside its own run-to-run spread and carry no evidence at all; its
+relative contrast ($+1.1$) is about one floor and is marginal; only its LID
+gap ($-3.8$) clearly exceeds it.
+
+The two \rung{0} runs also disagree about which statistics the model matches.
+The August run sat inside the real spread on relative contrast and IVF Gini;
+this one sits inside on hubness skew and IVF Gini. With one seed per model,
+\emph{which} of the four a generator appears to pass is not stable.
+
+\rung{4} is inside the real spread on both index statistics, hubness skew at
+$-0.8$ ranges and IVF Gini at $-0.2$, and neither is targeted by any of its
+four mechanisms, which all concern the support or the local distance profile.
+But \rung{4}'s architecture has no floor of its own -- it has been trained
+once at this length -- so those two agreements are bounded by the same doubt
+that Table~\ref{tab:sift-v0floor} raises for \rung{0}, and we do not claim
+them as matches.
+
+On relative contrast the ordering is stable across both \rung{0} runs and the
+gap is larger than the floor: \rung{0} is $+1.1$ ranges from the real mean and
+\rung{4} is $+3.5$. The gated model produces a corpus whose nearest
+neighbours are further from the bulk than real SIFT's, which makes it easier
+to search on that axis. This is the one geometric statistic on which the
+dense baseline is clearly closer to real than the gated model.
+
+The support is where the two models differ most (table in
+\S\ref{sec:sift-v0}, panels (a) and (c) of Figure~\ref{fig:sift-dist}).
+\rung{4} reaches an exact-zero fraction of $0.2394$ against the real $0.2298$
+and emits no negative coordinates at all, and its per-row non-zero count is a
+distribution rather than a point mass. Neither model reproduces the duplicate
+rows: $0.062\%$ of real rows are exact duplicates, and a continuous generator
+does not produce exact duplicates at any rate, gated or not.
+
+Panel (d) of Figure~\ref{fig:sift-dist} is the one panel in which all three
+corpora agree. The mean log-ratio profiles lie within $0.022$ of real's over
+the whole range of $m$ for \rung{0}, and within $0.009$ for \rung{4}. A corpus
+can be matched on the shape of its local distance profile by a model that gets
+its support entirely wrong, which is the same point the four statistics make,
+seen as a curve.
+
+\subsection{What the comparison shows}
+\label{sec:sift-reading}
+
+Two readings are available and the measurements here do not separate them.
+
+Either the support does not drive search difficulty on this corpus, in which
+case \rung{0}'s negative coordinates and missing zeros are a cosmetic defect
+and its contrast result should be taken at face value. Or the four statistics
+of \S\ref{sec:eval} are not sufficient on their own, and a corpus can pass
+them while being the wrong kind of object.
+
+The second reading is the one we act on in the sections that follow, for a
+reason that is about evidence rather than about SIFT. A benchmark generator
+is used to produce instances that stand in for real data. A model that scores
+well on the summaries used to judge it, while producing vectors that cannot
+occur in the domain, has told us that those summaries are not yet pinning
+down what we want. Adding statistics is one response; requiring that the
+generator produce objects of the right kind, as \rung{4} does, is another,
+and the two are not in competition.
+
+Three limits of the SIFT measurements constrain how hard the above can be
+pushed, and the first is the most serious. The \rung{0} configuration has now
+been trained twice, and the two runs differ from each other by 0.66 to 1.35
+real-range widths (Table~\ref{tab:sift-v0floor}). That floor is as large as
+most of the gaps in Table~\ref{tab:sift-results}, it has one degree of freedom,
+and \rung{4} has no equivalent measurement at all. Only the LID and relative
+contrast gaps clearly exceed it; the hubness and Gini agreements do not, for
+either model. Three to five seeds per rung would be needed before any of these
+is called a match. Second, \rung{4}'s LID is fitted and cannot be used as
+evidence at all. Third, the conclusion that survives all of this is the
+support result, which is not a matter of degree: \rung{0} produces no exact
+zeros and $12.8\%$ negative coordinates in both runs, and no noise floor makes
+that a near miss.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

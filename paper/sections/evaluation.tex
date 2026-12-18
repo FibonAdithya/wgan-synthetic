@@ -1,0 +1,119 @@
+\section{Evaluation: search-difficulty gates}
+\label{sec:eval}
+
+\subsection{Why distributional metrics are diagnostics}
+\label{sec:eval-why}
+
+The project's working assumption, which the NYTimes results in
+\S\ref{sec:res-nyt} bear out, is that matching a corpus's distribution
+closely enough for common two-sample metrics does not imply matching its
+search difficulty. Four arguments support it.
+\begin{enumerate}
+\item \emph{Scale.} MMD with a median-bandwidth RBF kernel, covariance
+  error and pairwise-distance histograms are dominated by distances near the
+  median. Difficulty depends on the smallest distances around each point,
+  where such a kernel is almost flat.
+\item \emph{Ratios.} LID and relative contrast are functions of ratios among
+  a query's nearest distances. The first two moments leave them
+  unconstrained.
+\item \emph{Direction.} $k$-occurrence is a property of the directed $k$-NN
+  graph. Symmetric statistics over unordered pairs do not constrain it.
+\item \emph{Smoothing.} A generator is a smooth map from a Gaussian. It can
+  reproduce the global covariance while its samples lie on a sheet of much
+  lower local dimension, which lowers LID and raises contrast. It can
+  instead add a small full-rank noise floor, which raises LID and lowers
+  contrast. A marginals check passes both.
+\end{enumerate}
+The NYTimes \rung{0} run in \S\ref{sec:res-nyt} is the first case: at 100k
+steps its covariance diagnostic was still improving while every difficulty
+statistic moved away from the corpus.
+
+\subsection{The four statistics}
+\label{sec:eval-stats}
+
+All statistics are computed on a subsample of $N$ rows, each row queried
+against the other $N-1$ with brute-force search (a query is excluded from
+its own neighbour list by index, so exact duplicates are not counted as
+self-matches). Let $r_1 \le \dots \le r_k$ be a query's neighbour distances.
+
+\begin{description}
+\item[LID median.] The median over queries of the Hill/MLE
+  estimate~\citep{levina2004mle,amsaleg2015lid}
+  \begin{equation}
+    \widehat{\mathrm{LID}}(q) = -\Bigl(\tfrac{1}{k}\textstyle\sum_{i=1}^{k} \log \tfrac{r_i}{r_k}\Bigr)^{-1}.
+    \label{eq:lid}
+  \end{equation}
+  Queries with $r_1 = 0$ (exact duplicates) or $r_1 = r_k$ (all neighbours
+  tied) are dropped rather than clamped, and the count is reported.
+\item[Relative contrast median.] For each query, the mean distance to a
+  fixed random sample of 2{,}000 rows divided by $r_1$~\citep{he2012difficulty};
+  the median over the same surviving queries.
+\item[Hubness skew.] The skewness of the $k_\mathrm{hub}$-occurrence counts,
+  i.e.\ how many times each row appears in the other rows' $k_\mathrm{hub}$
+  nearest neighbours~\citep{radovanovic2010hubs}.
+\item[IVF cell-balance Gini.] Each set is partitioned independently with
+  mini-batch $k$-means into $n_\mathrm{list}$ cells, and the Gini
+  coefficient of the cell sizes is reported. The real centroids are not
+  reused for the synthetic set, because an index built on the synthetic set
+  would train its own.
+\end{description}
+
+Higher LID, lower relative contrast and higher hubness all mean a harder
+corpus. Higher Gini means a less even partition. Its effect on search cost
+depends on the index configuration, so we read it only as a match to the
+real value. In the measurements below, the synthetic sets that are too easy
+on the other three statistics also have too low a Gini.
+
+\paragraph{Locked conditions.} The statistics depend on $N$: nearest-neighbour
+distances shrink with $N$ at a rate set by the intrinsic dimension, and
+hubness grows with it. They are therefore compared only within one set of
+conditions, fixed per corpus: $N = 20{,}000$ rows drawn from a 50{,}000-row
+sample, $k = 100$, $k_\mathrm{hub} = 10$, $n_\mathrm{list} = 256$, seed 42.
+Real and synthetic series in a comparison are measured in a single report
+invocation, so they share one real-side draw and differences between
+synthetic series carry no real-side sampling noise. The values are not
+comparable with published figures computed on full corpora against held-out
+query sets.
+
+\paragraph{Angular corpora.} GloVe and NYTimes are searched by cosine
+similarity. Every corpus is L2-normalised before training and measurement,
+and angular corpora are measured as L2 distance between unit vectors, which
+orders neighbours exactly as cosine distance does; the measurement code
+refuses rows that are neither unit-norm nor exactly zero. On the cleaned
+NYTimes rows, neighbour sets at $k = 100$ agree between the two distances
+to six decimal places and hubness skew is identical. LID under cosine
+distance is half its L2 value, since $1 - \cos = \tfrac{1}{2}\lVert x - y\rVert^2$
+on the sphere and Eq.~\eqref{eq:lid} is linear in the log of distance.
+% src: docs/datasets/nytimes.md "Angular versus L2, measured" (0.999999, 2.5938, 27.92 vs 55.84)
+
+\subsection{One band per statistic}
+\label{sec:eval-bands}
+
+A synthetic corpus passes a family's gate if each of the four statistics
+falls inside its own band around the real value. There is no combined
+score, because the statistics fail in different directions: a smoothed
+generator raises LID and lowers contrast, a collapsed one does the
+reverse, and a set can be too easy on contrast while too unbalanced on
+Gini. A weighted sum would hide which of these happened. In the NYTimes
+runs, a checkpoint-selection score summing only the LID and contrast gaps
+(Eq.~\eqref{eq:select}) repeatedly picked checkpoints with high hubness
+(\S\ref{sec:res-nyt}).
+
+A band cannot be narrower than the statistic's own variation across draws
+of the real corpus, or real data would fail its own gate. Section~\ref{sec:noise}
+measures that variation. As of this draft every band in the gate files is
+unset. We report distances from the real value in units of the measured
+spread instead, and treat anything under one spread as indistinguishable
+from real.
+
+\subsection{Support checks}
+\label{sec:eval-support}
+
+The four statistics describe neighbourhood geometry and do not constrain
+support. On SIFT, a generator that emits 12\% negative coordinates and no
+exact zeros, neither of which a gradient histogram can produce, is the
+closest to real on relative contrast (\S\ref{sec:res-sift}). We report
+exact-zero fraction, negative fraction, duplicate-row fraction and effective
+rank~\citep{roy2007erank} beside the gate. Whether a support check should
+become part of the gate is an open question we return to in
+\S\ref{sec:discussion}.

@@ -1,0 +1,132 @@
+\section{Noise floors}
+\label{sec:noise}
+
+A pass band is useful only if it is wider than the variation of real data
+against itself, and a difference between two models is evidence only if it
+is larger than the variation between two runs of one model. We measured
+both.
+
+\subsection{Three sources of variation}
+
+\begin{description}
+\item[Real subsample.] Draw $n$ disjoint $N$-row subsamples of the real
+  corpus and measure each. The spread bounds how narrow a band can be. It
+  involves no model.
+\item[Training seed.] Train the same configuration $n$ times, changing only
+  the training seed, sample each checkpoint at one fixed sampling seed, and
+  measure all runs in one report. The spread bounds which differences
+  between two models can be attributed to the model change.
+\item[Run-to-run nondeterminism.] Two SIFT runs at identical seed, corpus
+  and commit diverge by 1--8\% on every logged loss column by step 250,
+  from nondeterministic reduction order in CUDA kernels amplified by the
+  adversarial dynamics. Every training-seed spread below includes this
+  term, and none of the floors separates it from the seed itself. Fixing
+  the seed does not remove run-to-run variation.
+  % src: docs/datasets/sift.md "Noise floor" (second bullet)
+\end{description}
+
+Table~\ref{tab:noise} and Figure~\ref{fig:noise} report the spreads as a
+percentage of each statistic's value. For the SIFT rows the spread is the
+absolute difference between two runs; for the others it is the range across
+draws.
+
+\begin{table}[t]
+\centering\small
+\input{tables/tab_noise}
+\caption{Noise floors, as spread in \% of the statistic's value. Bold marks
+spreads of 10\% or more. SIFT spreads are two-run differences ($n=2$, one
+degree of freedom) divided by the real value; the \rung{3} pair is
+recorded only in the prose of the SIFT \rung{4} result page. The other rows
+are ranges across $n$ draws or seeds divided by their mean.}
+\label{tab:noise}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_noise_floors}
+\caption{The spreads of Table~\ref{tab:noise}, one panel per statistic.
+The dashed line marks 10\%, the stability threshold used in
+\S\ref{sec:noise-glove}.}
+\label{fig:noise}
+\end{figure}
+
+\subsection{What the floors change}
+
+\paragraph{Hubness skew on GloVe cannot carry a band at $N=20{,}000$.}
+Across \gloveRealDraws{} draws of the real GloVe corpus, hubness skew ranges
+from \gloveHubMin{} to \gloveHubMax{}, \gloveHubRangePct\% of its mean. The
+statistic is a third moment of the $k$-occurrence distribution; whether a
+few extreme hubs land in a draw moves it by more than a factor of two. This
+is the statistic GloVe was expected to be hardest on, because word frequency
+produces the density gradient that creates hubs. The next subsection
+measures a replacement.
+
+\paragraph{Relative contrast and IVF Gini on SIFT cannot rank early rungs.}
+At 30k steps, the two-seed SIFT \rung{0} spread on relative contrast and on
+IVF Gini exceeded the distance of \rung{0} from real (0.4 and 0.6 spreads).
+The two seeds did not agree on the sign of the contrast gap. Neither
+statistic can attribute a rung-to-rung change at that distance.
+% src: docs/datasets/sift.md "Noise floor" table, last column
+
+\paragraph{Floors depend on run length and architecture.} Measured again at
+100k steps, the SIFT \rung{0} training-seed floor on relative contrast is
+\siftContrastFloorRatio{} times tighter than at 30k, and the hubness-skew
+floor is \siftHubFloorRatio{} times looser. The spread between two runs of
+the structured-gate architecture (\rung{3}) is different again, and makes
+IVF Gini a weaker discriminator for that architecture than the \rung{0}
+floor suggests. A floor must be measured at the run length and architecture
+of the comparison it is used for; \S\ref{sec:res-sift} withholds multiples
+for the one model that has no matching floor.
+
+\paragraph{The shipped NYTimes file measures its zero rows.} Across ten draws
+of NYTimes as distributed, LID varies by 43\% and IVF Gini by 19\%. Each
+draw's value is set by how many of the file's all-zero rows it contains
+(\S\ref{sec:res-nyt-data}). With zero and duplicate rows removed, all four
+statistics are usable, hubness skew being the loosest at 18\%.
+
+\subsection{A hub statistic that can carry a band}
+\label{sec:noise-glove}
+
+To replace hubness skew on GloVe we measured six statistics over 16
+disjoint real draws at each of four sample sizes, and applied a rule fixed
+before the measurement: a statistic qualifies at a given $N$ if its range
+across draws is at most \gloveHubRuleMaxPct\% of its mean and the
+separation between the real and synthetic ranges is at least
+\gloveHubRuleMinSep{} range width. The synthetic side is the five-seed GloVe
+\rung{0} sweep. The real draws come from a 1M-row pool. At $N \ge 100{,}000$,
+16 draws cannot be disjoint, so verdicts there are provisional.
+
+\begin{table}[t]
+\centering\small
+\input{tables/tab_glove_hub}
+\caption{Range across 16 real GloVe draws, \% of mean, at four sample sizes.
+$^{\times}$: rejected by the pre-registered rule; $^{p}$: passes but draws
+overlap at this $N$ (provisional); unmarked: qualified. Source: unmerged
+branch \texttt{glove-v1-design}.}
+\label{tab:glove-hub}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.55\linewidth]{figures/fig_glove_hub_vs_n}
+\caption{Range across real GloVe draws against sample size, log--log. The
+dashed line is the 10\% stability threshold.}
+\label{fig:glove-hub}
+\end{figure}
+
+Hubness skew is rejected at every $N$ tried, from
+\gloveHubSkewRangeTwentyK\% of its mean at $N=20{,}000$ down to 21\% at
+$N=250{,}000$ (Table~\ref{tab:glove-hub}, Figure~\ref{fig:glove-hub}). The
+Gini coefficient of the $k$-occurrence counts, which measures the same
+concentration of neighbour-list membership without a third moment, varies
+by \gloveHubGiniRangeTwentyK\% at $N=20{,}000$ and separates real from the
+GloVe \rung{0} generator by \gloveHubGiniSepTwentyK{} range widths. It
+qualifies at the locked $N$. IVF Gini, which the eight-draw floor had
+suggested was stable at 3.7\%, reaches 19\% at $N=100{,}000$; a band set
+from the smaller measurement would be too tight.
+
+The hub Gini is not yet emitted by the gate code, so the GloVe results in
+\S\ref{sec:res-glove} still report hubness skew with its floor.
+\pending{Wiring \texttt{hubness\_gini} into the gate summary, and deciding
+whether it replaces or accompanies hubness skew on SIFT and NYTimes, where its
+stability has not been measured.}

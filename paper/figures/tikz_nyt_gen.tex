@@ -1,0 +1,82 @@
+% The NYTimes spherical generator, drawn as one architecture. Self-contained:
+% \input this file anywhere in a document body and it draws Figure "NYTimes gen".
+%
+% The host preamble needs only these, all standard:
+%
+%   \usepackage{amsmath,amssymb}
+%   \usepackage{xcolor}
+%   \usepackage{graphicx}                      % for \resizebox
+%   \usepackage{tikz}
+%   \usetikzlibrary{positioning,arrows.meta,calc}
+%
+% Colours and styles are defined INSIDE the figure environment, which is a
+% group, so they are local to this figure and do not leak into the rest of the
+% document or clash with styles of the same name. Same palette as
+% tikz_sift_gen.tex.
+%
+% Grey: the dense backbone (the MLP trunk the base WGAN already has).
+% Blue: what replaces the base WGAN's output layer and projection.
+\begin{figure}[t]
+\centering
+
+% --- local styles ----------------------------------------------------------
+\definecolor{blk}{HTML}{EFEEEA}
+\definecolor{blkline}{HTML}{8A8983}
+\definecolor{new}{HTML}{DCE9F8}
+\definecolor{newline}{HTML}{2A78D6}
+\tikzset{
+  >={Stealth[length=4pt]},
+  every node/.style={font=\scriptsize},
+  box/.style={draw=blkline, fill=blk, rounded corners=2pt, minimum height=5.5mm, inner xsep=3pt, align=center},
+  nbox/.style={box, draw=newline, fill=new, line width=0.7pt},
+  var/.style={inner sep=1.5pt},
+  op/.style={draw=blkline, circle, inner sep=0.5pt, minimum size=4.2mm, fill=white},
+  nop/.style={op, draw=newline, line width=0.7pt},
+  flow/.style={->, draw=blkline, line width=0.5pt},
+  nflow/.style={->, draw=newline, line width=0.7pt},
+}
+
+% --- the diagram -----------------------------------------------------------
+% Shrinks to fit a narrow column; never enlarged beyond its natural size.
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tikzpicture}
+  % direction path
+  \node[var] (zt) at (-0.4, 0) {$z_t$};
+  \node[box] (tr) at (1.3, 0) {trunk\\3$\times$(Linear, LReLU)};
+  \node[var] (h) at (3.0, 0) {$h$};
+  \node[nbox] (dir) at (4.4, 0) {Linear,\\unit norm};
+  \node[var] (u) at (5.7, 0) {$u$};
+  % FiLM modulation from h
+  \node[nbox] (gb) at (4.4, -1.0) {$1+\gamma(h)$ \quad $\beta(h)$};
+  % tangent path
+  \node[var] (zs) at (-0.4, -2.0) {$z_s$};
+  \node[nbox] (win) at (1.3, -2.0) {Linear};
+  \node[nop] (mod) at (3.8, -2.0) {$\odot$};
+  \node[nop] (add) at (5.0, -2.0) {$+$};
+  \node[nbox] (wout) at (6.2, -2.0) {LReLU,\\Linear};
+  \node[nbox] (proj) at (7.9, -2.0) {remove $u$\\component,\\unit norm};
+  \node[var] (t) at (9.1, -2.0) {$t$};
+  % output
+  \node[nbox] (out) at (10.0, -1.0) {$\cos r\, u + \sin r\, t$\\one learned $r$};
+  \node[var] (x) at (11.5, -1.0) {$x$};
+
+  \draw[flow] (zt) -- (tr); \draw[flow] (tr) -- (h);
+  \draw[nflow] (h) -- (dir); \draw[nflow] (dir) -- (u);
+  \draw[nflow] (h) |- (gb.west);
+  \draw[nflow] (gb.south -| mod) -- (mod); \draw[nflow] (gb.south -| add) -- (add);
+  \draw[nflow] (zs) -- (win); \draw[nflow] (win) -- (mod); \draw[nflow] (mod) -- (add);
+  \draw[nflow] (add) -- (wout); \draw[nflow] (wout) -- (proj); \draw[nflow] (proj) -- (t);
+  \draw[nflow] (u) -| (proj.north);
+  \draw[nflow] (u) -| (out.north);
+  \draw[nflow] (t) -| (out.south);
+  \draw[nflow] (out) -- (x);
+\end{tikzpicture}}
+
+\caption{The NYTimes spherical generator. Grey is the MLP trunk the base WGAN
+already has. Blue replaces its output layer and the projection onto the
+sphere: the trunk now sets only a direction $u$; a second latent $z_s$ sets a
+tangent direction $t$ orthogonal to $u$, through a linear map whose channels
+are rescaled and shifted by $h$; and the sample sits at a fixed angle $r$ from
+$u$, the same for every sample. $\lVert x\rVert = 1$ by construction.}
+\label{fig:nyt-gen}
+\end{figure}

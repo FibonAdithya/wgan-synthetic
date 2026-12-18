@@ -1,0 +1,58 @@
+\section{Introduction}
+\label{sec:intro}
+
+ANN indexes are tuned and compared on a handful of public corpora: SIFT and
+GIST descriptors~\citep{jegou2011pq}, GloVe word
+vectors~\citep{pennington2014glove}, NYTimes document vectors, and more
+recently text-embedding sets, most of them distributed through
+ANN-Benchmarks~\citep{aumuller2020annbench}. The set is small and fixed. An
+algorithm tuned against it can be overfitted to it, and the corpora cannot
+be scaled, perturbed or regenerated to test how an index behaves as the data
+changes.
+
+A generative model trained on a benchmark corpus could supply as many
+statistically similar corpora as needed. The question is what
+``similar'' has to mean. The usual answer for generative models is
+distributional: small maximum mean discrepancy~\citep{gretton2012mmd},
+matched covariance, matched marginals. For this use it is the wrong
+target. What an index responds to is the left tail of the distance
+distribution: how far a query's nearest neighbours are relative to the
+typical distance, how many directions those neighbours spread over, and
+whether a few points appear in many neighbour lists. Distribution-level
+statistics are dominated by the bulk of the distance distribution. A
+generator can match the covariance of a corpus while placing every sample
+on a low-dimensional sheet, which an index searches much more easily than
+the real data (\S\ref{sec:res-nyt} shows this happening). We therefore treat
+distributional metrics as diagnostics and define success by search
+difficulty.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item An evaluation protocol for synthetic vector corpora based on four
+  difficulty statistics at locked sample size and neighbourhood depth, with
+  one pass band per statistic rather than a combined score
+  (\S\ref{sec:eval}).
+\item Measured noise floors for those statistics under two sources of
+  variation, on three corpora, and the consequences for which statistics
+  can carry a band and which comparisons between models can be read
+  (\S\ref{sec:noise}). The measurements withdraw or reverse several
+  conclusions that were drawn without them.
+\item A sequence of generator and critic changes, each introduced in
+  response to a measured failure of the previous model, for a quantised
+  non-negative corpus (SIFT) and a near-isotropic angular corpus (NYTimes),
+  with the measurements that motivated each change and its result
+  (\S\ref{sec:generators}--\ref{sec:res-nyt}).
+\item A probe that separates the two components of a skip-connected
+  generator and shows that hubness in its output comes from a small
+  per-sample variation in their ratio (\S\ref{sec:res-nyt-probe}), which
+  fixes the design of the next generator.
+\end{enumerate}
+
+We do not claim a generator that passes. The results section reports, for
+each corpus, how far the best model is from the real data, and which gaps
+are larger than the noise floor.
+
+\paragraph{Scope.} The work covers SIFT (128-d, L2), GloVe (100-d, angular)
+and NYTimes (256-d, angular). GIST (960-d) and a 1536-d OpenAI embedding set
+have measured real-data profiles but no trained generator and are mentioned
+only where their profiles inform a comparison.

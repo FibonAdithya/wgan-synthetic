@@ -1,0 +1,13 @@
+benchmark-algos@5eb35374840c docs/results/sift-v0-v1-v4/summary.json sha256:ca12b3b55935957f
+benchmark-algos@5eb35374840c docs/results/sift-v0-v1-v4/floor_100k.json sha256:7550e98f5b80c9e1
+benchmark-algos@5eb35374840c docs/results/sift-v0-v1-v4/distribution.json sha256:ebedccd22dfe1a5f
+benchmark-algos@5eb35374840c docs/results/sift-v0-v1-v4/README.md sha256:0e7c970e7b15a6fb
+nytimes-v3@f84ba86cec69 docs/results/nytimes-trunk-scale-probe/trunk_scale_v2c.json sha256:1711937dfb2ec459
+nytimes-v3@f84ba86cec69 docs/results/nytimes-trunk-scale-probe/trunk_scale_v2c_eq.json sha256:9804172bb06dcb36
+nytimes-v3@f84ba86cec69 docs/ai/specs/2026-09-15-spherical-generator-design.md sha256:375a53a72d55a8ea
+nytimes-v3@f84ba86cec69 configs/nytimes/v3.yaml sha256:066c48d03ebd0164
+glove-v1-design@1bfa52e9982e docs/datasets/glove_hub_stability.json sha256:67e40b22bdc58e5c
+glove-v1-design@1bfa52e9982e docs/datasets/glove_hub_stability_provenance.json sha256:1bb91b84dafa29ec
+glove-v1-design@1bfa52e9982e docs/datasets/glove.md sha256:d41c0855c53507b4
+HEAD@ba6725c20a37 (worktree, origin/main) for every other docs/ path
+nytimes-v3@61dcacdf0d90 src/models/generator.py sha256:ed1606caed17c264

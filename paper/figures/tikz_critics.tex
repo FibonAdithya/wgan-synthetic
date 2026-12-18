@@ -1,0 +1,67 @@
+% Critic block diagrams. Grey: per-vector MLP carried over. Blue: added by the critic.
+\begin{figure}[t]
+\centering
+\begin{subfigure}[t]{\linewidth}
+\centering
+\begin{tikzpicture}
+  \node[var] (x) at (0, 0) {$x_i$};
+  \node[box] (mlp) at (1.5, 0) {MLP\\1024, 512, 256};
+  \node[var] (s) at (3.1, 0) {$D(x_i)$};
+  \draw[flow] (x) -- (mlp); \draw[flow] (mlp) -- (s);
+\end{tikzpicture}
+\caption{Per-vector critic (all rungs up to NYTimes \rung{1}).}
+\label{fig:crit-vec}
+\end{subfigure}
+
+\vspace{3mm}
+\begin{subfigure}[t]{\linewidth}
+\centering
+\begin{tikzpicture}
+  \node[var] (x) at (0, 0) {$x_i$};
+  \node[nbox] (nb) at (2.0, -1.0) {$k$ nearest in $\mathcal{N}(i)$:\\$r_{i,1}\le\dots\le r_{i,k}$, floored};
+  \node[nbox] (phi) at (6.0, -1.0) {$\phi_i = \bigl[\log\tfrac{r_{i,m}}{r_{i,k}}\bigr]_{m<k},\ \log r_{i,k}$};
+  \node[nop] (cat) at (8.6, 0) {$\Vert$};
+  \node[box] (mlp) at (10.0, 0) {MLP};
+  \node[var] (s) at (11.4, 0) {$D(x_i;\mathcal{N})$};
+  \draw[flow] (x) -- (cat);
+  \draw[nflow] (x) |- (nb.west);
+  \draw[nflow] (nb) -- (phi);
+  \draw[nflow] (phi) -| (cat);
+  \draw[flow] (cat) -- (mlp); \draw[flow] (mlp) -- (s);
+  \node[lab] at (9.25, -0.25) {$d{+}k$};
+  \node[lab, anchor=north west, align=left] at (0.35, -1.55)
+    {\rung{2}: $\mathcal{N}(i)$ = other rows of the batch.\quad
+     \rung{2b}: real bank for real rows, fake ring for generated rows, union for interpolates.};
+\end{tikzpicture}
+\caption{Neighbourhood-profile critic (NYTimes \rung{2}) and bank critic (\rung{2b}).}
+\label{fig:crit-prof}
+\end{subfigure}
+
+\vspace{3mm}
+\begin{subfigure}[t]{\linewidth}
+\centering
+\begin{tikzpicture}
+  \node[var] (x) at (0, 0) {$x_i$};
+  \node[nbox] (knn) at (1.4, -1.0) {$j \in \mathrm{kNN}(i)$\\within batch};
+  \node[nbox] (edge) at (3.7, -1.0) {$[x_i,\ x_j - x_i]$};
+  \node[nbox] (emlp) at (6.7, -1.0) {edge MLP\\$2d \to 128 \to 128$};
+  \node[nbox] (pool) at (8.9, -1.0) {$\max_j$};
+  \node[nop] (cat) at (8.9, 0) {$\Vert$};
+  \node[box] (mlp) at (10.4, 0) {MLP};
+  \node[var] (s) at (11.8, 0) {$D(x_i; X)$};
+  \draw[flow] (x) -- (cat);
+  \draw[nflow] (x) |- (knn.west);
+  \draw[nflow] (knn) -- (edge); \draw[nflow] (edge) -- (emlp); \draw[nflow] (emlp) -- (pool);
+  \draw[nflow] (pool) -- (cat);
+  \draw[flow] (cat) -- (mlp); \draw[flow] (mlp) -- (s);
+  \node[lab] at (5.1, -1.25) {$k$ edges};
+  \node[lab] at (9.15, -0.5) {$a_i$};
+  \node[lab] at (9.6, -0.25) {$d{+}128$};
+\end{tikzpicture}
+\caption{Set critic with one EdgeConv layer (NYTimes \rung{2c}, \rung{3}). Neighbours are chosen by
+distance but no distance is an input; gradients flow through $x_j$ as well as $x_i$.}
+\label{fig:crit-set}
+\end{subfigure}
+\caption{Critic architectures. All three share the per-vector MLP head (grey).}
+\label{fig:critics}
+\end{figure}

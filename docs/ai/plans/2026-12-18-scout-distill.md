@@ -129,3 +129,19 @@ Each task: failing test, implementation, passing test, `ruff`, commit.
 
 ### Task 8: evaluation (written while the main run trains)
 - `write_h`, `evaluate`, the covariance comparison, the gate, the report, the checkpoint transfer.
+
+## State on 2026-12-18, 12:25 UTC
+
+- Tasks 1-6 and the code of Task 8 are written, tested and pushed (`make check`: 1438 passed,
+  1 skipped, MEASURED). Mutation checks: 20 mutations across the new modules, all caught after
+  two tests were added (RoPE on queries only; a selection that always overwrites).
+- Task 7 has not run. The box (`tig-gpu-vast`) refused SSH from 12:12 UTC: the host answers
+  ping, port 40330 is closed. The last thing seen on it was the v1 retrain at L15 (started
+  11:38) and the PG-19 train download in progress (PID 19695, to `/workspace/data/pg19-train`).
+- Not measured, because they need the card: the student's peak memory and seconds per step at
+  32,768 tokens (Review Focus 5), the pinned buffer's allocation time, and the teacher's
+  agreement with the capture. The student-only smoke is `smoke_student.py` in the session
+  scratchpad; the steps it runs are `distill_backward` on random targets at the real sizes.
+- When the box is back: clone or fetch branch `scout-kv-distill` into `/workspace/wgan-distill`,
+  run the student-only smoke, then `pilot.yaml`, then size `training.n_books` in `main.yaml`
+  from the pilot's seconds per book.

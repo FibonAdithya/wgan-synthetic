@@ -206,6 +206,52 @@ every number in `summary.json`). All values below are MEASURED, from `summary.js
   generator on position (a body/tail flag). The design is
   `docs/ai/specs/2026-10-22-scout-kv-v1-position-flag-design.md`. `v1` was trained and measured on 2026-10-22; results in `docs/results/scout-kv/v1/report.html`.
 
+## Distillation student
+
+Not a ladder rung: the student is not a generator from noise. Scout produces `h` from text, so
+the structure the generators miss comes from text passed through attention. We therefore train
+a small transformer to read the tokens Scout reads and predict `h` at the 12 global layers,
+and we measure its `h` on books 12-19 with the same gate. Design:
+`docs/ai/specs/2026-12-18-scout-distill-design.md`. Status: implemented 2026-12-18
+(`src/distill/`, `configs/scout_kv/distill/`), not yet run.
+
+- The student has two pre-norm transformer blocks (width 2,048, 16 heads, causal attention
+  with RoPE) over Scout's frozen token embeddings, then one readout per global layer. Real
+  `h` is an RMSNorm output, so each readout is a linear map followed by RMSNorm with Scout's
+  frozen `input_layernorm` weight for that layer. It has 270,604,288 trainable parameters.
+- Training is online. Scout and the student share one card. Scout reads a fresh PG-19
+  **train** book and its `h` goes into a ring buffer in host RAM; the student then takes four
+  steps, each on one buffered book. Books 0-19 of the capture are PG-19 test rows, so the
+  student never trains on a book it is scored on.
+- The loss is the squared error in the principal basis of real `h` (fitted on books 0-11),
+  with each component divided by its variance. Variances below the one at index 1,024 are
+  raised to it, because the smallest components are mostly bf16 rounding. A plain squared
+  error would be dominated by the top components, which is where the GAN critic already looks.
+- Checkpoints are selected on books 0-11 by validation loss. The trainer refuses a config
+  whose `val_books` meet `test_books`. Body hubness at layers 11, 15 and 43 is logged beside
+  real's and is not used for selection.
+- The buffer is sized against the container's memory limit (`/sys/fs/cgroup/memory.max`),
+  not the host's RAM that `free` reports: the trainer refuses a buffer over 70% of it.
+
+```
+OMP_NUM_THREADS=16 python -m src.distill.train_distill --config configs/scout_kv/distill/pilot.yaml
+OMP_NUM_THREADS=16 python -m src.distill.train_distill --config configs/scout_kv/distill/main.yaml
+OMP_NUM_THREADS=16 python -m src.distill.write_h --checkpoint runs/scout_kv/distill/main/best_student.pt \
+    --model-dir /workspace/models/scout --capture-dir /workspace/kv/capture \
+    --parquet <PG-19 test parquet> --books 0-19 --out-dir /workspace/kv/distill/capture
+python -m src.eval.kv_gate measure-real --capture-dir /workspace/kv/distill/capture --books 12-19 \
+    --seed 0 --source distill --out distill.jsonl
+python -m src.eval.kv_gate check --records distill.jsonl
+OMP_NUM_THREADS=16 python -m src.distill.evaluate --student-dir /workspace/kv/distill/capture \
+    --capture-dir /workspace/kv/capture --whitening /workspace/kv/distill/whitening.pt --out eval.json
+```
+
+`write_h` writes the student's `h` in the capture's layout with a link to the real projection
+weights, so `measure-real` reads it as it reads real `h`. `evaluate` reports explained
+variance and the whitened loss per layer, and the body intrinsic statistics at layers 11, 15
+and 43 for the student and for real. `docs/results/scout-kv/distill/cov_compare.py` compares
+the two covariances of body `h`.
+
 ## Not yet done
 
 - A generator that passes the gate. v0 and v1 each fail four of the five bands (see `## Gate bands` and `docs/results/scout-kv/v1/report.html`). v2 fails four of five at training seed 42 and two of five at seed 1, with HNSW reach and recall failing at both and L19 HNSW search too easy; its body hubness (1.9-14.9 at layers 15-47) is as far below real as v1's (`docs/results/scout-kv/v2/README.md`). v1's pilot layers (19, 43) moved every statistic toward real, but the pilot used one training run, and at a second training seed the L43 HNSW gains did not reproduce: per-layer HNSW reach and recall are dominated by retrain noise at L35 and L43 (`docs/results/scout-kv/v1-diagnostics/README.md`). Pooled over 12 layers only HNSW reach (0.875 to 0.760, still above the band) and key-side recall (0.976 to 1.000, now inside) move. Real body `h` has strong hubs at layers 7-47 (skew 26.7-52.3) that v1's body samples lack (2.6-6.4 over best and final checkpoints), as v0's did. Those hubs are concentrated by position inside the body, at a layer-dependent place (same README, section 2). A real-data test (`docs/results/scout-kv/v3-surgery/README.md`) finds that at L11, L15 and L43 the hubs go together with the HNSW hardness. Shuffling real h's principal components independently within each token removes both the hubs and the hardness. Removing heavy tails keeps both at L11 and L15, and partly at L43. Keeping the top 256 components intact is not enough at L11 and L15. This shows co-occurrence, not that hubs alone cause the hardness: the hubness split was read after the run, and the shuffles also raise body LID. At those three layers v1 and v2 body hubness is 2.4-6.2; the 1.9-14.9 quoted above is v2 alone over layers 15-47.

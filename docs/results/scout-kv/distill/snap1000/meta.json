@@ -1,0 +1,31 @@
+{
+ "source": "distill",
+ "global_layers": [
+  3,
+  7,
+  11,
+  15,
+  19,
+  23,
+  27,
+  31,
+  35,
+  39,
+  43,
+  47
+ ],
+ "books": [
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19
+ ],
+ "checkpoint": "/workspace/kv/distill/snap1000/best_student.pt",
+ "checkpoint_sha256": "fca16e8a6ec243a0d21b96fdfb1983f09677dbdc86c1385bd168402493cf683b",
+ "checkpoint_books": 1000,
+ "real_capture": "/workspace/kv/capture"
+}

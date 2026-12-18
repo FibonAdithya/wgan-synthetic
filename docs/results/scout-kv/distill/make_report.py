@@ -6,10 +6,14 @@ Inputs, all under this directory unless a path says otherwise:
 - main/{train_log.jsonl, run_metadata.json, run_config.yaml}: the main run;
 - pilots/pilot-*/{train_log.jsonl, run_config.yaml}: the three 100-book pilots;
 - gate/distill.jsonl, gate/distill_check.json: the student's h through the gate;
+- ../reference/seed{0..4}.jsonl: the gate's five draws of real h (capture of 2026-10-18);
 - gate/real_seed0_check.json: real h of the same capture through the gate (seed 0);
 - eval.json: `src.distill.evaluate` on books 12-19;
 - cov.npz, cov.json: `cov_compare.py`;
-- ../v2/check_s{42,1}.json: the GAN ladder's best rung.
+- ../v2/check_s{42,1}.json: the GAN ladder's best rung;
+- gate/capture_meta.json: `meta.json` of the student's capture (which checkpoint wrote it);
+- snap1000/{distill_check.json, eval.json, meta.json}, optional: the same measurements for a
+  copy of the checkpoint taken at 1,000 books, while the run continued.
 
 A missing input stops the script; with --draft the sections that need it say so instead.
 Every number on the page is computed from these files, and each sentence that reads the data
@@ -131,6 +135,55 @@ def section(title, fn):
         return f"<h2>{html.escape(title)}</h2><p class=missing>Not yet measured: {html.escape(str(m))} is missing.</p>"
 
 
+def snap_gate(st, rl):
+    """The gate statistics of the 1,000-book copy beside the selected checkpoint's, or ''
+    when the copy's results are not in this directory."""
+    d = HERE / "snap1000"
+    if not (d / "distill_check.json").is_file():
+        return ""
+    snap_chk = read_json(d / "distill_check.json")
+    check(snap_chk["n_records"] == 96, "the copy's gate records cover all 96 corpora")
+    snap = {s["statistic"]: s for s in snap_chk["statistics"]}
+    early = read_json(d / "meta.json")["checkpoint_books"]
+    late = read_json(HERE / "gate" / "capture_meta.json")["checkpoint_books"]
+    check(
+        early < late, "the copy is from earlier in the run than the selected checkpoint"
+    )
+    moved = {"toward real": [], "away from real": [], "not at all": []}
+    rows = []
+    for name in LABEL:
+        r, a, b = rl[name]["value"], snap[name]["value"], st[name]["value"]
+        da, db = abs(a - r), abs(b - r)
+        key = (
+            "toward real" if db < da else "away from real" if db > da else "not at all"
+        )
+        moved[key].append(LABEL[name])
+        rows.append(
+            [
+                LABEL[name],
+                f3(r),
+                f"{f3(a)} ({snap[name]['status']})",
+                f"{f3(b)} ({st[name]['status']})",
+            ]
+        )
+    parts = "; ".join(f"{k}: {', '.join(v)}" for k, v in moved.items() if v)
+    return (
+        f"<h3>The same measurement at {early:,} books</h3>"
+        f"<p>We copied the checkpoint at {early:,} books while the run continued and measured it the same way, "
+        "so the table shows how far the second half of training moved each statistic.</p>"
+        + table(
+            [
+                "statistic",
+                "real, this capture",
+                f"student at {early:,} books",
+                f"student at {late:,} books",
+            ],
+            rows,
+        )
+        + f"<p>From {early:,} to {late:,} books the statistics moved as follows. {parts[0].upper() + parts[1:]}.</p>"
+    )
+
+
 def sec_gate():
     chk = read_json(HERE / "gate" / "distill_check.json")
     real = read_json(HERE / "gate" / "real_seed0_check.json")
@@ -142,7 +195,7 @@ def sec_gate():
         sum(s["status"] == "pass" for s in b.values()) == V2_BEST_PASSES,
         "v2 seed 1 passes 3 of 5 bands",
     )
-    rows, n_pass, n_edge, closer = [], 0, [], []
+    rows, n_pass, n_edge, closer, ceiling, edge_fail = [], 0, [], [], [], 0
     for name in LABEL:
         s, band = st[name], st[name]["band"]
         v = s["value"]
@@ -150,12 +203,16 @@ def sec_gate():
             x is not None and abs(v - x) < EDGE for x in (band["min"], band["max"])
         )
         n_pass += s["status"] == "pass"
-        if edge:
-            n_edge.append(LABEL[name])
         r = rl[name]["value"]
         if all(abs(v - r) < abs(x[name]["value"] - r) for x in (a, b)):
             closer.append(LABEL[name])
-        verdict = "at the edge" if edge else s["status"]
+        verdict = s["status"] + (", at the edge" if edge else "")
+        # recall is at most 1, so a band that starts at 0.99 is never further than 0.01 away
+        if edge and band["max"] is None and v >= band["min"]:
+            ceiling.append(LABEL[name])
+        elif edge:
+            n_edge.append(LABEL[name])
+            edge_fail += s["status"] == "fail"
         lo = "—" if band["min"] is None else f"{band['min']:g}"
         hi = "—" if band["max"] is None else f"{band['max']:g}"
         rows.append(
@@ -191,7 +248,17 @@ def sec_gate():
             f"Statistics closer to real than v2 at both of v2's seeds: {moved}."
         )
     if n_edge:
-        reading += f" Within {EDGE} of a band edge, and so reported as at the edge and not as a pass or a fail: {', '.join(n_edge)}."
+        reading += f" Within {EDGE} of a band edge, so that a second training seed could move the verdict: {', '.join(n_edge)}."
+        if n_pass + edge_fail <= V2_BEST_PASSES:
+            reading += (
+                f" Counting every such fail as a pass would give {n_pass + edge_fail} of 5, "
+                "so the comparison with v2 does not depend on it."
+            )
+    if ceiling:
+        reading += (
+            f" {', '.join(ceiling)} is also marked at the edge, but only because its band starts at 0.99 and a recall "
+            "cannot exceed 1; real h scores 1.000 there too."
+        )
     return (
         "<p>We write the student's h for books 12-19 in the capture's layout and measure it with the same command as "
         "real h (<code>kv_gate measure-real</code>, seed 0), so the queries come from each book's tail as they do for real. "
@@ -199,6 +266,66 @@ def sec_gate():
         + table(head, rows)
         + f"<p>{reading} This is one training seed. Per-layer search difficulty moved with retraining noise in the GAN runs, "
         "so a second seed could move a verdict that is near a band edge.</p>"
+        + snap_gate(st, rl)
+    )
+
+
+def sec_layers():
+    from src.eval.kv_gate import compare_layers
+
+    refs = [read_jsonl(SCOUT / "reference" / f"seed{s}.jsonl") for s in range(5)]
+    per = compare_layers(read_jsonl(HERE / "gate" / "distill.jsonl"), refs)["layers"]
+    check(sorted(per) == list(LAYERS), "the gate records cover the 12 global layers")
+    snap_p = HERE / "snap1000" / "distill.jsonl"
+    snap = None
+    if snap_p.is_file():
+        snap = compare_layers(read_jsonl(snap_p), refs)["layers"]
+        early = read_json(HERE / "snap1000" / "meta.json")["checkpoint_books"]
+    names = [n for n in LABEL if n != "hnsw_recall_k10_ef176_id"]
+    num = lambda v: np.nan if v is None else v  # noqa: E731
+    x = np.arange(len(LAYERS))
+    fig, axes = plt.subplots(1, len(names), figsize=(4.2 * len(names), 3.4))
+    rows, counts = [], []
+    for ax, name in zip(axes, names):
+        st = [per[L]["statistics"][name] for L in LAYERS]
+        ax.fill_between(
+            x,
+            [num(t["min"]) for t in st],
+            [num(t["max"]) for t in st],
+            color="#cccccc",
+            label="real, 5 draws (min to max)",
+        )
+        ax.plot(x, [num(t["mean"]) for t in st], "k-", lw=1, label="real, mean")
+        if snap:
+            ax.plot(
+                x,
+                [num(snap[L]["statistics"][name]["value"]) for L in LAYERS],
+                "o",
+                mfc="none",
+                color="#d95f02",
+                label=f"student at {early:,} books",
+            )
+        ax.plot(x, [num(t["value"]) for t in st], "o", color="#d95f02", label="student")
+        ax.set_xticks(x, [str(L) for L in LAYERS])
+        ax.set_xlabel("global layer")
+        ax.set_title(LABEL[name], fontsize=10)
+        rows.append([LABEL[name]] + [t["status"] for t in st])
+        n = {k: sum(t["status"] == k for t in st) for k in ("above", "inside", "below")}
+        counts.append(
+            f"{LABEL[name]}: above at {n['above']}, inside at {n['inside']}, below at {n['below']}"
+        )
+    axes[0].legend(fontsize=7)
+    return (
+        "<p>The gate pools the 96 corpora, so it does not say where the student differs from real. Here each statistic is pooled "
+        "over the 8 KV heads of one layer and set against the range of the same value over the gate's five draws of real h "
+        "(<code>docs/results/scout-kv/reference/</code>, the capture of 2026-10-18; <code>kv_gate.compare_layers</code>). "
+        "For the two recalls and for reach, above the range means that the student's keys are easier to search than real keys. "
+        "The IVF scan ratio divides the scan that the tail queries need by the scan that queries drawn from the keys need, "
+        "so below the range means that the tail queries are easier, relative to key-side queries, than they are for real.</p>"
+        + img(fig, "gate statistics per layer")
+        + table(["statistic"] + [f"L{L}" for L in LAYERS], rows)
+        + f"<p>Layers out of 12, against real's range. {'; '.join(counts)}. Each layer has 8 corpora, and the GAN diagnostics "
+        "found per-layer HNSW values moving with retraining noise, so single layers are indicative only.</p>"
     )
 
 
@@ -221,6 +348,19 @@ def sec_r2():
             f"R2 is below {R2_BAR} at {len(short)} of the 12 layers ({', '.join(f'L{L} {by[L]["r2"]:.3f}' for L in short)}), "
             "so by the rule fixed before the run two layers do not reproduce h at those layers."
         )
+    r2_rows = [
+        ["R2"] + [f"{by[L]['r2']:.3f}" for L in LAYERS],
+        ["whitened loss"] + [f"{by[L]['whitened_loss']:.3f}" for L in LAYERS],
+    ]
+    snap = HERE / "snap1000"
+    if (snap / "eval.json").is_file():
+        sv = read_json(snap / "eval.json")
+        check(sv["books"] == ev["books"], "the copy was scored on the same books")
+        early = read_json(snap / "meta.json")["checkpoint_books"]
+        sby = {r["layer"]: r for r in sv["layers"]}
+        r2_rows.append(
+            [f"R2 at {early:,} books"] + [f"{sby[L]['r2']:.3f}" for L in LAYERS]
+        )
     rows = []
     for L in HUB:
         a, b = by[L]["body_real"], by[L]["body_student"]
@@ -239,13 +379,7 @@ def sec_r2():
         "<p>R2 = 1 - ||h_hat - h||^2 / ||h - mean||^2 over the non-sink rows of books 12-19, with the mean of books 0-11. "
         "The student never trained on these books, and no checkpoint was chosen on them.</p>"
         + img(fig, "R2 per layer")
-        + table(
-            ["layer"] + [f"L{L}" for L in LAYERS],
-            [
-                ["R2"] + [f"{by[L]['r2']:.3f}" for L in LAYERS],
-                ["whitened loss"] + [f"{by[L]['whitened_loss']:.3f}" for L in LAYERS],
-            ],
-        )
+        + table(["layer"] + [f"L{L}" for L in LAYERS], r2_rows)
         + f"<p>{reading}</p>"
         + "<h3>Body rows: intrinsic statistics, real / student</h3>"
         + table(
@@ -486,10 +620,11 @@ def build():
         "result below that is called held-out is on books 12-19. Design: <code>docs/ai/specs/2026-12-18-scout-distill-design.md</code>; "
         "what changed during the work: <code>docs/ai/plans/2026-12-18-scout-distill.md</code>.</p>"
         + section("1. The search gate, books 12-19", sec_gate)
-        + section("2. Explained variance and body statistics, books 12-19", sec_r2)
-        + section("3. The main run", sec_training)
-        + section("4. The pilots, and why the loss and the start changed", sec_pilots)
-        + section("5. Covariance of body h", sec_cov)
+        + section("2. The gate statistics per layer", sec_layers)
+        + section("3. Explained variance and body statistics, books 12-19", sec_r2)
+        + section("4. The main run", sec_training)
+        + section("5. The pilots, and why the loss and the start changed", sec_pilots)
+        + section("6. Covariance of body h", sec_cov)
     )
     return f'<!doctype html><html><head><meta charset="utf-8"><title>scout_kv distillation</title><style>{css}</style></head><body>{body}</body></html>\n'
 

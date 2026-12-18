@@ -1,0 +1,83 @@
+{
+  "verdict": "fail",
+  "exit_code": 1,
+  "dataset": "sift",
+  "run_dir": "runs/shallow/sift/eda",
+  "gate_file": "/home/adi/gpuq/queue/work/wgan-synthetic-20261218T212334Z-154040/gates/sift.yaml",
+  "stats_name": "mppca_c1024_r8_s1",
+  "allow_unset": false,
+  "allow_condition_mismatch": false,
+  "statistics": [
+    {
+      "statistic": "lid_median",
+      "value": 22.58166586105787,
+      "band": {
+        "min": 16.0988,
+        "max": 18.5757
+      },
+      "status": "fail",
+      "reason": "22.58166586105787 is above the band maximum 18.5757"
+    },
+    {
+      "statistic": "relative_contrast_median",
+      "value": 2.0151823485078713,
+      "band": {
+        "min": 2.1469,
+        "max": 2.373
+      },
+      "status": "fail",
+      "reason": "2.0151823485078713 is below the band minimum 2.1469"
+    },
+    {
+      "statistic": "hubness_skew",
+      "value": 3.1790970875135596,
+      "band": {
+        "min": 1.7503,
+        "max": 2.0549
+      },
+      "status": "fail",
+      "reason": "3.1790970875135596 is above the band maximum 2.0549"
+    },
+    {
+      "statistic": "ivf_gini",
+      "value": 0.3886351562499999,
+      "band": {
+        "min": 0.2796,
+        "max": 0.3283
+      },
+      "status": "fail",
+      "reason": "0.3886351562499999 is above the band maximum 0.3283"
+    }
+  ],
+  "conditions": {
+    "match": true,
+    "mismatched": [],
+    "checks": [
+      {
+        "condition": "n",
+        "summary_key": "ann_measured_rows",
+        "expected": 20000,
+        "actual": 20000,
+        "match": true
+      },
+      {
+        "condition": "k",
+        "summary_key": "ann_measured_k",
+        "expected": 100,
+        "actual": 100,
+        "match": true
+      },
+      {
+        "condition": "nlist",
+        "summary_key": "ann_measured_nlist",
+        "expected": 256,
+        "actual": 256,
+        "match": true
+      }
+    ],
+    "note": "k_hub is not checked: eda_report records no post-clamp actual for the hubness neighbour depth."
+  },
+  "reasons": [
+    "outside band or unusable: lid_median, relative_contrast_median, hubness_skew, ivf_gini"
+  ]
+}

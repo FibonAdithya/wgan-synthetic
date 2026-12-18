@@ -1,0 +1,16 @@
+{
+ "model": "mppca",
+ "clusters": 1024,
+ "clusters_nonempty": 1024,
+ "rank": 32,
+ "fit_seed": 0,
+ "sample_seed": 42,
+ "num_samples": 50000,
+ "preprocess": "l2",
+ "input": "data/sift_1m.npy",
+ "input_sha256": "4921953796bc066d3a4be1c6b26e32a27b8931080f21afe30824a63e65cb768d",
+ "fit_rows": 1000000,
+ "dim": 128,
+ "fit_seconds": 535.86,
+ "sample_seconds": 0.25
+}

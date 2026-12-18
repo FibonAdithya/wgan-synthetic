@@ -1,0 +1,16 @@
+{
+ "model": "mppca",
+ "clusters": 64,
+ "clusters_nonempty": 64,
+ "rank": 8,
+ "fit_seed": 2,
+ "sample_seed": 42,
+ "num_samples": 50000,
+ "preprocess": "l2",
+ "input": "data/nytimes_250k_l2_clean.npy",
+ "input_sha256": "edcff7ab374bc345b2340ee5cd3f1186a3c48d6502b69dde59e336c34e354809",
+ "fit_rows": 217854,
+ "dim": 256,
+ "fit_seconds": 66.18,
+ "sample_seconds": 0.81
+}

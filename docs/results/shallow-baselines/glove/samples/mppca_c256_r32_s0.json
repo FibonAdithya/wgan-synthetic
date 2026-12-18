@@ -1,0 +1,16 @@
+{
+ "model": "mppca",
+ "clusters": 256,
+ "clusters_nonempty": 256,
+ "rank": 32,
+ "fit_seed": 0,
+ "sample_seed": 42,
+ "num_samples": 50000,
+ "preprocess": "l2",
+ "input": "data/glove_250k.npy",
+ "input_sha256": "98aa691a5b6df501ffa9e07b72ccc97e59db8cfe436c345347bb1604894c19d4",
+ "fit_rows": 250000,
+ "dim": 100,
+ "fit_seconds": 87.24,
+ "sample_seconds": 1.39
+}

@@ -49,6 +49,8 @@ for v2 and for real's five draws come from files committed earlier (`../v2/`, `.
 | the same set layer by layer | distance 0.148 / 0.056 / 0.208 / 0.031: outside real's draw-to-draw spread on all four, nearer than the student alone and than v2 on all four | `report.html` (from `residual/neighbour.jsonl`) | 20:21 |
 | how much of a token's own residual the borrowed one explains, L11 / L15 / L27 / L43 | 0.225 / 0.163 / 0.246 / 0.209; a random token of the book: 0.000 | `residual/neighbour_stats.json` | 20:13-20:19 |
 | where the borrowed residual comes from | median 455 to 2,116 positions away; 2-9% of picks within 16 positions | `residual/neighbour_stats.json` | 20:13-20:19 |
+| the same set with residuals from the other seven books, 1,000-book `h` | 4 of 5 bands: 0.615 / 0.825 / 1.161 / 0.819 / 1.000; IVF scan ratio fails by 0.011 | `residual/neighbour_other_check.json` | 20:24-20:57 |
+| that control layer by layer | distance 0.106 / 0.059 / 0.201 / 0.027: within real's draw-to-draw spread on HNSW reach only; HNSW recall inside real's range at L3, L7, L11, L15, L43 | `report.html` (from `residual/neighbour_other.jsonl`) | 21:04 |
 
 The per-layer distance is the mean over the 12 layers of |value - mean of real's five draws|,
 each value pooled over the layer's 8 heads (`kv_gate.compare_layers`).
@@ -95,8 +97,19 @@ on the 1,000-book student's `h` and put each set through the gate (`src/distill/
   to thousands of positions away. So what the student's output says about a token is enough to
   choose a residual that restores realistic search, where a residual chosen without it is not.
 
-All sets use real residuals of the scored books, so each is an upper bound on a generator of the
-residual, not a generator. Each is one draw on one checkpoint.
+- Control: the same set with the near token looked for in the other seven books only, so that
+  no residual comes from the book it is added to. It passes four bands and misses the IVF scan
+  ratio by 0.011 (1.161 against a band that ends at 1.15); its pooled HNSW reach, HNSW recall
+  and IVF recall (0.615, 0.825, 0.819) are nearer to real's (0.594, 0.831, 0.821) than the
+  same-book set's. At L11, L15 and L43 its HNSW recall is 0.700, 0.661 and 0.594, inside the
+  range of real's five draws at all three. By the rule fixed before its run this is "not
+  enough" (it neither passes all five bands nor is within real's own spread on every statistic
+  layer by layer), but the choice of residual by the student's output loses little when the
+  residual comes from other books. We ran this control in the box's last hour without asking
+  the owner first.
+
+All sets use real residuals, so each is an upper bound on a generator of the residual, not a
+generator. Each is one draw on one checkpoint.
 
 ## Files
 
@@ -130,6 +143,7 @@ The checkpoint was trained with the whitening file of sha256
 - A second training seed. Every statement about single layers rests on one run.
 - The residual sets on the 2,000-book checkpoint; they used the 1,000-book copy, whose
   checkpoint (sha256 `fca16e8a...`) was not kept.
-- A second draw of any residual set, and the third set with residuals from other books, which
-  is what a generator would have to produce.
+- A second draw of any residual set, and a second student checkpoint or training seed for them.
+- A generator of the residual. The sets above use real residuals; whether a model can learn the
+  residual given the student's output is untested.
 - Why the student step took 0.40 s in the main run against 0.22 s in the third pilot.

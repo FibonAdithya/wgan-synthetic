@@ -1,0 +1,58 @@
+{
+  "verdict": "fail",
+  "exit_code": 1,
+  "dataset": "scout_kv",
+  "n_records": 96,
+  "ivf_ratio_k128_corpora": 96,
+  "statistics": [
+    {
+      "statistic": "hnsw_reach_k10",
+      "value": 0.6145833333333334,
+      "band": {
+        "min": 0.52,
+        "max": 0.69
+      },
+      "status": "pass"
+    },
+    {
+      "statistic": "hnsw_recall_k10_ef176",
+      "value": 0.8248535156250001,
+      "band": {
+        "min": 0.78,
+        "max": 0.88
+      },
+      "status": "pass"
+    },
+    {
+      "statistic": "ivf_ratio_k128",
+      "value": 1.161179203942742,
+      "band": {
+        "min": 0.9,
+        "max": 1.15
+      },
+      "status": "fail",
+      "reason": "1.161179203942742 is above the band maximum 1.15"
+    },
+    {
+      "statistic": "ivf_recall_k128_np24",
+      "value": 0.8188980102539063,
+      "band": {
+        "min": 0.8,
+        "max": 0.865
+      },
+      "status": "pass"
+    },
+    {
+      "statistic": "hnsw_recall_k10_ef176_id",
+      "value": 1.0,
+      "band": {
+        "min": 0.99,
+        "max": null
+      },
+      "status": "pass"
+    }
+  ],
+  "reasons": [
+    "outside band or unusable: ivf_ratio_k128"
+  ]
+}

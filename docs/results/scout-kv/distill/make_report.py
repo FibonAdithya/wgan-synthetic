@@ -951,6 +951,38 @@ def other_books_part(d, refs, alone, within, yard, dist_alone, dist_within):
         n_pass = sum(x["status"] == "pass" for x in st.values())
         dist = layer_distance(recs, refs)
         inside = [LABEL[n] for n in STATS4 if dist[n] <= yard[n]]
+        misses, gaps = [], []
+        for n in LABEL:
+            if st[n]["status"] != "pass":
+                band, v = st[n]["band"], st[n]["value"]
+                gaps.append(
+                    min(abs(v - x) for x in (band["min"], band["max"]) if x is not None)
+                )
+                misses.append(f"{LABEL[n]} by {gaps[-1]:.3f}")
+        all_bands, all_layers = not misses, len(inside) == len(STATS4)
+        if all_bands and all_layers:
+            verdict = "By the rule of the third set, conditioning on the student's output is enough across books as well."
+        elif all_bands or all_layers:
+            verdict = "By the rule of the third set this is a partial result."
+        else:
+            verdict = (
+                "By the rule of the third set this is not enough: the control neither passes all five bands nor is within "
+                "real's own spread on every statistic layer by layer."
+            )
+        if misses:
+            verdict += f" It misses {', '.join(misses)}" + (
+                f", which is inside the {EDGE} we treat as a band's edge."
+                if max(gaps) < EDGE
+                else "."
+            )
+        alone_pass = sum(
+            x["status"] == "pass"
+            for x in read_json(HERE / "snap1000" / "distill_check.json")["statistics"]
+        )
+        verdict += (
+            f" For comparison, the student alone passes {alone_pass} of the five bands and v2 at its better seed "
+            f"{V2_BEST_PASSES}; this control is made of real residuals, so it bounds what a generator could reach."
+        )
         out += (
             f"<p>All 12 layers finished, so the control also has pooled values: it passes {n_pass} of the five bands ("
             + "; ".join(
@@ -965,7 +997,7 @@ def other_books_part(d, refs, alone, within, yard, dist_alone, dist_within):
                 ],
                 yard,
             )
-            + f"<p>Within the spread of real's own draws: {', '.join(inside) if inside else 'none'}.</p>"
+            + f"<p>Within the spread of real's own draws: {', '.join(inside) if inside else 'none'}. {verdict}</p>"
         )
     return out
 

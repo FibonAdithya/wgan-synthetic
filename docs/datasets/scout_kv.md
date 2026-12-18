@@ -212,8 +212,28 @@ Not a ladder rung: the student is not a generator from noise. Scout produces `h`
 the structure the generators miss comes from text passed through attention. We therefore train
 a small transformer to read the tokens Scout reads and predict `h` at the 12 global layers,
 and we measure its `h` on books 12-19 with the same gate. Design:
-`docs/ai/specs/2026-12-18-scout-distill-design.md`. Status: implemented 2026-12-18
-(`src/distill/`, `configs/scout_kv/distill/`), not yet run.
+`docs/ai/specs/2026-12-18-scout-distill-design.md`. Status: trained and measured 2026-12-18
+(`src/distill/`, `configs/scout_kv/distill/`); results in
+`docs/results/scout-kv/distill/README.md` and `report.html` there.
+
+Result (MEASURED 2026-12-18, one training run of 2,000 PG-19 train books, books 12-19, seed 0):
+
+- The student fails the gate on four of the five bands (HNSW reach 0.698, HNSW recall@10 0.919,
+  IVF scan ratio 0.784, IVF recall@128 0.901; key-side recall 1.000 passes). v2 passes three
+  bands at its better training seed, so by the rule fixed before the run the student is not a
+  better data source than the GAN ladder.
+- R2 on books 12-19 is 0.61 (L27) to 0.92 (L3), so two layers do not reproduce `h`.
+- It fails differently from the GANs. At L11, L15 and L43 its HNSW recall@10 is 0.713, 0.790
+  and 0.779, against 0.86-0.95 for v2, and at L11 that is inside the range of real's five draws.
+  Its body hubness there is 1.9-4.8 against 30.1-44.6 for real, so at L11 search as hard as
+  real's occurs without real's hubs (one run; not yet repeated at a second seed). On the two
+  IVF statistics it is further from real than v2.
+- The student reproduces real's variance along the top 8 principal components and carries
+  10-24% of it beyond component 1,024.
+- A diagnostic with real residuals (`src/distill/residual.py`): adding each token the real
+  residual of another token of its book makes the search layer by layer less like real's than
+  the student alone, and a Gaussian residual leaves HNSW recall unchanged. A generator for the
+  residual would therefore have to be conditioned on the token.
 
 - The student has two pre-norm transformer blocks (width 2,048, 16 heads, causal attention
   with RoPE) over Scout's frozen token embeddings, then one readout per global layer. Real
@@ -223,10 +243,16 @@ and we measure its `h` on books 12-19 with the same gate. Design:
   **train** book and its `h` goes into a ring buffer in host RAM; the student then takes four
   steps, each on one buffered book. Books 0-19 of the capture are PG-19 test rows, so the
   student never trains on a book it is scored on.
-- The loss is the squared error in the principal basis of real `h` (fitted on books 0-11),
-  with each component divided by its variance. Variances below the one at index 1,024 are
-  raised to it, because the smallest components are mostly bf16 rounding. A plain squared
-  error would be dominated by the top components, which is where the GAN critic already looks.
+- The loss has two terms. The first is the squared error in the principal basis of real `h`
+  (fitted on books 0-11), with each component divided by its variance. Variances below the
+  one at index 1,024 are raised to it, because the smallest components are mostly bf16
+  rounding. This whitened error gives the top 8 components 8 of its 5,120 terms, and those
+  components carry 48-90% of each head's key variance, so a student trained on it alone beat
+  the mean predictor while its plain R2 stayed negative (second pilot). We therefore add 0.5
+  times the plain squared error over the total variance (`loss.plain_weight`).
+- Each readout starts at the mean of real `h` (zero weights, bias along the mean). The mean
+  has entries above 100, and a readout that started at a zero bias was still worse than the
+  mean predictor after 340 steps (first pilot).
 - Checkpoints are selected on books 0-11 by validation loss. The trainer refuses a config
   whose `val_books` meet `test_books`. Body hubness at layers 11, 15 and 43 is logged beside
   real's and is not used for selection.
@@ -250,7 +276,9 @@ OMP_NUM_THREADS=16 python -m src.distill.evaluate --student-dir /workspace/kv/di
 weights, so `measure-real` reads it as it reads real `h`. `evaluate` reports explained
 variance and the whitened loss per layer, and the body intrinsic statistics at layers 11, 15
 and 43 for the student and for real. `docs/results/scout-kv/distill/cov_compare.py` compares
-the two covariances of body `h`.
+the two covariances of body `h`, and `docs/results/scout-kv/distill/run_eval.sh` runs these
+steps in order. `python -m src.distill.residual --mode shuffled|gaussian|neighbour` measures
+the student's `h` plus a reduced form of the real residual through the gate.
 
 ## Not yet done
 

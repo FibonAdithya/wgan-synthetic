@@ -304,3 +304,37 @@ draws is inside the range of the other four at 3 to 11 layers for HNSW recall, s
 weak measure. The table above replaces it: layer by layer the shuffled set is further from real
 than the student alone on both HNSW statistics, and the student alone is about twice real's
 draw-to-draw spread.
+
+## State on 2026-12-18, 19:26 UTC: the result
+
+All values MEASURED on tig-gpu-vast today; the claim table with files and times is in
+`docs/results/scout-kv/distill/README.md`.
+
+- The main run ended at 18:32 UTC: 2,000 books, 7,940 steps, 4.71 h, best validation loss 0.478
+  at 2,000 books. It ended 18 minutes inside the spec's limit of 18:50. A teacher book cost
+  8.06 s in the loop (teacher forward 6.09 s, four student steps 1.60 s).
+- The selected checkpoint fails the gate on four of five bands (HNSW reach 0.698, HNSW recall
+  0.919, IVF scan ratio 0.784, IVF recall 0.901; key-side 1.000 passes). v2 passes three at its
+  better seed, so by the spec's rule the student is not a better data source than the GAN ladder.
+  The 1,000-book copy gave the same verdict.
+- R2 on books 12-19 is 0.612 to 0.922, at least 0.9 only at L3, so by the spec's rule two layers
+  do not reproduce `h` at the other 11 layers.
+- The checkpoint is on the laptop with a matching sha256
+  (`~/TIG/wgan-synthetic/runs/scout_kv/distill/main/best_student.pt`, `7ac605b7...`), beside
+  its run config and metadata. The student's `h` for books 0-19 stayed on the box.
+- `report.html` is built and all six figures were opened and checked.
+
+### Residual diagnostic
+
+`shuffled` passes 4 of 5 bands and fails HNSW reach (0.917); layer by layer it is further from
+real than the student alone on both HNSW statistics. `gaussian` passes 2 of 5 and leaves HNSW
+recall at 0.923. `neighbour` started at 19:20 UTC, after the final gate (PID 24687, log
+`/workspace/logs/residual_neighbour.log`); its rule is in the section above.
+
+### v1 retrain (todo 74e880)
+
+L15 retrained 18:32-19:09 UTC and L43 started at 19:09. `/workspace/v1_cov_after_train.sh`
+(PID 24812, log `/workspace/logs/v1_cov.log`) runs the earlier session's
+`/workspace/cov_compare.py` on L11, L15 and L43 when the retrain ends, and writes
+`/workspace/kv/cov/cov.{npz,json}`. The three `best_generator.pt` files (0.66 GB each) and the
+covariance output still have to come off the box, which closes by 21:20 UTC.

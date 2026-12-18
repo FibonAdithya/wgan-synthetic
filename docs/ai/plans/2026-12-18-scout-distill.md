@@ -150,7 +150,7 @@ log `/workspace/logs/distill_main.log`, run dir `/workspace/wgan-distill/runs/sc
 | GPU peak with teacher and student | 225.7 GiB of 268.6 | pilots, `train_log.jsonl` |
 | container memory with 128 pinned slots | 584 to 639 GiB of 858 | `memory.current` during pilots 2 and 3 |
 | real body hubness, books 0-11 | L11 31.8, L15 45.3, L43 55.5 | pilots' start-up |
-| mean predictor's whitened loss | 0.25 (L3) to 0.52, 0.468 averaged | `Whitening.mean_predictor_loss` |
+| mean predictor's whitened loss | 0.25 (L3) to 0.52, 0.476 averaged | `Whitening.mean_predictor_loss` |
 
 The capture's `forward_seconds` of 5.0 was taken without waiting for the card, so it is not the
 teacher's cost; 6.0 s is. The spec's 3.5 h for 2,000 books therefore becomes about 4.3 h.
@@ -163,8 +163,13 @@ teacher's cost; 6.0 s is. The spec's 3.5 h for 2,000 books therefore becomes abo
 | 2 `pilot-mean-init` | at the mean | whitened | 0.545 / 0.490 / 0.454 / 0.437 / 0.431 | -1.45 to 0.54 |
 | 3 `pilot-plain-term` | at the mean | whitened + 0.5 plain | 1.325 / 1.070 / 0.817 / 0.757 / 0.741 | 0.25 to 0.78 |
 
-The mean predictor scores 0.468 on the whitened loss and 0.968 on pilot 3's. All values MEASURED
+The mean predictor scores 0.476 on the whitened loss and 0.976 on pilot 3's. All values MEASURED
 from the pilots' `train_log.jsonl`.
+
+Correction: earlier versions of this plan, and the commit messages of `7ba13b9` and `ef35658`,
+give the mean predictor's whitened loss as 0.468 (or 0.47). That was an arithmetic slip in
+averaging the 12 layers; the value is 0.476. No decision depended on the difference: pilot 1
+ended at 0.486, above either figure.
 
 ### Changes made after the pilots and the branch review
 

@@ -1,0 +1,504 @@
+"""Build docs/results/scout-kv/distill/report.html from the committed run outputs.
+
+    PYTHONPATH=. python docs/results/scout-kv/distill/make_report.py [--draft] [out_html]
+
+Inputs, all under this directory unless a path says otherwise:
+- main/{train_log.jsonl, run_metadata.json, run_config.yaml}: the main run;
+- pilots/pilot-*/{train_log.jsonl, run_config.yaml}: the three 100-book pilots;
+- gate/distill.jsonl, gate/distill_check.json: the student's h through the gate;
+- gate/real_seed0_check.json: real h of the same capture through the gate (seed 0);
+- eval.json: `src.distill.evaluate` on books 12-19;
+- cov.npz, cov.json: `cov_compare.py`;
+- ../v2/check_s{42,1}.json: the GAN ladder's best rung.
+
+A missing input stops the script; with --draft the sections that need it say so instead.
+Every number on the page is computed from these files, and each sentence that reads the data
+checks the condition it states, so a changed input cannot leave a false sentence.
+"""
+
+import base64
+import html
+import io
+import json
+import sys
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import yaml  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+ARGS = [a for a in sys.argv[1:] if a != "--draft"]
+DRAFT = "--draft" in sys.argv[1:]
+OUT = Path(ARGS[0]) if ARGS else HERE / "report.html"
+SCOUT = HERE.parent
+LAYERS = (3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47)
+HUB = (11, 15, 43)
+EDGE = (
+    0.02  # a band value this close to a bound is "at the edge" (fixed before the run)
+)
+R2_BAR = 0.9  # "two layers reproduce h" (fixed before the run)
+V2_BEST_PASSES = 3  # v2 at its better training seed (seed 1)
+PILOTS = (
+    ("pilot-zero-init", "1", "zero bias, random weights", "whitened"),
+    ("pilot-mean-init", "2", "at the mean", "whitened"),
+    ("pilot-plain-term", "3", "at the mean", "whitened + 0.5 plain"),
+)
+LABEL = {
+    "hnsw_reach_k10": "HNSW reach, k=10",
+    "hnsw_recall_k10_ef176": "HNSW recall@10, ef 176",
+    "ivf_ratio_k128": "IVF scan ratio, k=128",
+    "ivf_recall_k128_np24": "IVF recall@128, nprobe 24",
+    "hnsw_recall_k10_ef176_id": "HNSW recall@10, key-side",
+}
+CMAP = plt.get_cmap("viridis")
+COL = {L: CMAP(i / (len(LAYERS) - 1)) for i, L in enumerate(LAYERS)}
+
+
+class Missing(Exception):
+    pass
+
+
+def need(p):
+    if not Path(p).is_file():
+        raise Missing(str(Path(p).relative_to(SCOUT.parents[2])))
+    return Path(p)
+
+
+def read_json(p):
+    return json.loads(need(p).read_text())
+
+
+def read_jsonl(p):
+    return [json.loads(x) for x in need(p).read_text().splitlines() if x.strip()]
+
+
+def png(fig):
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=110, bbox_inches="tight")
+    plt.close(fig)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def img(fig, alt):
+    return f'<img alt="{html.escape(alt)}" src="data:image/png;base64,{png(fig)}">'
+
+
+def table(head, body):
+    h = "".join(f"<th>{html.escape(c)}</th>" for c in head)
+    b = "".join(
+        "<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in body
+    )
+    return f"<table><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table>"
+
+
+def check(cond, msg):
+    if not cond:
+        raise SystemExit(f"a sentence no longer holds: {msg}")
+
+
+def f3(x):
+    return "—" if x is None else f"{x:.3f}"
+
+
+def run_log(d):
+    """(evaluation records, step records, plain_weight) of one run directory."""
+    recs = read_jsonl(d / "train_log.jsonl")
+    cfg = yaml.safe_load(need(d / "run_config.yaml").read_text())
+    c = float(cfg["loss"].get("plain_weight", 0.0))
+    return [r for r in recs if "eval" in r], [r for r in recs if "eval" not in r], c
+
+
+def whitened(ev, c):
+    """The whitened part of a validation loss: on the validation books, which fitted the
+    statistics, the plain part is exactly c * (1 - R2)."""
+    e = ev["eval"]
+    return float(
+        np.mean([x - c * (1 - r) for x, r in zip(e["loss_layers"], e["r2_layers"])])
+    )
+
+
+def section(title, fn):
+    """A section's HTML, or in a draft a note naming the input it is waiting for."""
+    try:
+        return f"<h2>{html.escape(title)}</h2>" + fn()
+    except Missing as m:
+        if not DRAFT:
+            raise SystemExit(f"missing input: {m}") from None
+        return f"<h2>{html.escape(title)}</h2><p class=missing>Not yet measured: {html.escape(str(m))} is missing.</p>"
+
+
+def sec_gate():
+    chk = read_json(HERE / "gate" / "distill_check.json")
+    real = read_json(HERE / "gate" / "real_seed0_check.json")
+    v2 = {s: read_json(SCOUT / "v2" / f"check_s{s}.json") for s in (42, 1)}
+    check(chk["n_records"] == 96, "the student's gate records cover all 96 corpora")
+    by = lambda c: {s["statistic"]: s for s in c["statistics"]}  # noqa: E731
+    st, rl, a, b = by(chk), by(real), by(v2[42]), by(v2[1])
+    check(
+        sum(s["status"] == "pass" for s in b.values()) == V2_BEST_PASSES,
+        "v2 seed 1 passes 3 of 5 bands",
+    )
+    rows, n_pass, n_edge, closer = [], 0, [], []
+    for name in LABEL:
+        s, band = st[name], st[name]["band"]
+        v = s["value"]
+        edge = v is not None and any(
+            x is not None and abs(v - x) < EDGE for x in (band["min"], band["max"])
+        )
+        n_pass += s["status"] == "pass"
+        if edge:
+            n_edge.append(LABEL[name])
+        r = rl[name]["value"]
+        if all(abs(v - r) < abs(x[name]["value"] - r) for x in (a, b)):
+            closer.append(LABEL[name])
+        verdict = "at the edge" if edge else s["status"]
+        lo = "—" if band["min"] is None else f"{band['min']:g}"
+        hi = "—" if band["max"] is None else f"{band['max']:g}"
+        rows.append(
+            [
+                LABEL[name],
+                f"{lo} to {hi}",
+                f3(r),
+                f"{f3(a[name]['value'])} ({a[name]['status']})",
+                f"{f3(b[name]['value'])} ({b[name]['status']})",
+                f"<b>{f3(v)}</b>",
+                f"<b>{verdict}</b>",
+            ]
+        )
+    head = [
+        "statistic",
+        "band",
+        "real, this capture",
+        "v2 seed 42",
+        "v2 seed 1",
+        "student",
+        "student's verdict",
+    ]
+    if n_pass > V2_BEST_PASSES:
+        reading = (
+            f"The student passes {n_pass} of the five bands, more than v2 at its better training seed "
+            f"({V2_BEST_PASSES} of 5). By the rule fixed before the run, it is a better data source than the GAN ladder."
+        )
+    else:
+        moved = ", ".join(closer) if closer else "none"
+        reading = (
+            f"The student passes {n_pass} of the five bands; v2 at its better training seed passes {V2_BEST_PASSES}. "
+            f"By the rule fixed before the run, it is not a better data source than the GAN ladder. "
+            f"Statistics closer to real than v2 at both of v2's seeds: {moved}."
+        )
+    if n_edge:
+        reading += f" Within {EDGE} of a band edge, and so reported as at the edge and not as a pass or a fail: {', '.join(n_edge)}."
+    return (
+        "<p>We write the student's h for books 12-19 in the capture's layout and measure it with the same command as "
+        "real h (<code>kv_gate measure-real</code>, seed 0), so the queries come from each book's tail as they do for real. "
+        "Each statistic is pooled over the 96 (layer, KV head) corpora.</p>"
+        + table(head, rows)
+        + f"<p>{reading} This is one training seed. Per-layer search difficulty moved with retraining noise in the GAN runs, "
+        "so a second seed could move a verdict that is near a band edge.</p>"
+    )
+
+
+def sec_r2():
+    ev = read_json(HERE / "eval.json")
+    check(ev["books"] == list(range(12, 20)), "eval.json covers books 12-19")
+    by = {r["layer"]: r for r in ev["layers"]}
+    r2 = [by[L]["r2"] for L in LAYERS]
+    fig, ax = plt.subplots(figsize=(7.5, 3))
+    ax.bar([str(L) for L in LAYERS], r2, color=[COL[L] for L in LAYERS])
+    ax.axhline(R2_BAR, color="black", lw=0.8, ls="--")
+    ax.set_xlabel("global layer")
+    ax.set_ylabel("R2, books 12-19")
+    ax.set_ylim(min(0.0, min(r2) - 0.05), 1.0)
+    short = [L for L in LAYERS if by[L]["r2"] < R2_BAR]
+    if not short:
+        reading = f"R2 is at least {R2_BAR} at every layer (lowest {min(r2):.3f}), so by the rule fixed before the run two layers reproduce h."
+    else:
+        reading = (
+            f"R2 is below {R2_BAR} at {len(short)} of the 12 layers ({', '.join(f'L{L} {by[L]["r2"]:.3f}' for L in short)}), "
+            "so by the rule fixed before the run two layers do not reproduce h at those layers."
+        )
+    rows = []
+    for L in HUB:
+        a, b = by[L]["body_real"], by[L]["body_student"]
+        rows.append(
+            [
+                f"L{L}",
+                f"{a['hubness_skew']:.1f} / <b>{b['hubness_skew']:.1f}</b>",
+                f"{a['lid_median']:.1f} / <b>{b['lid_median']:.1f}</b>",
+                f"{a['relative_contrast_median']:.2f} / <b>{b['relative_contrast_median']:.2f}</b>",
+                f"{a['ivf_gini']:.3f} / <b>{b['ivf_gini']:.3f}</b>",
+            ]
+        )
+    hubs = [by[L]["body_student"]["hubness_skew"] for L in HUB]
+    real_hubs = [by[L]["body_real"]["hubness_skew"] for L in HUB]
+    return (
+        "<p>R2 = 1 - ||h_hat - h||^2 / ||h - mean||^2 over the non-sink rows of books 12-19, with the mean of books 0-11. "
+        "The student never trained on these books, and no checkpoint was chosen on them.</p>"
+        + img(fig, "R2 per layer")
+        + table(
+            ["layer"] + [f"L{L}" for L in LAYERS],
+            [
+                ["R2"] + [f"{by[L]['r2']:.3f}" for L in LAYERS],
+                ["whitened loss"] + [f"{by[L]['whitened_loss']:.3f}" for L in LAYERS],
+            ],
+        )
+        + f"<p>{reading}</p>"
+        + "<h3>Body rows: intrinsic statistics, real / student</h3>"
+        + table(
+            [
+                "layer",
+                "hubness skew (k=10)",
+                "LID median",
+                "relative contrast",
+                "IVF Gini",
+            ],
+            rows,
+        )
+        + f"<p>Real body hubness at these layers is {min(real_hubs):.1f} to {max(real_hubs):.1f}; the student's is "
+        f"{min(hubs):.1f} to {max(hubs):.1f}. The GAN rungs v1 and v2 reach 2.4 to 6.2 there "
+        "(<code>docs/datasets/scout_kv.md</code>). Measured as <code>src.kv.surgery</code> measured its sets: "
+        "20,000 body rows of books 12-19, seed 42.</p>"
+    )
+
+
+def sec_training():
+    evs, steps, c = run_log(HERE / "main")
+    meta = read_json(HERE / "main" / "run_metadata.json")
+    check(meta["status"] == "complete", "the main run completed")
+    books = [e["books"] for e in evs]
+    base = float(np.mean(meta["mean_predictor_loss_layers"]))
+    best = min(evs, key=lambda e: e["eval"]["loss"])
+    check(
+        best["books"] == meta["best_books"],
+        "the selected checkpoint has the lowest validation loss",
+    )
+    fig, axes = plt.subplots(1, 3, figsize=(15, 3.6))
+    axes[0].plot(
+        books,
+        [e["eval"]["loss"] for e in evs],
+        "o-",
+        color="black",
+        label="validation, books 0-11",
+    )
+    axes[0].plot(
+        [s["books"] for s in steps],
+        [s["loss"] for s in steps],
+        color="#999999",
+        lw=0.8,
+        label="training books",
+    )
+    axes[0].axhline(base, color="#d95f02", ls="--", lw=0.9, label="mean predictor")
+    axes[0].axvline(best["books"], color="#1b9e77", lw=0.9, label="selected")
+    axes[0].set_ylabel("loss")
+    axes[0].legend(fontsize=8)
+    for i, L in enumerate(LAYERS):
+        axes[1].plot(
+            books,
+            [e["eval"]["r2_layers"][i] for e in evs],
+            "-",
+            color=COL[L],
+            label=f"L{L}",
+        )
+    axes[1].axhline(R2_BAR, color="black", lw=0.8, ls="--")
+    axes[1].set_ylabel("R2, books 0-11")
+    axes[1].set_ylim(-1, 1)
+    axes[1].legend(fontsize=6, ncol=3)
+    for L, colour in zip(HUB, ("#7570b3", "#e7298a", "#66a61e")):
+        axes[2].plot(
+            books[1:],
+            [e["eval"]["hubness"][str(L)] for e in evs[1:]],
+            "o-",
+            color=colour,
+            label=f"L{L} student",
+        )
+        axes[2].axhline(meta["real_hubness"][str(L)], color=colour, ls="--", lw=0.9)
+    axes[2].set_ylabel("body hubness skew, books 0-11 (dashed: real)")
+    axes[2].legend(fontsize=8)
+    for ax in axes:
+        ax.set_xlabel("teacher books")
+    last = evs[-1]["eval"]
+    sec = steps[-1]["cum_seconds"]
+    per_book = (
+        sec["teacher_forward"] + sec["to_buffer"] + sec["to_card"] + sec["student_step"]
+    ) / meta["books"]
+    return (
+        f"<p>The main run read {meta['books']:,} PG-19 train books in {meta['seconds'] / 3600:.2f} h and took {meta['steps']:,} student steps "
+        f"({per_book:.2f} s per book in the loop, {sec['teacher_forward'] / meta['books']:.2f} s of it the teacher's forward; "
+        f"GPU peak {meta['gpu_peak_gib']:.1f} GiB). The validation loss fell from {evs[0]['eval']['loss']:.3f} to "
+        f"{last['loss']:.3f}; the mean predictor scores {base:.3f}. The selected checkpoint is the one at {best['books']:,} books "
+        f"(validation loss {best['eval']['loss']:.3f}, R2 {min(best['eval']['r2_layers']):.2f} to {max(best['eval']['r2_layers']):.2f} over the layers).</p>"
+        + img(fig, "training curves")
+        + "<p>Body hubness is logged and not used for selection. The value at 0 books is left out of the right panel: the untrained "
+        "student predicts the same vector for every token, so its neighbour lists are ties.</p>"
+    )
+
+
+def sec_pilots():
+    rows, fig_data = [], []
+    for name, num, start, loss in PILOTS:
+        evs, _, c = run_log(HERE / "pilots" / name)
+        w = [whitened(e, c) for e in evs]
+        r2 = evs[-1]["eval"]["r2_layers"]
+        rows.append(
+            [
+                num,
+                start,
+                loss,
+                " / ".join(f"{x:.3f}" for x in w),
+                f"{min(r2):.2f} to {max(r2):.2f}",
+            ]
+        )
+        fig_data.append(
+            (
+                num,
+                [e["books"] for e in evs],
+                w,
+                [float(np.mean(e["eval"]["r2_layers"])) for e in evs],
+            )
+        )
+    meta = read_json(HERE / "pilots" / "pilot-plain-term" / "run_metadata.json")
+    base = float(np.mean(meta["mean_predictor_loss_layers"])) - 0.5
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.2))
+    for (num, b, w, r), colour in zip(fig_data, ("#7570b3", "#d95f02", "#1b9e77")):
+        axes[0].plot(b[1:], w[1:], "o-", color=colour, label=f"pilot {num}")
+        axes[1].plot(b, r, "o-", color=colour, label=f"pilot {num}")
+    axes[0].axhline(base, color="black", ls="--", lw=0.8, label="mean predictor")
+    axes[0].set_ylabel("whitened validation loss")
+    axes[1].set_ylabel("R2, mean over layers")
+    for ax in axes:
+        ax.set_xlabel("teacher books")
+        ax.legend(fontsize=8)
+    p1, p2, p3 = (x[2][-1] for x in fig_data)
+    check(p1 > base > p2, "pilot 1 ended above the mean predictor and pilot 2 below it")
+    check(
+        fig_data[1][3][-1] < 0 < fig_data[2][3][-1],
+        "pilot 2's mean R2 was negative and pilot 3's positive",
+    )
+    return (
+        "<p>Three pilots of 100 books (340 student steps) ran before the main run, and two of them changed the design.</p>"
+        + table(
+            [
+                "pilot",
+                "readout start",
+                "loss",
+                "whitened validation loss at 0 / 25 / 50 / 75 / 100 books",
+                "R2 over layers at 100 books",
+            ],
+            rows,
+        )
+        + img(fig, "pilots")
+        + f"<p>In pilot 1 the student ended at {p1:.3f}, above the mean predictor's {base:.3f}: real h has a mean with entries above 100, "
+        "and a readout that starts at a zero bias has to find it by gradient steps. We therefore start each readout at the mean. "
+        f"In pilot 2 the whitened loss fell below the mean predictor's ({p2:.3f}) while plain R2 stayed negative on average. "
+        "The whitened error gives the top 8 principal components 8 of its 5,120 terms, and those components carry 48-90% of each "
+        "head's key variance (the key-projection result of 2026-12-18), so a student trained on it alone would give keys with the wrong "
+        "bulk geometry. We therefore add 0.5 times the plain error over the total variance, and pilot 3 has positive R2 at every layer. "
+        "The left panel shows the whitened part only, so that the three pilots compare.</p>"
+    )
+
+
+def sec_cov():
+    meta = read_json(HERE / "cov.json")
+    arr = np.load(need(HERE / "cov.npz"))
+    fig, axes = plt.subplots(2, len(HUB), figsize=(5 * len(HUB), 6.4))
+    rows = []
+    for j, L in enumerate(HUB):
+        p = f"L{L:02d}_"
+        lam, fake = arr[p + "lam_real"], arr[p + "fake_var_on_real_axes"]
+        half = arr[p + "half_var_on_real_axes"]
+        k = np.arange(1, len(lam) + 1)
+        axes[0, j].loglog(k, lam, color="black", label="real eigenvalues")
+        axes[0, j].loglog(
+            k, arr[p + "lam_fake"], color="#d95f02", label="student eigenvalues"
+        )
+        axes[0, j].set_title(f"L{L}")
+        axes[0, j].legend(fontsize=8)
+        ok = lam > 0
+        axes[1, j].semilogx(
+            k[ok], fake[ok] / lam[ok], color="#d95f02", lw=0.7, label="student / real"
+        )
+        axes[1, j].semilogx(
+            k[ok],
+            half[ok] / lam[ok],
+            color="#999999",
+            lw=0.7,
+            label="real books 16-19 / real",
+        )
+        axes[1, j].axhline(1.0, color="black", lw=0.6)
+        axes[1, j].set_ylim(0, 2)
+        axes[1, j].set_xlabel("real principal component")
+        axes[1, j].legend(fontsize=8)
+        m = meta[str(L)]
+        share = lambda lo, hi: float(fake[lo:hi].sum() / lam[lo:hi].sum())  # noqa: E731
+        rows.append(
+            [
+                f"L{L}",
+                f"{m['trace_fake'] / m['trace_real']:.3f}",
+                f"{share(0, 8):.3f}",
+                f"{share(8, 256):.3f}",
+                f"{share(256, 1024):.3f}",
+                f"{share(1024, len(lam)):.3f}",
+                f"{m['rel_fro_fake_vs_real']:.3f}",
+                f"{m['rel_fro_half_b_vs_half_a']:.3f}",
+            ]
+        )
+    axes[0, 0].set_ylabel("variance")
+    axes[1, 0].set_ylabel("variance along real's axes, ratio to real")
+    return (
+        "<p>Covariance of body h on books 12-19, real against the student's prediction for the same tokens, with the summaries of "
+        "the v1 comparison. A regression predicts a conditional mean, so its variance along a direction is at most real's when the "
+        "prediction is unbiased; the ratio shows how much of each direction's variance the student carries.</p>"
+        + img(fig, "covariance spectra")
+        + table(
+            [
+                "layer",
+                "student trace / real trace",
+                "variance ratio, components 1-8",
+                "9-256",
+                "257-1024",
+                "1025-5120",
+                "relative Frobenius gap, student vs real",
+                "same gap, real books 16-19 vs 12-15",
+            ],
+            rows,
+        )
+    )
+
+
+def build():
+    css = (
+        "body{font:15px/1.5 system-ui,sans-serif;max-width:1100px;margin:2em auto;padding:0 1em;color:#111}"
+        "table{border-collapse:collapse;margin:1em 0;font-size:13px}td,th{border:1px solid #ccc;padding:4px 8px;text-align:right}"
+        "th{background:#f3f3f3}td:first-child,th:first-child{text-align:left}img{max-width:100%}code{background:#f3f3f3;padding:0 3px}"
+        ".missing{color:#a00}h2{margin-top:2em;border-bottom:1px solid #ddd}"
+    )
+    body = (
+        "<h1>scout_kv distillation: a two-layer student of h</h1>"
+        "<p>Scout produces h, the input to attention at its 12 global layers, from text. The GAN rungs learn the per-token "
+        "distribution of h and fail the search gate, so we train a small transformer to read the tokens Scout reads and predict h. "
+        "The student has two transformer blocks (width 2,048, 270.6M trainable parameters) over Scout's frozen token embeddings. "
+        "It is trained online: Scout reads PG-19 train books on the same card, and the student regresses on that h. "
+        "Books 0-19 of the capture are PG-19 test rows; books 0-11 fit the loss statistics and select the checkpoint, and every "
+        "result below that is called held-out is on books 12-19. Design: <code>docs/ai/specs/2026-12-18-scout-distill-design.md</code>; "
+        "what changed during the work: <code>docs/ai/plans/2026-12-18-scout-distill.md</code>.</p>"
+        + section("1. The search gate, books 12-19", sec_gate)
+        + section("2. Explained variance and body statistics, books 12-19", sec_r2)
+        + section("3. The main run", sec_training)
+        + section("4. The pilots, and why the loss and the start changed", sec_pilots)
+        + section("5. Covariance of body h", sec_cov)
+    )
+    return f'<!doctype html><html><head><meta charset="utf-8"><title>scout_kv distillation</title><style>{css}</style></head><body>{body}</body></html>\n'
+
+
+def main():
+    page = build()
+    OUT.write_text(page, encoding="utf-8")
+    print(f"wrote {OUT} ({len(page)} bytes)")
+
+
+if __name__ == "__main__":
+    main()

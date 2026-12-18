@@ -235,6 +235,80 @@ def test_neighbour_needs_a_second_row_in_each_segment():
         )
 
 
+def _books_in_clusters(n_books=3, n_clusters=4, size=6):
+    """Books whose student rows share well-separated clusters; component 1 of each real
+    residual names its book and row."""
+    n = n_clusters * size
+    cluster = torch.arange(n) // size
+    reals, students = [], []
+    for b in range(n_books):
+        g = torch.Generator().manual_seed(b)
+        s = torch.zeros(n + 1, 3)
+        s[1:, 0] = cluster * 100.0 + torch.rand(n, generator=g)
+        r = s.clone()
+        r[1:, 1] += 10_000.0 * (b + 1) + torch.arange(n)
+        reals.append(r)
+        students.append(s)
+    return reals, students, cluster
+
+
+def test_other_books_borrows_a_near_row_s_residual_from_another_book():
+    reals, students, cluster = _books_in_clusters()
+    outs = residual.other_book_residuals(
+        reals,
+        students,
+        n_sink=1,
+        n_tail=6,
+        generator=torch.Generator().manual_seed(0),
+        k=4,
+    )
+    for b, (out, s) in enumerate(zip(outs, students)):
+        mark = (out - s)[1:, 1].round().long()
+        book, row = mark // 10_000 - 1, mark % 10_000
+        assert (book != b).all()  # never the book it is added to
+        assert set(book.tolist()) <= {0, 1, 2}
+        assert torch.equal(cluster[row], cluster)  # a row of the same cluster
+        assert torch.equal(out[:, 0], s[:, 0])
+        assert torch.equal(out[:1], reals[b][:1])
+    # both other books are used, not only the first
+    first = (outs[0] - students[0])[1:, 1].round().long() // 10_000 - 1
+    assert set(first.tolist()) == {1, 2}
+
+
+def test_other_books_does_not_reach_across_body_and_tail():
+    reals, students = [], []
+    for _ in range(2):
+        s = torch.zeros(21, 2)
+        s[1:11, 0] = torch.arange(10.0)
+        s[11:, 0] = torch.arange(10.0)  # the tail repeats the body rows exactly
+        r = s.clone()
+        r[1:11, 1] += 1.0
+        r[11:, 1] -= 1.0
+        reals.append(r)
+        students.append(s)
+    outs = residual.other_book_residuals(
+        reals,
+        students,
+        n_sink=1,
+        n_tail=10,
+        generator=torch.Generator().manual_seed(0),
+        k=3,
+    )
+    assert all(torch.equal(o, r) for o, r in zip(outs, reals))
+
+
+def test_other_books_needs_two_books():
+    real, student = _pair()
+    with pytest.raises(ValueError, match="at least two books"):
+        residual.other_book_residuals(
+            [real],
+            [student],
+            n_sink=1,
+            n_tail=8,
+            generator=torch.Generator().manual_seed(0),
+        )
+
+
 def test_student_mode_is_the_student_rows_unchanged():
     real, student = _pair()
     out = residual.student_only(
@@ -394,6 +468,37 @@ def test_measure_runs_the_neighbour_set(tmp_path, monkeypatch):
     # every output residual is one of the real residual rows of the body
     res_out, res_in = (h - s)[body], (r - s)[body]
     assert (torch.cdist(res_out, res_in).min(1).values < 1e-4).all()
+
+
+def test_measure_runs_the_other_books_set(tmp_path, monkeypatch):
+    books = [12, 13, 14]
+    real_dir, student_dir = _captures(tmp_path, books, [3])
+    seen = []
+    _fake_gate(monkeypatch, seen)
+    residual.measure(
+        real_dir,
+        student_dir,
+        "neighbour_other",
+        books,
+        [3],
+        0,
+        tmp_path / "o.jsonl",
+        n_sink=N_SINK,
+        n_tail=N_TAIL,
+    )
+    (_, h_books, kw) = seen[0]
+    assert kw["source"] == "distill+neighbour_other" and len(h_books) == 3
+    real = [x.float() for x in residual.kv_gate.load_books(real_dir, 3, books)]
+    stud = [x.float() for x in residual.kv_gate.load_books(student_dir, 3, books)]
+    body = slice(N_SINK, T - N_TAIL)
+    for b in range(3):
+        res_out = (h_books[b] - stud[b])[body]
+        own = (real[b] - stud[b])[body]
+        other = torch.cat([(real[i] - stud[i])[body] for i in range(3) if i != b])
+        # float32 sums of bf16 rows: equal to a row of another book up to rounding, and far
+        # from every row of the book itself
+        assert (torch.cdist(res_out, other).min(1).values < 0.02).all()
+        assert (torch.cdist(res_out, own).min(1).values > 0.1).all()
 
 
 def test_measure_refuses_an_unknown_mode(tmp_path):

@@ -14,6 +14,9 @@ r would have to model:
   tokens of the same book and segment, by Euclidean distance between student rows, drawn
   uniformly. The residual then depends on the token only through the student's output, so
   this set is what a residual generator conditioned on h_hat could reach at best.
+- `neighbour_other`: as `neighbour`, but the near token is looked for in the other books
+  only, so no residual comes from the book it is added to. A generator trained on other text
+  would be in this position.
 - `student`: h_hat alone. It must reproduce `kv_gate measure-real` on the student's
   capture, which checks this module's path through the gate.
 
@@ -34,7 +37,7 @@ from torch import Tensor
 from src.eval import kv_gate
 from src.kv.transforms import load_layer_weights
 
-MODES = ("student", "shuffled", "gaussian", "neighbour")
+MODES = ("student", "shuffled", "gaussian", "neighbour", "neighbour_other")
 NEIGHBOURS = 10
 DIST_CHUNK = 2048
 COV_CHUNK = 4096
@@ -127,6 +130,46 @@ def neighbour_residual(
     return out
 
 
+def other_book_residuals(
+    reals: list[Tensor],
+    students: list[Tensor],
+    *,
+    n_sink: int,
+    n_tail: int,
+    generator,
+    k: int = NEIGHBOURS,
+) -> list[Tensor]:
+    """For every book, student + the real residual of one of the k nearest student rows of the
+    same segment in the other books, drawn uniformly. Distances are Euclidean, between rows
+    centred on the segment's mean over all books."""
+    if len(reals) < 2:
+        raise ValueError("residuals from other books need at least two books")
+    outs = [r.clone() for r in reals]
+    for lo, hi in segments(len(reals[0]), n_sink, n_tail):
+        centre = torch.cat([s[lo:hi] for s in students]).mean(0)
+        rows = [s[lo:hi] - centre for s in students]
+        res = [r[lo:hi] - s[lo:hi] for r, s in zip(reals, students)]
+        for b in range(len(reals)):
+            others = [i for i in range(len(reals)) if i != b]
+            cand = torch.cat([rows[i] for i in others])
+            cand_res = torch.cat([res[i] for i in others])
+            kk = min(k, len(cand))
+            sq = (cand * cand).sum(1)
+            picks = torch.empty(hi - lo, dtype=torch.long, device=cand.device)
+            for a in range(0, hi - lo, DIST_CHUNK):
+                q = rows[b][a : a + DIST_CHUNK]
+                dist = (q * q).sum(1, keepdim=True) + sq[None, :] - 2.0 * (q @ cand.T)
+                near = dist.topk(kk, dim=1, largest=False).indices
+                choice = torch.randint(
+                    0, kk, (len(q),), generator=generator, device=cand.device
+                )
+                picks[a : a + DIST_CHUNK] = near[
+                    torch.arange(len(q), device=cand.device), choice
+                ]
+            outs[b][lo:hi] = students[b][lo:hi] + cand_res[picks]
+    return outs
+
+
 def student_only(real: Tensor, student: Tensor, **_) -> Tensor:
     return student
 
@@ -163,7 +206,7 @@ def measure(
     books whose h is `TRANSFORMS[mode](real, student)`."""
     import faiss
 
-    if mode not in TRANSFORMS:
+    if mode not in MODES:
         raise ValueError(f"mode {mode!r} is not one of {MODES}")
     out = Path(out)
     if out.exists():
@@ -179,6 +222,18 @@ def measure(
                 raise ValueError(
                     f"layer {layer} book {b}: student rows {tuple(s.shape)}, real {tuple(r.shape)}"
                 )
+        if mode == "neighbour_other":
+            g = torch.Generator(device=dev).manual_seed(transform_seed(layer, 0, seed))
+            h_books = other_book_residuals(
+                [r.to(dev).float() for r in real],
+                [s.to(dev).float() for s in stud],
+                n_sink=n_sink,
+                n_tail=n_tail,
+                generator=g,
+            )
+        for b, r, s in zip(books, real, stud):
+            if mode == "neighbour_other":
+                break
             g = torch.Generator(device=dev).manual_seed(transform_seed(layer, b, seed))
             h_books.append(
                 TRANSFORMS[mode](

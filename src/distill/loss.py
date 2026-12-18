@@ -1,10 +1,16 @@
 """The distillation loss: squared error in real h's principal basis, each component
-divided by its real variance, with the variance floored.
+divided by its real variance, with the variance floored, plus a share of the plain error.
 
 A plain squared error is dominated by the top principal components, which is the blind
 spot of the GAN critic (the key-projection check, 2026-12-18). Dividing each component by
 its variance weights every direction equally. Below the floor the directions are mostly
 bf16 rounding, so they share the floor's weight instead of growing without bound.
+
+The whitened error alone gives the top components almost no weight (8 of 5,120 terms),
+and those 8 carry 48-90% of each head's key variance. In the pilot the student trained
+on it stayed worse than the mean in plain R2. So the trainer adds `plain_weight` times
+the plain error over the total variance: at the mean predictor the two parts are about
+equal, and neither the top components nor the low-variance ones are left out.
 """
 
 from __future__ import annotations
@@ -37,20 +43,27 @@ class Whitening:
                 f"{floor.tolist()}"
             )
 
-    def scale(self) -> Tensor:
-        """1 / sqrt(max(var, var[floor_index])), (n, D)."""
+    def scale(self, plain_weight: float = 0.0) -> Tensor:
+        """Per-component weight of the error, as a square root, (n, D):
+        sqrt(1 / max(var, var[floor_index]) + plain_weight * D / trace)."""
         floor = self.var[:, self.floor_index : self.floor_index + 1]
-        return torch.rsqrt(torch.maximum(self.var, floor))
+        weight = 1.0 / torch.maximum(self.var, floor)
+        if plain_weight:
+            D = self.var.shape[1]
+            weight = weight + plain_weight * D / self.var.sum(-1, keepdim=True)
+        return weight.sqrt()
 
-    def mean_predictor_loss(self) -> Tensor:
-        """The whitened loss of predicting the mean for every token, per layer, on the
-        rows the statistics were fitted on: the mean of min(1, var / var[floor_index])."""
+    def mean_predictor_loss(self, plain_weight: float = 0.0) -> Tensor:
+        """The loss of predicting the mean for every token, per layer, on the rows the
+        statistics were fitted on: mean(min(1, var / var[floor_index])) + plain_weight."""
         floor = self.var[:, self.floor_index : self.floor_index + 1]
-        return torch.clamp(self.var / floor, max=1.0).mean(-1)
+        return torch.clamp(self.var / floor, max=1.0).mean(-1) + plain_weight
 
-    def matrices(self) -> Tensor:
-        """(n, D, D): `e @ matrices()[i]` is e in layer i's whitened coordinates."""
-        return self.basis * self.scale()[:, None, :]
+    def matrices(self, plain_weight: float = 0.0) -> Tensor:
+        """(n, D, D): with wmat = matrices(c)[i], `whitened_loss(h_hat, h, wmat)` is
+        the whitened error plus c * ||h_hat - h||^2 / trace, the second term being
+        c * (1 - R2) on the rows the statistics were fitted on."""
+        return self.basis * self.scale(plain_weight)[:, None, :]
 
     def to(self, device) -> Whitening:
         return Whitening(

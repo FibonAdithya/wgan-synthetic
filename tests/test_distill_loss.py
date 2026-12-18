@@ -127,3 +127,28 @@ def test_mean_predictor_loss_is_the_floored_variance_ratio():
     w = _whitening()  # variances 9, 4, 1, 0.25, 0.04, 0.01 with the floor at 1
     want = (1 + 1 + 1 + 0.25 + 0.04 + 0.01) / 6
     assert float(w.mean_predictor_loss()[0]) == pytest.approx(want, rel=1e-6)
+
+
+def test_plain_weight_adds_the_error_over_the_total_variance():
+    """Catches the plain term dropped or scaled by the wrong total: with weight c the
+    loss is the whitened error plus c * ||e||^2 / trace per token."""
+    w = _whitening()
+    torch.manual_seed(4)
+    e, h = torch.randn(5, 6), torch.randn(5, 6)
+    whitened = float(whitened_loss(h + e, h, w.matrices()[0]))
+    plain = float(e.pow(2).sum(-1).mean()) / sum(VAR)
+    got = float(whitened_loss(h + e, h, w.matrices(0.5)[0]))
+    assert got == pytest.approx(whitened + 0.5 * plain, rel=1e-5)
+    assert 0.5 * plain > 0.05 * whitened  # the term is not negligible in this case
+    assert torch.equal(w.matrices(0.0), w.matrices())
+
+
+def test_mean_predictor_loss_with_the_plain_term(tmp_path):
+    """On the fitted rows the plain term of the mean predictor is exactly the weight."""
+    x = torch.from_numpy(_write_capture(tmp_path))
+    w = fit_whitening(tmp_path, [3], [0, 1], n_sink=1, floor_index=1, device="cpu")
+    got = float(whitened_loss(w.mean[0].expand_as(x), x, w.matrices(0.5)[0]))
+    assert got == pytest.approx(float(w.mean_predictor_loss(0.5)[0]), rel=1e-3)
+    assert float(w.mean_predictor_loss(0.5)[0]) == pytest.approx(
+        float(w.mean_predictor_loss()[0]) + 0.5
+    )

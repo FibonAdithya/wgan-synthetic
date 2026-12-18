@@ -95,7 +95,11 @@ def _setup(tmp_path, n_train=120):
             "n_tail": 4,
         },
         "model": {"d_model": 16, "n_heads": 2, "n_blocks": 2, "mlp_hidden": 32},
-        "loss": {"floor_index": 2, "whitening_path": str(tmp_path / "whitening.pt")},
+        "loss": {
+            "floor_index": 2,
+            "plain_weight": 0.5,
+            "whitening_path": str(tmp_path / "whitening.pt"),
+        },
         "training": {
             "n_books": 60,
             "steps_per_book": 4,
@@ -128,7 +132,7 @@ def first_baseline(config, i):
     from src.distill.loss import Whitening
 
     return float(
-        Whitening.load(config["loss"]["whitening_path"]).mean_predictor_loss()[i]
+        Whitening.load(config["loss"]["whitening_path"]).mean_predictor_loss(0.5)[i]
     )
 
 
@@ -268,6 +272,7 @@ def test_total_steps_counts_from_the_warm_buffer():
         (("training", "warm_books"), 9, "exceeds buffer_books"),
         (("training", "steps_per_book"), 0, "at least 1"),
         (("data", "n_tail"), 15, "no body"),
+        (("loss", "plain_weight"), -0.1, "plain_weight"),
     ],
 )
 def test_validate_config_refuses(tmp_path, path, value, match):
@@ -334,7 +339,7 @@ def test_shipped_config_keeps_the_specs_values():
         "n_blocks": 2,
         "mlp_hidden": 8192,
     }
-    assert c["loss"]["floor_index"] == 1024
+    assert c["loss"]["floor_index"] == 1024 and c["loss"]["plain_weight"] == 0.5
     tr = c["training"]
     assert (tr["steps_per_book"], tr["lr"], tr["weight_decay"], tr["grad_clip"]) == (
         4,

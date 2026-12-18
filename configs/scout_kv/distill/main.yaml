@@ -34,6 +34,9 @@ model:
 loss:
   # Variances below the one at this index (0-based, descending) are raised to it.
   floor_index: 1024
+  # Added to the whitened error: this times ||h_hat - h||^2 / total variance. The whitened
+  # error alone leaves the top components (most of the key variance) nearly unweighted.
+  plain_weight: 0.5
   whitening_path: /workspace/kv/distill/whitening.pt
 training:
   n_books: 2000

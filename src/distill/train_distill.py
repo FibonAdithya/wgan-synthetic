@@ -59,7 +59,7 @@ REQUIRED = {
         "n_tail",
     ),
     "model": ("d_model", "n_heads", "n_blocks", "mlp_hidden"),
-    "loss": ("floor_index", "whitening_path"),
+    "loss": ("floor_index", "plain_weight", "whitening_path"),
     "training": (
         "n_books",
         "steps_per_book",
@@ -123,6 +123,8 @@ def validate_config(config: dict) -> None:
             f"{total_steps(tr)} student steps"
         )
     ctx, n_sink, n_tail = int(data["ctx"]), int(data["n_sink"]), int(data["n_tail"])
+    if float(config["loss"]["plain_weight"]) < 0:
+        raise ValueError("loss.plain_weight must not be negative")
     if n_sink < 0 or n_tail < 0 or ctx - n_sink - n_tail < 1:
         raise ValueError(
             f"ctx={ctx} leaves no body for n_sink={n_sink}, n_tail={n_tail}"
@@ -379,7 +381,8 @@ def _train(config, teacher, device, gpu_meta, out_dir: Path) -> None:
     say(f"buffer + validation books: {need / 2**30:.0f} GiB; container limit {limit}")
 
     whitening, wpath = _load_whitening(config, layers, device)
-    wmats = whitening.matrices().to(device)
+    plain_weight = float(config["loss"]["plain_weight"])
+    wmats = whitening.matrices(plain_weight).to(device)
     means = whitening.mean.to(device)
     say("whitening ready", str(wpath))
 
@@ -480,7 +483,9 @@ def _train(config, teacher, device, gpu_meta, out_dir: Path) -> None:
         "n_params": n_params,
         "planned_steps": n_steps,
         "real_hubness": real_hub,
-        "mean_predictor_loss_layers": whitening.mean_predictor_loss().tolist(),
+        "mean_predictor_loss_layers": whitening.mean_predictor_loss(
+            plain_weight
+        ).tolist(),
         "memory_limit_bytes": limit,
     }
 

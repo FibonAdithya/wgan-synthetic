@@ -136,10 +136,13 @@ def test_student_mode_is_the_student_rows_unchanged():
     assert out is student
 
 
-def _captures(tmp_path, books, layers):
-    rng = np.random.default_rng(0)
-    for name in ("real", "student"):
+def _captures(tmp_path, books, layers, same=False):
+    """A real and a student capture; with `same`, every book holds the same rows."""
+    for name, seed in (("real", 0), ("student", 1)):
+        rng = np.random.default_rng(seed)
         for b in books:
+            if same:
+                rng = np.random.default_rng(seed)
             (tmp_path / name / f"doc{b}").mkdir(parents=True)
             for L in layers:
                 x = rng.normal(size=(T, D)).astype(np.float32)
@@ -235,10 +238,27 @@ def test_measure_shuffles_each_book_with_its_own_real_residuals(tmp_path, monkey
             _sorted_rows((h - s)[body]), _sorted_rows((r - s)[body]), atol=1e-4
         )
         assert not torch.allclose(h[body], r[body], atol=1e-4)
-    # the two books draw different permutations
-    p0 = (h_books[0] - stud[0].float())[1:32]
-    p1 = (h_books[1] - stud[1].float())[1:32]
-    assert not torch.allclose(p0, p1, atol=1e-4)
+
+
+def test_measure_draws_a_different_permutation_for_each_book(tmp_path, monkeypatch):
+    books = [12, 13]
+    real_dir, student_dir = _captures(tmp_path, books, [3], same=True)
+    seen = []
+    _fake_gate(monkeypatch, seen)
+    residual.measure(
+        real_dir,
+        student_dir,
+        "shuffled",
+        books,
+        [3],
+        0,
+        tmp_path / "s.jsonl",
+        n_sink=N_SINK,
+        n_tail=N_TAIL,
+    )
+    first, second = seen[0][1]
+    # the two books hold the same rows, so only the permutation can make them differ
+    assert not torch.allclose(first, second, atol=1e-4)
 
 
 def test_measure_refuses_an_unknown_mode(tmp_path):

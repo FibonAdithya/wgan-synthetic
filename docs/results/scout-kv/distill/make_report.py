@@ -9,11 +9,13 @@ Inputs, all under this directory unless a path says otherwise:
 - ../reference/seed{0..4}.jsonl: the gate's five draws of real h (capture of 2026-10-18);
 - gate/real_seed0_check.json: real h of the same capture through the gate (seed 0);
 - eval.json: `src.distill.evaluate` on books 12-19;
-- cov.npz, cov.json: `cov_compare.py`;
+- cov_spectra.npz, cov.json: `cov_compare.py`, then `cov_spectra.py` (the full cov.npz is over
+  1 MB and stays outside git);
 - ../v2/check_s{42,1}.json: the GAN ladder's best rung;
 - gate/capture_meta.json: `meta.json` of the student's capture (which checkpoint wrote it);
-- snap1000/{distill_check.json, eval.json, meta.json}, optional: the same measurements for a
-  copy of the checkpoint taken at 1,000 books, while the run continued.
+- ../v2/compare_layers_s{42,1}.json: v2 per layer against the same five draws;
+- snap1000/, optional: distill.jsonl, distill_check.json, eval.json, meta.json, cov_spectra.npz
+  and cov.json for a copy of the checkpoint taken at 1,000 books, while the run continued.
 
 A missing input stops the script; with --draft the sections that need it say so instead.
 Every number on the page is computed from these files, and each sentence that reads the data
@@ -315,6 +317,61 @@ def sec_layers():
             f"{LABEL[name]}: above at {n['above']}, inside at {n['inside']}, below at {n['below']}"
         )
     axes[0].legend(fontsize=7)
+    # the three layers where every GAN rung was too easy, and which the surgery test studied
+    name = "hnsw_recall_k10_ef176"
+    v2 = {
+        s: read_json(SCOUT / "v2" / f"compare_layers_s{s}.json")["layers"]
+        for s in (42, 1)
+    }
+    ev = {r["layer"]: r for r in read_json(HERE / "eval.json")["layers"]}
+    hub_rows, below_v2, inside = [], [], []
+    for L in HUB:
+        t = per[L]["statistics"][name]
+        a, b = (v2[s][str(L)]["statistics"][name] for s in (42, 1))
+        check(
+            abs(a["max"] - t["max"]) < 1e-12 and abs(a["min"] - t["min"]) < 1e-12,
+            "v2's per-layer comparison used the same five draws of real h",
+        )
+        if t["value"] < min(a["value"], b["value"]):
+            below_v2.append(f"L{L}")
+        if t["status"] == "inside":
+            inside.append(f"L{L}")
+        row = [
+            f"L{L}",
+            f"{t['min']:.3f} to {t['max']:.3f}",
+            f3(a["value"]),
+            f3(b["value"]),
+        ]
+        if snap:
+            row.append(f3(snap[L]["statistics"][name]["value"]))
+        row += [
+            f"<b>{f3(t['value'])}</b> ({t['status']})",
+            f"{ev[L]['body_real']['hubness_skew']:.1f} / {ev[L]['body_student']['hubness_skew']:.1f}",
+        ]
+        hub_rows.append(row)
+    head = ["layer", "real, 5 draws", "v2 seed 42", "v2 seed 1"]
+    if snap:
+        head.append(f"student at {early:,} books")
+    head += ["student", "body hubness, real / student"]
+    hubs = [ev[L]["body_student"]["hubness_skew"] for L in HUB]
+    reading = (
+        f"The student's recall is below v2's at both of v2's seeds at {', '.join(below_v2)}."
+        if below_v2
+        else "The student's recall is not below v2's at both of v2's seeds at any of the three."
+    )
+    caution = (
+        "This is one training run of the student, and v1's value at L43 moved from 0.617 to 0.906 between two training "
+        "seeds, so single layers are indicative only."
+    )
+    if inside:
+        reading += (
+            f" At {', '.join(inside)} it is inside real's range, while the student's body hubness at the three layers is "
+            f"{min(hubs):.1f} to {max(hubs):.1f}, so there the student's search is as hard as real's without real's hubs. "
+            "The one earlier case of this was v1 at L43 (0.617, hubness 5.9), which did not reproduce at a second training "
+            "seed (0.906). This is one training run of the student, so the same caution applies."
+        )
+    else:
+        reading += " " + caution
     return (
         "<p>The gate pools the 96 corpora, so it does not say where the student differs from real. Here each statistic is pooled "
         "over the 8 KV heads of one layer and set against the range of the same value over the gate's five draws of real h "
@@ -326,6 +383,12 @@ def sec_layers():
         + table(["statistic"] + [f"L{L}" for L in LAYERS], rows)
         + f"<p>Layers out of 12, against real's range. {'; '.join(counts)}. Each layer has 8 corpora, and the GAN diagnostics "
         "found per-layer HNSW values moving with retraining noise, so single layers are indicative only.</p>"
+        "<h3>HNSW recall@10 at L11, L15 and L43</h3>"
+        "<p>Every GAN rung made HNSW search too easy at these three layers, and the surgery test on real h "
+        "(<code>docs/results/scout-kv/v3-surgery/README.md</code>) found that the hardness there goes with the body hubs. "
+        "Median over the 8 heads, ef 176:</p>"
+        + table(head, hub_rows)
+        + f"<p>{reading}</p>"
     )
 
 
@@ -411,6 +474,7 @@ def sec_training():
         "the selected checkpoint has the lowest validation loss",
     )
     fig, axes = plt.subplots(1, 3, figsize=(15, 3.6))
+    fig.subplots_adjust(wspace=0.28)
     axes[0].plot(
         books,
         [e["eval"]["loss"] for e in evs],
@@ -535,15 +599,38 @@ def sec_pilots():
     )
 
 
+BANDS = ((0, 8), (8, 256), (256, 1024), (1024, 5120))
+
+
+def cov_row(label, arr, m, L):
+    """One table row for layer L of a cov_compare output, and its four variance ratios."""
+    p = f"L{L:02d}_"
+    lam, fake = arr[p + "lam_real"], arr[p + "fake_var_on_real_axes"]
+    shares = [float(fake[lo:hi].sum() / lam[lo:hi].sum()) for lo, hi in BANDS]
+    row = [
+        label,
+        f"{m['trace_fake'] / m['trace_real']:.3f}",
+        *(f"{x:.3f}" for x in shares),
+        f"{m['rel_fro_fake_vs_real']:.3f}",
+        f"{m['rel_fro_half_b_vs_half_a']:.3f}",
+    ]
+    return row, shares
+
+
 def sec_cov():
     meta = read_json(HERE / "cov.json")
-    arr = np.load(need(HERE / "cov.npz"))
+    arr = np.load(need(HERE / "cov_spectra.npz"))
+    snap, early = HERE / "snap1000", None
+    if (snap / "cov_spectra.npz").is_file():
+        s_arr, s_meta = np.load(snap / "cov_spectra.npz"), read_json(snap / "cov.json")
+        early = read_json(snap / "meta.json")["checkpoint_books"]
     fig, axes = plt.subplots(2, len(HUB), figsize=(5 * len(HUB), 6.4))
-    rows = []
+    rows, shares = [], []
     for j, L in enumerate(HUB):
         p = f"L{L:02d}_"
         lam, fake = arr[p + "lam_real"], arr[p + "fake_var_on_real_axes"]
         half = arr[p + "half_var_on_real_axes"]
+        check(len(lam) == BANDS[-1][1], "h has 5,120 components")
         k = np.arange(1, len(lam) + 1)
         axes[0, j].loglog(k, lam, color="black", label="real eigenvalues")
         axes[0, j].loglog(
@@ -551,10 +638,9 @@ def sec_cov():
         )
         axes[0, j].set_title(f"L{L}")
         axes[0, j].legend(fontsize=8)
-        ok = lam > 0
-        axes[1, j].semilogx(
-            k[ok], fake[ok] / lam[ok], color="#d95f02", lw=0.7, label="student / real"
-        )
+        ok = (
+            lam > 1e-6 * lam[0]
+        )  # real's last few components have no variance to compare
         axes[1, j].semilogx(
             k[ok],
             half[ok] / lam[ok],
@@ -562,26 +648,47 @@ def sec_cov():
             lw=0.7,
             label="real books 16-19 / real",
         )
+        axes[1, j].semilogx(
+            k[ok], fake[ok] / lam[ok], color="#d95f02", lw=0.7, label="student / real"
+        )
         axes[1, j].axhline(1.0, color="black", lw=0.6)
         axes[1, j].set_ylim(0, 2)
         axes[1, j].set_xlabel("real principal component")
         axes[1, j].legend(fontsize=8)
-        m = meta[str(L)]
-        share = lambda lo, hi: float(fake[lo:hi].sum() / lam[lo:hi].sum())  # noqa: E731
-        rows.append(
-            [
-                f"L{L}",
-                f"{m['trace_fake'] / m['trace_real']:.3f}",
-                f"{share(0, 8):.3f}",
-                f"{share(8, 256):.3f}",
-                f"{share(256, 1024):.3f}",
-                f"{share(1024, len(lam)):.3f}",
-                f"{m['rel_fro_fake_vs_real']:.3f}",
-                f"{m['rel_fro_half_b_vs_half_a']:.3f}",
-            ]
-        )
+        row, sh = cov_row(f"L{L}", arr, meta[str(L)], L)
+        rows.append(row)
+        shares.append(sh)
+        if early is not None:
+            rows.append(
+                cov_row(f"L{L} at {early:,} books", s_arr, s_meta[str(L)], L)[0]
+            )
     axes[0, 0].set_ylabel("variance")
     axes[1, 0].set_ylabel("variance along real's axes, ratio to real")
+    check(
+        all(x[0] > x[1] > x[2] > x[3] for x in shares),
+        "the variance ratio falls from each band of components to the next",
+    )
+    top, mid, low = ([x[i] for x in shares] for i in (0, 2, 3))
+    late = []
+    for L in HUB:
+        lam = arr[f"L{L:02d}_lam_real"].astype(float)
+        miss = lam - arr[f"L{L:02d}_fake_var_on_real_axes"].astype(float)
+        late.append(float(miss[256:].sum() / miss.sum()))
+    cfg = yaml.safe_load(need(HERE / "main" / "run_config.yaml").read_text())
+    width = int(cfg["model"]["d_model"])
+    drop, beyond, lack = [], [], []
+    for L in HUB:
+        own = arr[f"L{L:02d}_lam_fake"].astype(float)
+        lam = arr[f"L{L:02d}_lam_real"].astype(float)
+        drop.append(float(own[width + 128] / own[width - 128]))
+        beyond.append(float(lam[width:].sum() / lam.sum()))
+        lack.append(1 - meta[str(L)]["trace_fake"] / meta[str(L)]["trace_real"])
+    check(
+        max(drop) < 1e-2,
+        "the student's spectrum falls by more than 100 times across its trunk width",
+    )
+    gap = [meta[str(L)]["rel_fro_fake_vs_real"] for L in HUB]
+    ref = [meta[str(L)]["rel_fro_half_b_vs_half_a"] for L in HUB]
     return (
         "<p>Covariance of body h on books 12-19, real against the student's prediction for the same tokens, with the summaries of "
         "the v1 comparison. A regression predicts a conditional mean, so its variance along a direction is at most real's when the "
@@ -600,6 +707,23 @@ def sec_cov():
             ],
             rows,
         )
+        + f"<p>At these layers the student carries {min(top):.0%} to {max(top):.0%} of real's variance along the top 8 components, "
+        f"{min(mid):.0%} to {max(mid):.0%} along components 257-1,024 and {min(low):.0%} to {max(low):.0%} beyond component 1,024, "
+        "and the ratio falls from each band of components to the next. "
+        f"Of the variance the student lacks, {min(late):.0%} to {max(late):.0%} lies beyond component 256. "
+        f"The relative Frobenius gap between the student's covariance and real's is {min(gap):.3f} to {max(gap):.3f}, and two halves "
+        f"of real differ by {min(ref):.3f} to {max(ref):.3f}. The Frobenius norm is dominated by the top components, so it does not "
+        "show this loss.</p>"
+        f"<p>The student's own spectrum (upper panels) falls by a factor of {1 / max(drop):,.0f} or more around component "
+        f"{width:,}. That is the width of its trunk: each readout is a linear map from {width:,} dimensions followed by RMSNorm, "
+        f"so the student's h cannot spread over more directions than that, while real h has 5,120. Real h has {min(beyond):.0%} to "
+        f"{max(beyond):.0%} of its variance beyond its first {width:,} components and the student lacks {min(lack):.0%} to "
+        f"{max(lack):.0%} of the total, so the width explains only part of what is missing.</p>"
+        "<p>A matching covariance would not be enough for realistic search: in the surgery test "
+        "(<code>docs/results/scout-kv/v3-surgery/README.md</code>) a Gaussian with real h's covariance is easy to search at "
+        "these three layers, and the hardness is in how the components vary together within a token. The student does not match "
+        "the covariance beyond the top components either, so this section locates what the student lacks and does not explain "
+        "its search results.</p>"
     )
 
 

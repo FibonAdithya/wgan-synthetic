@@ -10,6 +10,10 @@ r would have to model:
   distribution and lose their relation to the token they are added to.
 - `gaussian`: h_hat + a Gaussian draw with the mean and covariance of r over the same book
   and segment. This also removes everything in r beyond its covariance.
+- `neighbour`: h_hat + r taken from a token whose h_hat is near: one of the 10 nearest other
+  tokens of the same book and segment, by Euclidean distance between student rows, drawn
+  uniformly. The residual then depends on the token only through the student's output, so
+  this set is what a residual generator conditioned on h_hat could reach at best.
 - `student`: h_hat alone. It must reproduce `kv_gate measure-real` on the student's
   capture, which checks this module's path through the gate.
 
@@ -30,7 +34,9 @@ from torch import Tensor
 from src.eval import kv_gate
 from src.kv.transforms import load_layer_weights
 
-MODES = ("student", "shuffled", "gaussian")
+MODES = ("student", "shuffled", "gaussian", "neighbour")
+NEIGHBOURS = 10
+DIST_CHUNK = 2048
 COV_CHUNK = 4096
 
 
@@ -83,6 +89,44 @@ def gaussian_residual(
     return out
 
 
+def neighbour_residual(
+    real: Tensor,
+    student: Tensor,
+    *,
+    n_sink: int,
+    n_tail: int,
+    generator,
+    k: int = NEIGHBOURS,
+) -> Tensor:
+    """student + the real residual of one of the k nearest other student rows of the same
+    segment, drawn uniformly. Distances are Euclidean, between centred rows, in float64."""
+    out = real.clone()
+    for lo, hi in segments(len(real), n_sink, n_tail):
+        n = hi - lo
+        kk = min(k, n - 1)
+        if kk < 1:
+            raise ValueError(
+                f"a segment of {n} rows has no other row to take a residual from"
+            )
+        s = student[lo:hi].double()
+        s = s - s.mean(0)
+        sq = (s * s).sum(1)
+        picks = torch.empty(n, dtype=torch.long, device=s.device)
+        for a in range(0, n, DIST_CHUNK):
+            q = s[a : a + DIST_CHUNK]
+            dist = sq[a : a + DIST_CHUNK, None] + sq[None, :] - 2.0 * (q @ s.T)
+            rows = torch.arange(len(q), device=s.device)
+            dist[rows, a + rows] = float("inf")  # never the token's own residual
+            near = dist.topk(kk, dim=1, largest=False).indices
+            choice = torch.randint(
+                0, kk, (len(q),), generator=generator, device=s.device
+            )
+            picks[a : a + DIST_CHUNK] = near[rows, choice]
+        idx = lo + picks
+        out[lo:hi] = student[lo:hi] + (real[idx] - student[idx])
+    return out
+
+
 def student_only(real: Tensor, student: Tensor, **_) -> Tensor:
     return student
 
@@ -91,6 +135,7 @@ TRANSFORMS = {
     "student": student_only,
     "shuffled": shuffled_residual,
     "gaussian": gaussian_residual,
+    "neighbour": neighbour_residual,
 }
 
 

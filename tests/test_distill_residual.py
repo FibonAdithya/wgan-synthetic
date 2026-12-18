@@ -128,6 +128,94 @@ def test_gaussian_with_fewer_rows_than_dimensions_stays_in_their_span():
     assert off.abs().max() < 1e-3
 
 
+def _clusters(n_clusters=4, size=8):
+    """Student rows in well-separated clusters, each real residual marked with its token."""
+    n = n_clusters * size
+    cluster = torch.arange(n) // size
+    g = torch.Generator().manual_seed(0)
+    student = torch.zeros(n + 1, 3)
+    student[1:, 0] = cluster * 100.0 + torch.rand(n, generator=g)
+    real = student.clone()
+    real[1:, 1] += 1000.0 + torch.arange(
+        n
+    )  # residual component 1 names the source token
+    return real, student, cluster
+
+
+def test_neighbour_takes_the_residual_of_another_token_with_a_near_student_row():
+    real, student, cluster = _clusters()
+    out = residual.neighbour_residual(
+        real,
+        student,
+        n_sink=1,
+        n_tail=8,  # the tail is the last cluster
+        generator=torch.Generator().manual_seed(0),
+        k=5,
+    )
+    source = ((out - student)[1:, 1] - 1000.0).round().long()
+    own = torch.arange(len(source))
+    assert (source != own).all()  # never the token's own residual
+    assert torch.equal(cluster[source], cluster)  # always a token of the same cluster
+    assert torch.equal(out[:, 0], student[:, 0])
+    assert torch.equal(out[:1], real[:1])
+
+
+def test_neighbour_does_not_reach_across_body_and_tail():
+    # the tail rows repeat the last body rows exactly, so their nearest rows by distance
+    # are in the body; the residual's sign says which segment it came from
+    student = torch.zeros(21, 2)
+    student[1:11, 0] = torch.arange(10.0)
+    student[11:, 0] = torch.arange(10.0)
+    real = student.clone()
+    real[1:11, 1] += 1.0
+    real[11:, 1] -= 1.0
+    out = residual.neighbour_residual(
+        real,
+        student,
+        n_sink=1,
+        n_tail=10,
+        generator=torch.Generator().manual_seed(0),
+        k=3,
+    )
+    assert torch.equal(out, real)
+
+
+def test_neighbour_draws_among_the_k_nearest_and_not_beyond():
+    n = 200
+    student = torch.zeros(n + 1, 2)
+    student[1:, 0] = torch.arange(float(n))  # a line: the nearest rows are at 1, then 2
+    real = student.clone()
+    real[1:, 1] += 1000.0 + torch.arange(n)
+
+    def gaps(k):
+        out = residual.neighbour_residual(
+            real,
+            student,
+            n_sink=1,
+            n_tail=20,
+            generator=torch.Generator().manual_seed(1),
+            k=k,
+        )
+        source = ((out - student)[1:, 1] - 1000.0).round().long()
+        gap = (source - torch.arange(n)).abs()
+        return gap[5:175]  # body rows away from both ends of the body
+
+    assert set(gaps(2).tolist()) == {1}
+    assert set(gaps(4).tolist()) == {1, 2}
+
+
+def test_neighbour_needs_a_second_row_in_each_segment():
+    real, student = _pair(t=6)
+    with pytest.raises(ValueError, match="no other row"):
+        residual.neighbour_residual(
+            real,
+            student,
+            n_sink=1,
+            n_tail=1,
+            generator=torch.Generator().manual_seed(0),
+        )
+
+
 def test_student_mode_is_the_student_rows_unchanged():
     real, student = _pair()
     out = residual.student_only(
@@ -259,6 +347,34 @@ def test_measure_draws_a_different_permutation_for_each_book(tmp_path, monkeypat
     first, second = seen[0][1]
     # the two books hold the same rows, so only the permutation can make them differ
     assert not torch.allclose(first, second, atol=1e-4)
+
+
+def test_measure_runs_the_neighbour_set(tmp_path, monkeypatch):
+    books = [12]
+    real_dir, student_dir = _captures(tmp_path, books, [3])
+    seen = []
+    _fake_gate(monkeypatch, seen)
+    residual.measure(
+        real_dir,
+        student_dir,
+        "neighbour",
+        books,
+        [3],
+        0,
+        tmp_path / "n.jsonl",
+        n_sink=N_SINK,
+        n_tail=N_TAIL,
+    )
+    (_, (h,), kw) = seen[0]
+    assert kw["source"] == "distill+neighbour"
+    r = residual.kv_gate.load_books(real_dir, 3, books)[0].float()
+    s = residual.kv_gate.load_books(student_dir, 3, books)[0].float()
+    body = slice(N_SINK, T - N_TAIL)
+    assert not torch.allclose(h[body], r[body], atol=1e-4)
+    assert not torch.allclose(h[body], s[body], atol=1e-4)
+    # every output residual is one of the real residual rows of the body
+    res_out, res_in = (h - s)[body], (r - s)[body]
+    assert (torch.cdist(res_out, res_in).min(1).values < 1e-4).all()
 
 
 def test_measure_refuses_an_unknown_mode(tmp_path):

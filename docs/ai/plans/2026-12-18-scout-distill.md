@@ -266,7 +266,7 @@ gate on student `h`; none of them needed a change. Results are in
 - The laptop's disk has 3.8 GB free, so the 1,000-book checkpoint is deleted once the final one
   is verified, to leave room for the v1 generators (0.66 GB per layer).
 
-## Residual diagnostic (added 2026-12-18, approved by the owner at 17:40 and 18:44 UTC)
+## Residual diagnostic (added 2026-12-18; the owner approved each part before it ran)
 
 Not in the spec. Real `h` is the student's prediction plus a residual, and the student's `h`
 alone fails the gate, so we give the residual back in reduced forms and measure each through
@@ -274,7 +274,7 @@ the gate (`src/distill/residual.py`, on the 1,000-book copy's `h`, books 12-19, 
 `shuffled` and `gaussian` ran 17:48-18:40 UTC; results are in
 `docs/results/scout-kv/distill/residual/`.
 
-### Rule for the third set, `neighbour`, fixed at 18:50 UTC before its run
+### Rule for the third set, `neighbour`, fixed at 18:48 UTC before its run
 
 `neighbour` gives each token the real residual of one of the 10 nearest other tokens of its book
 and segment, by distance between student rows.
@@ -298,7 +298,7 @@ and segment, by distance between student rows.
   holds we report it as partial and say which. Otherwise conditioning on the student's output is
   not enough.
 
-Correction to what was reported at 18:44 UTC: "the shuffled set is inside real's range at 1 of
+Correction to what was reported to the owner after the first two sets: "the shuffled set is inside real's range at 1 of
 12 layers, the student alone at 4" is true but was given without a yardstick. One of real's own
 draws is inside the range of the other four at 3 to 11 layers for HNSW recall, so the count is a
 weak measure. The table above replaces it: layer by layer the shuffled set is further from real

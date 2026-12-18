@@ -320,7 +320,8 @@ def test_shipped_config_keeps_the_specs_values():
     assert tr["hub_layers"] == [11, 15, 43] and tr["hub_rows"] == 20000
     assert c["data"]["dataset_revision"] == "d2f3c93e25bc848bd62bec2aa27a6bec14f4faf4"
     # 128 books of 4.03 GB fit the box's 858 GiB container limit with the share to spare.
-    need = (tr["buffer_books"] + 12) * 12 * 32768 * 5120 * 2
+    # A pinned slot is counted at the next power of two (4 GiB for a 3.75 GiB book).
+    need = tr["buffer_books"] * 2**32 + 12 * 12 * 32768 * 5120 * 2
     assert need <= td.MEMORY_SHARE * 921548357632
 
 
@@ -349,3 +350,46 @@ def test_best_checkpoint_is_the_lowest_validation_loss_not_the_last(
     assert (last["books"], last["val"]["loss"]) == (60, 6.0)
     meta = json.loads((run / "run_metadata.json").read_text())
     assert (meta["best_books"], meta["best_val_loss"]) == (20, 3.0)
+
+
+def test_tf32_is_scoped_and_restored():
+    """The teacher must never run under TF32 (its RoPE positions would be rounded), so
+    the flag is on only inside the block, also when the block raises."""
+    before = torch.backends.cuda.matmul.allow_tf32
+    try:
+        torch.backends.cuda.matmul.allow_tf32 = False
+        with td.tf32(True):
+            assert torch.backends.cuda.matmul.allow_tf32 is True
+            with td.tf32(False):
+                assert torch.backends.cuda.matmul.allow_tf32 is False
+            assert torch.backends.cuda.matmul.allow_tf32 is True
+        assert torch.backends.cuda.matmul.allow_tf32 is False
+        with pytest.raises(RuntimeError), td.tf32(True):
+            raise RuntimeError("inside")
+        assert torch.backends.cuda.matmul.allow_tf32 is False
+    finally:
+        torch.backends.cuda.matmul.allow_tf32 = before
+
+
+def test_the_teacher_never_runs_under_tf32(tmp_path, monkeypatch):
+    """Catches a process-wide flag: on a card the trainer turns TF32 on for the
+    student, so here the student's scope is forced on and the teacher records the flag."""
+    config, teacher = _setup(tmp_path)
+    config["training"]["n_books"] = 6
+    seen = []
+    plain_h = teacher.h
+
+    def recording_h(ids):
+        seen.append(torch.backends.cuda.matmul.allow_tf32)
+        return plain_h(ids)
+
+    real_tf32 = td.tf32
+    monkeypatch.setattr(teacher, "h", recording_h)
+    monkeypatch.setattr(td, "tf32", lambda enabled: real_tf32(True))
+    before = torch.backends.cuda.matmul.allow_tf32
+    torch.backends.cuda.matmul.allow_tf32 = False
+    try:
+        td.train(config, teacher=teacher)
+    finally:
+        torch.backends.cuda.matmul.allow_tf32 = before
+    assert len(seen) == 1 + 6 and not any(seen)

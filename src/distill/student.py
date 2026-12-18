@@ -120,7 +120,7 @@ class Student(nn.Module):
         self._rope: tuple[Tensor, Tensor] | None = None
 
         for name, p in self.named_parameters():
-            if p.ndim >= 2:
+            if p.ndim >= 2 and not name.endswith("bias"):  # readout_bias is (n, D)
                 residual_out = name.endswith(("out.weight", "down.weight"))
                 std = 0.02 / math.sqrt(2 * n_blocks) if residual_out else 0.02
                 nn.init.normal_(p, std=std)

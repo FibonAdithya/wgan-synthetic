@@ -32,7 +32,18 @@ from src.data.kv_capture import h_path, write_bf16_safetensor
 from src.distill.books import capture_book_ids
 from src.distill.student import Student, load_student
 
-EMBED_NAME = "language_model.model.embed_tokens.weight"
+EMBED_SUFFIX = "language_model.model.embed_tokens.weight"
+
+
+def embed_key(weight_map: dict) -> str:
+    """The text embedding table's name in a checkpoint's weight map."""
+    keys = [k for k in weight_map if k.endswith(EMBED_SUFFIX)]
+    if len(keys) != 1:
+        raise KeyError(
+            f"expected one tensor ending in {EMBED_SUFFIX!r} in the weight map, "
+            f"found {keys}"
+        )
+    return keys[0]
 
 
 @torch.no_grad()
@@ -112,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     weight_map = json.loads((a.model_dir / "model.safetensors.index.json").read_text())[
         "weight_map"
     ]
-    table = read_tensor(a.model_dir, weight_map, EMBED_NAME).to(device)
+    table = read_tensor(a.model_dir, weight_map, embed_key(weight_map)).to(device)
     tok = AutoTokenizer.from_pretrained(a.model_dir)
     ctx = json.loads((a.capture_dir / f"doc{a.books[0]}" / "book.json").read_text())[
         "n_tokens"

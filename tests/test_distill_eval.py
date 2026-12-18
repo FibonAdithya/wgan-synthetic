@@ -228,3 +228,13 @@ def test_cov_compare_reads_the_student_rows_from_a_capture(tmp_path):
                 str(out),
             ]
         )
+
+
+def test_embed_key_finds_the_text_table_only():
+    from src.distill.write_h import embed_key
+
+    text = "language_model.model.embed_tokens.weight"
+    assert embed_key({text: "a", "vision_model.embed.weight": "b"}) == text
+    assert embed_key({"model." + text: "a"}) == "model." + text
+    with pytest.raises(KeyError, match="expected one"):
+        embed_key({"vision_model.embed.weight": "b"})

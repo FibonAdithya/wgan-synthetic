@@ -45,6 +45,18 @@ class RingBuffer:
     def __len__(self) -> int:
         return min(self.count, self.capacity)
 
+    def _slot(self, slot: int) -> Tensor:
+        if self._h[slot] is None:
+            self._h[slot] = torch.empty(
+                self.shape, dtype=self.dtype, pin_memory=self.pin
+            )
+        return self._h[slot]
+
+    def preallocate(self) -> None:
+        """Allocate every slot now instead of on first use."""
+        for slot in range(self.capacity):
+            self._slot(slot)
+
     def add(self, ids: Tensor, h: Sequence[Tensor]) -> int:
         """Store one book, overwriting the oldest once full. Returns the slot."""
         n_layers, T, D = self.shape
@@ -54,12 +66,9 @@ class RingBuffer:
                 f"the buffer holds {n_layers} layers of {T} tokens"
             )
         slot = self.count % self.capacity
-        if self._h[slot] is None:
-            self._h[slot] = torch.empty(
-                self.shape, dtype=self.dtype, pin_memory=self.pin
-            )
+        store = self._slot(slot)
         for i, x in enumerate(h):
-            self._h[slot][i].copy_(x)
+            store[i].copy_(x)
         self._ids[slot].copy_(ids)
         self.count += 1
         return slot

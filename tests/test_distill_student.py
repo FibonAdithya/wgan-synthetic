@@ -39,10 +39,13 @@ def test_outputs_are_causal():
 def test_readout_is_an_rmsnorm_output_with_the_frozen_weight():
     """Catches a missing RMSNorm or weight: real h has mean square 1 before the weight."""
     s = _student()
+    with torch.no_grad():
+        # At these sizes the pre-norm values are small enough for eps to show; scale
+        # them up so that the mean square is 1 to 1e-4, as it is at the real sizes.
+        s.readout_weight.mul_(50.0)
     out = s(torch.randn(7, 12))
     unit = out / s.norm_weight[:, None, :]
-    # 5e-3, not 1e-4: at these sizes the pre-norm values are small enough for eps to show.
-    assert torch.allclose(unit.pow(2).mean(-1), torch.ones(3, 7), atol=5e-3)
+    assert torch.allclose(unit.pow(2).mean(-1), torch.ones(3, 7), atol=1e-4)
     assert not torch.allclose(out.pow(2).mean(-1), torch.ones(3, 7), atol=1e-2)
 
 
@@ -118,3 +121,8 @@ def test_attention_depends_on_relative_position_only():
     assert torch.allclose(
         block(x, cos[:6], sin[:6]), block(x, cos[20:26], sin[20:26]), atol=1e-5
     )
+
+
+def test_readout_bias_starts_at_zero():
+    """It is (n_out, d_out), so a by-dimension init rule would draw it at random."""
+    assert float(_student().readout_bias.detach().abs().max()) == 0.0

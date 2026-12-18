@@ -21,6 +21,7 @@ import os
 import shutil
 import subprocess
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -162,6 +163,24 @@ def embed_rms(table: Tensor, chunk: int = 16384) -> float:
     for part in table.split(chunk):
         total += float(part.double().pow(2).sum())
     return math.sqrt(total / table.numel())
+
+
+@contextmanager
+def tf32(enabled: bool):
+    """TF32 for the float32 matmuls inside the block, restored on exit.
+
+    The student's readouts and the whitened loss are float32 matmuls of 32,768 x 5,120
+    rows, and TF32 makes them several times faster. The flag is process-wide, though, and
+    Scout computes its RoPE angles with a float32 matmul of the positions: under TF32
+    those positions would be rounded to a 10-bit mantissa. So it is on only around the
+    student's computation and off whenever the teacher runs.
+    """
+    old = torch.backends.cuda.matmul.allow_tf32
+    torch.backends.cuda.matmul.allow_tf32 = enabled
+    try:
+        yield
+    finally:
+        torch.backends.cuda.matmul.allow_tf32 = old
 
 
 def _autocast(device: torch.device, amp_dtype):
@@ -329,9 +348,6 @@ def _train(config, teacher, device, gpu_meta, out_dir: Path) -> None:
     t0 = time.time()
     on_card = device.type == "cuda"
     amp_dtype = torch.bfloat16 if on_card else None
-    if on_card:
-        torch.backends.cuda.matmul.allow_tf32 = True
-        torch.backends.cudnn.allow_tf32 = True
 
     def say(*parts):
         print(f"[{time.time() - t0:7.0f}s]", *parts, flush=True)
@@ -353,8 +369,12 @@ def _train(config, teacher, device, gpu_meta, out_dir: Path) -> None:
     table = teacher.embed_weight
     D = teacher.norm_weight.shape[1]
 
+    pin = bool(tr["pin_memory"]) and on_card
     book_bytes = RingBuffer.book_bytes(len(layers), ctx, D)
-    need = (int(tr["buffer_books"]) + len(val_books)) * book_bytes
+    # Counted conservatively: a pinned slot may be rounded up to a power of two by
+    # torch's pinned-memory allocator (not measured here).
+    slot_bytes = 1 << (book_bytes - 1).bit_length() if pin else book_bytes
+    need = int(tr["buffer_books"]) * slot_bytes + len(val_books) * book_bytes
     limit = check_memory(need)
     say(f"buffer + validation books: {need / 2**30:.0f} GiB; container limit {limit}")
 
@@ -435,8 +455,12 @@ def _train(config, teacher, device, gpu_meta, out_dir: Path) -> None:
         len(layers),
         ctx,
         D,
-        pin=bool(tr["pin_memory"]) and on_card,
+        pin=pin,
     )
+    # All slots now, so that a host that cannot hold (or pin) the buffer fails here and
+    # not after an hour of teacher books.
+    buffer.preallocate()
+    say(f"buffer of {buffer.capacity} books allocated (pinned: {pin})")
     rng = np.random.default_rng(seed + 1)
 
     meta = {
@@ -471,107 +495,116 @@ def _train(config, teacher, device, gpu_meta, out_dir: Path) -> None:
     t_teacher = t_student = 0.0
     acc, acc_n, t_acc = torch.zeros(len(layers), dtype=torch.float64), 0, time.time()
 
-    with (out_dir / "train_log.jsonl").open("a", encoding="utf-8") as log:
+    try:
+        with (out_dir / "train_log.jsonl").open("a", encoding="utf-8") as log:
 
-        def record(rec):
-            log.write(json.dumps(rec) + "\n")
-            log.flush()
+            def record(rec):
+                log.write(json.dumps(rec) + "\n")
+                log.flush()
 
-        def validate(book):
-            nonlocal best_loss, best_books
-            ev = evaluate_books(
-                student,
-                table,
-                val_ids,
-                val_h,
-                wmats,
-                means,
-                n_sink=n_sink,
-                hub=hub,
-                hub_pos=hub_pos,
-                amp_dtype=amp_dtype,
-            )
-            ev["real_hubness"] = real_hub
-            save_student(
-                last, student, books=book, step=step, layers=list(layers), val=ev
-            )
-            if ev["loss"] < best_loss:
-                best_loss, best_books = ev["loss"], book
-                tmp = out_dir / "best_student.pt.tmp"
-                shutil.copyfile(last, tmp)
-                tmp.replace(best)
-            record({"eval": ev, "books": book, "step": step, "best_books": best_books})
-            say(
-                f"eval books {book} step {step}: loss {ev['loss']:.4f} "
-                f"r2 {min(ev['r2_layers']):.3f}..{max(ev['r2_layers']):.3f} "
-                f"hubness {ev['hubness']} (best at {best_books})"
-            )
-            write_meta(best_val_loss=best_loss, best_books=best_books, books=book)
-
-        validate(0)
-        for book in range(1, n_books + 1):
-            try:
-                row, ids = next(books_iter)
-            except StopIteration:
-                raise RuntimeError(
-                    f"the book stream ended after {book - 1} books of {n_books}: "
-                    f"{stream.rows_read} rows read, too few have {ctx} tokens"
-                ) from None
-            t = time.time()
-            buffer.add(ids, teacher.h(ids))
-            t_teacher += time.time() - t
-            rows_used.append(row)
-            if book >= warm_books:
-                t = time.time()
-                for _ in range(K):
-                    lr = lr_at(step, base_lr, warmup, n_steps)
-                    for group in optim.param_groups:
-                        group["lr"] = lr
-                    b_ids, b_h = buffer.sample(rng)
-                    emb = F.embedding(b_ids.to(device), table)
-                    optim.zero_grad(set_to_none=True)
-                    losses = distill_backward(
+            def validate(book):
+                nonlocal best_loss, best_books
+                with tf32(on_card):
+                    ev = evaluate_books(
                         student,
-                        emb,
-                        b_h.to(device, non_blocking=True),
+                        table,
+                        val_ids,
+                        val_h,
                         wmats,
+                        means,
                         n_sink=n_sink,
+                        hub=hub,
+                        hub_pos=hub_pos,
                         amp_dtype=amp_dtype,
                     )
-                    torch.nn.utils.clip_grad_norm_(
-                        student.parameters(), float(tr["grad_clip"])
-                    )
-                    optim.step()
-                    step += 1
-                    acc += losses.double().cpu()
-                    acc_n += 1
-                    if step % log_every == 0:
-                        rec = {
-                            "step": step,
-                            "books": book,
-                            "loss": float(acc.mean() / acc_n),
-                            "loss_layers": (acc / acc_n).tolist(),
-                            "lr": lr,
-                            "sec_per_step_wall": (time.time() - t_acc) / acc_n,
-                            "teacher_sec_per_book": t_teacher / book,
-                            "elapsed": time.time() - t0,
-                        }
-                        if on_card:
-                            rec["gpu_peak_gib"] = (
-                                torch.cuda.max_memory_allocated() / 2**30
+                ev["real_hubness"] = real_hub
+                save_student(
+                    last, student, books=book, step=step, layers=list(layers), val=ev
+                )
+                if ev["loss"] < best_loss:
+                    best_loss, best_books = ev["loss"], book
+                    tmp = out_dir / "best_student.pt.tmp"
+                    shutil.copyfile(last, tmp)
+                    tmp.replace(best)
+                record(
+                    {"eval": ev, "books": book, "step": step, "best_books": best_books}
+                )
+                say(
+                    f"eval books {book} step {step}: loss {ev['loss']:.4f} "
+                    f"r2 {min(ev['r2_layers']):.3f}..{max(ev['r2_layers']):.3f} "
+                    f"hubness {ev['hubness']} (best at {best_books})"
+                )
+                write_meta(best_val_loss=best_loss, best_books=best_books, books=book)
+
+            validate(0)
+            for book in range(1, n_books + 1):
+                try:
+                    row, ids = next(books_iter)
+                except StopIteration:
+                    raise RuntimeError(
+                        f"the book stream ended after {book - 1} books of {n_books}: "
+                        f"{stream.rows_read} rows read, too few have {ctx} tokens"
+                    ) from None
+                t = time.time()
+                buffer.add(ids, teacher.h(ids))
+                t_teacher += time.time() - t
+                rows_used.append(row)
+                if book >= warm_books:
+                    t = time.time()
+                    for _ in range(K):
+                        lr = lr_at(step, base_lr, warmup, n_steps)
+                        for group in optim.param_groups:
+                            group["lr"] = lr
+                        b_ids, b_h = buffer.sample(rng)
+                        emb = F.embedding(b_ids.to(device), table)
+                        optim.zero_grad(set_to_none=True)
+                        with tf32(on_card):
+                            losses = distill_backward(
+                                student,
+                                emb,
+                                b_h.to(device, non_blocking=True),
+                                wmats,
+                                n_sink=n_sink,
+                                amp_dtype=amp_dtype,
                             )
-                        record(rec)
-                        say(
-                            f"step {step}/{n_steps} books {book}/{n_books} "
-                            f"loss {rec['loss']:.4f} lr {lr:.2e} "
-                            f"{rec['sec_per_step_wall']:.2f} s/step incl. teacher"
+                        torch.nn.utils.clip_grad_norm_(
+                            student.parameters(), float(tr["grad_clip"])
                         )
-                        acc.zero_()
-                        acc_n, t_acc = 0, time.time()
-                t_student += time.time() - t
-            if book % eval_every == 0 or book == n_books:
-                validate(book)
-    stream.close()
+                        optim.step()
+                        step += 1
+                        acc += losses.double().cpu()
+                        acc_n += 1
+                        if step % log_every == 0:
+                            rec = {
+                                "step": step,
+                                "books": book,
+                                "loss": float(acc.mean() / acc_n),
+                                "loss_layers": (acc / acc_n).tolist(),
+                                "lr": lr,
+                                "sec_per_step_wall": (time.time() - t_acc) / acc_n,
+                                "teacher_sec_per_book": t_teacher / book,
+                                "elapsed": time.time() - t0,
+                            }
+                            if on_card:
+                                rec["gpu_peak_gib"] = (
+                                    torch.cuda.max_memory_allocated() / 2**30
+                                )
+                                rec["gpu_reserved_gib"] = (
+                                    torch.cuda.memory_reserved() / 2**30
+                                )
+                            record(rec)
+                            say(
+                                f"step {step}/{n_steps} books {book}/{n_books} "
+                                f"loss {rec['loss']:.4f} lr {lr:.2e} "
+                                f"{rec['sec_per_step_wall']:.2f} s/step incl. teacher"
+                            )
+                            acc.zero_()
+                            acc_n, t_acc = 0, time.time()
+                    t_student += time.time() - t
+                if book % eval_every == 0 or book == n_books:
+                    validate(book)
+    finally:
+        stream.close()
     write_meta(
         status="complete",
         steps=step,

@@ -149,3 +149,14 @@ def test_hubness_skew_rows_matches_ann_difficulty():
     want = hubness_skew(k_occurrence(idx, len(x), 10))
     assert hubness_skew_rows(torch.from_numpy(x), k=10) == pytest.approx(want, rel=1e-9)
     assert want > 1.0
+
+
+def test_preallocate_fills_every_slot_and_add_reuses_them():
+    buf = RingBuffer(3, 2, 4, 3)
+    assert buf._h == [None, None, None]
+    buf.preallocate()
+    slots = list(buf._h)
+    assert all(s is not None and s.shape == (2, 4, 3) for s in slots)
+    assert len(buf) == 0  # allocated, not filled: sample still refuses
+    buf.add(*_book(5))
+    assert buf._h[0] is slots[0] and float(buf._h[0][0][0, 0]) == 5.0

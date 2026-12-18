@@ -86,6 +86,15 @@ EOF
 done
 cat "$OUT/verdicts.tsv"
 
+# The job's worktree is removed when it ends. KEEP_DIR, when set, is a
+# directory outside it that the results are also copied to, so they survive
+# whether or not the box's project block commits artifacts.
+if [ -n "${KEEP_DIR:-}" ]; then
+  mkdir -p "$KEEP_DIR" && cp -r "$OUT" "$KEEP_DIR/"
+  (cd "$KEEP_DIR/$FAMILY" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+  echo "copied to $KEEP_DIR/$FAMILY"
+fi
+
 real_verdict=$("$PY" -c "import json;print(json.load(open('$OUT/gate/real.json'))['verdict'])")
 if [ "$real_verdict" != pass ]; then
   echo "real fails its own gate ($real_verdict): conditions differ, read nothing" >&2

@@ -338,3 +338,21 @@ L15 retrained 18:32-19:09 UTC and L43 started at 19:09. `/workspace/v1_cov_after
 `/workspace/cov_compare.py` on L11, L15 and L43 when the retrain ends, and writes
 `/workspace/kv/cov/cov.{npz,json}`. The three `best_generator.pt` files (0.66 GB each) and the
 covariance output still have to come off the box, which closes by 21:20 UTC.
+
+### Rule for the control `neighbour_other`, fixed at 20:24 UTC before its first output
+
+The third set passed all five bands (partial by its rule: outside real's draw-to-draw spread
+layer by layer). Its residuals come from the book they are added to, which a generator cannot
+do. `neighbour_other` borrows from near student rows of the other seven books instead. The
+owner was told and not asked first, because the box closes by 21:20 UTC and the capture goes
+with it.
+
+It runs the layers in the order 11, 15, 43, 27, 35, 47, 19, 31, 39, 7, 23, 3 and may not
+finish. Reading:
+
+- At each finished layer, HNSW recall@10 (median over the 8 heads) against the range of real's
+  five draws and against the within-book `neighbour` set. The conditioning transfers across
+  books at a layer if the value is inside real's range, or no further from the mean of real's
+  draws than the within-book set is.
+- If all 12 layers finish: the gate's five bands and the per-layer distance, as for the third
+  set.

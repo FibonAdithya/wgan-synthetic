@@ -322,3 +322,30 @@ def test_shipped_config_keeps_the_specs_values():
     # 128 books of 4.03 GB fit the box's 858 GiB container limit with the share to spare.
     need = (tr["buffer_books"] + 12) * 12 * 32768 * 5120 * 2
     assert need <= td.MEMORY_SHARE * 921548357632
+
+
+def test_best_checkpoint_is_the_lowest_validation_loss_not_the_last(
+    tmp_path, monkeypatch
+):
+    """Catches a selection that always overwrites: the scripted loss rises after the
+    second evaluation, so the best and the last checkpoint must differ."""
+    config, teacher = _setup(tmp_path)
+    scripted = iter([5.0, 3.0, 4.0, 6.0])
+
+    def fake_eval(*args, **kwargs):
+        return {
+            "loss": next(scripted),
+            "loss_layers": [0.0, 0.0],
+            "r2_layers": [0.0, 0.0],
+            "hubness": {"7": 0.0},
+        }
+
+    monkeypatch.setattr(td, "evaluate_books", fake_eval)
+    best = td.train(config, teacher=teacher)
+    run = Path(config["output_dir"])
+    _, kept = load_student(best)
+    _, last = load_student(run / "last_student.pt")
+    assert (kept["books"], kept["val"]["loss"]) == (20, 3.0)
+    assert (last["books"], last["val"]["loss"]) == (60, 6.0)
+    meta = json.loads((run / "run_metadata.json").read_text())
+    assert (meta["best_books"], meta["best_val_loss"]) == (20, 3.0)

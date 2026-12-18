@@ -104,3 +104,17 @@ def test_bad_shapes_are_refused():
         _student(norm_weight=torch.ones(2, 10))
     with pytest.raises(ValueError, match="heads"):
         _student(n_heads=3)
+
+
+def test_attention_depends_on_relative_position_only():
+    """Catches RoPE applied to keys but not queries (or the reverse): the scores would
+    then depend on absolute position, and a common offset would change the output."""
+    from src.distill.student import Block
+
+    torch.manual_seed(0)
+    block = Block(16, 2, 32, 1e-5)
+    cos, sin = rope_tables(30, 8, 500000.0)
+    x = torch.randn(6, 16)
+    assert torch.allclose(
+        block(x, cos[:6], sin[:6]), block(x, cos[20:26], sin[20:26]), atol=1e-5
+    )

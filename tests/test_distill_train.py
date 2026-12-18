@@ -423,3 +423,38 @@ def test_the_teacher_never_runs_under_tf32(tmp_path, monkeypatch):
     finally:
         torch.backends.cuda.matmul.allow_tf32 = before
     assert len(seen) == 1 + 6 and not any(seen)
+
+
+def test_the_trained_loss_includes_the_plain_term(tmp_path):
+    """Catches the trainer ignoring loss.plain_weight: the logged validation loss is
+    the whitened error plus 0.5 * (1 - R2), recomputed here from the last checkpoint."""
+    from src.data.kv_capture import read_bf16_tensor
+    from src.distill.books import capture_book_ids
+    from src.distill.loss import Whitening
+
+    config, teacher = _setup(tmp_path)
+    config["training"]["n_books"] = 12
+    td.train(config, teacher=teacher)
+    run, capture = Path(config["output_dir"]), Path(config["data"]["capture_dir"])
+    final = [r for r in _log(run) if "eval" in r][-1]["eval"]
+
+    w = Whitening.load(config["loss"]["whitening_path"])
+    ids = capture_book_ids(
+        capture, config["data"]["capture_parquet"], teacher.tokenize, [0, 1], CTX
+    )
+    h = [
+        torch.stack([read_bf16_tensor(h_path(capture, b, L), "h") for L in LAYERS])
+        for b in (0, 1)
+    ]
+    student, _ = load_student(run / "last_student.pt")
+    kw = dict(
+        n_sink=1, hub={}, hub_pos=[np.array([], dtype=np.int64)] * 2, amp_dtype=None
+    )
+    table = teacher.embed_weight
+    pure = td.evaluate_books(student, table, ids, h, w.matrices(), w.mean, **kw)
+    both = td.evaluate_books(student, table, ids, h, w.matrices(0.5), w.mean, **kw)
+    assert final["loss_layers"] == pytest.approx(both["loss_layers"], rel=1e-4)
+    for i in range(len(LAYERS)):
+        want = pure["loss_layers"][i] + 0.5 * (1.0 - pure["r2_layers"][i])
+        assert both["loss_layers"][i] == pytest.approx(want, rel=1e-3)
+        assert both["loss_layers"][i] > 1.05 * pure["loss_layers"][i]

@@ -160,6 +160,25 @@ def test_neighbour_takes_the_residual_of_another_token_with_a_near_student_row()
     assert torch.equal(out[:1], real[:1])
 
 
+def test_neighbour_excludes_the_token_itself_in_every_distance_chunk(monkeypatch):
+    monkeypatch.setattr(
+        residual, "DIST_CHUNK", 5
+    )  # the 24 body rows now take five chunks
+    real, student, cluster = _clusters()
+    for seed in range(5):
+        out = residual.neighbour_residual(
+            real,
+            student,
+            n_sink=1,
+            n_tail=8,
+            generator=torch.Generator().manual_seed(seed),
+            k=5,
+        )
+        source = ((out - student)[1:, 1] - 1000.0).round().long()
+        assert (source != torch.arange(len(source))).all()
+        assert torch.equal(cluster[source], cluster)
+
+
 def test_neighbour_does_not_reach_across_body_and_tail():
     # the tail rows repeat the last body rows exactly, so their nearest rows by distance
     # are in the body; the residual's sign says which segment it came from

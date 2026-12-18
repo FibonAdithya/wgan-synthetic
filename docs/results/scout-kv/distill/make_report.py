@@ -16,7 +16,8 @@ Inputs, all under this directory unless a path says otherwise:
 - ../v2/compare_layers_s{42,1}.json: v2 per layer against the same five draws;
 - residual/{shuffled,gaussian}.jsonl and _check.json, residual/student_L3.jsonl:
   `src.distill.residual` on the 1,000-book copy's h (needs snap1000/); optional there:
-  neighbour.jsonl, neighbour_check.json and neighbour_stats.json (`neighbour_stats.py`);
+  neighbour.jsonl, neighbour_check.json and neighbour_stats.json (`neighbour_stats.py`),
+  and neighbour_other.jsonl (with neighbour_other_check.json if all 12 layers finished);
 - snap1000/, optional: distill.jsonl, distill_check.json, eval.json, meta.json, cov_spectra.npz
   and cov.json for a copy of the checkpoint taken at 1,000 books, while the run continued.
 
@@ -885,6 +886,90 @@ def neighbour_check(d):
     )
 
 
+OTHER_ORDER = (11, 15, 43, 27, 35, 47, 19, 31, 39, 7, 23, 3)
+
+
+def other_books_part(d, refs, alone, within, yard, dist_alone, dist_within):
+    """The control with residuals from the other books; '' if it was not run. It ran the
+    layers in OTHER_ORDER until the box closed, so it may cover only some of them."""
+    from src.eval.kv_gate import compare_layers
+
+    p = d / "neighbour_other.jsonl"
+    if not p.is_file():
+        return ""
+    recs = read_jsonl(p)
+    done = [L for L in OTHER_ORDER if sum(r["layer"] == L for r in recs) == 8]
+    recs = [r for r in recs if r["layer"] in done]
+    per = compare_layers(recs, refs)["layers"]
+    rec = "hnsw_recall_k10_ef176"
+    rows, yes, no = [], [], []
+    for L in sorted(done):
+        t, a, w = (x[L]["statistics"][rec] for x in (per, alone, within))
+        ok = t["status"] == "inside" or abs(t["value"] - t["mean"]) <= abs(
+            w["value"] - w["mean"]
+        )
+        (yes if ok else no).append(f"L{L}")
+        rows.append(
+            [
+                f"L{L}",
+                f"{t['min']:.3f} to {t['max']:.3f}",
+                f3(a["value"]),
+                f"{f3(w['value'])} ({w['status']})",
+                f"<b>{f3(t['value'])}</b> ({t['status']})",
+                "yes" if ok else "no",
+            ]
+        )
+    out = (
+        "<h3>Control: residuals from the other books</h3>"
+        "<p>The third set borrows each residual from the book it is added to, which a generator cannot do. This control borrows "
+        "from near student rows of the other seven books instead (same segment, the 10 nearest, drawn uniformly; "
+        "<code>--mode neighbour_other</code>). We started it in the box's last hour, and it ran the layers in the order "
+        f"{', '.join(str(L) for L in OTHER_ORDER)}; {len(done)} of the 12 finished. The rule, fixed before its first output: the "
+        "conditioning transfers across books at a layer if HNSW recall@10 is inside the range of real's five draws, or no "
+        "further from their mean than the within-book set is.</p>"
+        + table(
+            [
+                "layer",
+                "real, 5 draws",
+                "student alone",
+                "+ residual of a near prediction, same book",
+                "+ residual of a near prediction, other books",
+                "transfers",
+            ],
+            rows,
+        )
+        + f"<p>By that rule the conditioning transfers at {len(yes)} of the {len(done)} finished layers"
+        + (f" ({', '.join(yes)})" if yes else "")
+        + (f" and not at {', '.join(no)}" if no else "")
+        + ". HNSW recall is the median over a layer's 8 heads; one draw, one checkpoint.</p>"
+    )
+    chk_p = d / "neighbour_other_check.json"
+    if len(done) == len(LAYERS) and chk_p.is_file():
+        chk = read_json(chk_p)
+        check(chk["n_records"] == 96, "the control covers all 96 corpora")
+        st = {x["statistic"]: x for x in chk["statistics"]}
+        n_pass = sum(x["status"] == "pass" for x in st.values())
+        dist = layer_distance(recs, refs)
+        inside = [LABEL[n] for n in STATS4 if dist[n] <= yard[n]]
+        out += (
+            f"<p>All 12 layers finished, so the control also has pooled values: it passes {n_pass} of the five bands ("
+            + "; ".join(
+                f"{LABEL[n]} {st[n]['value']:.3f} {st[n]['status']}" for n in LABEL
+            )
+            + "). Layer by layer:</p>"
+            + distance_table(
+                [
+                    ("student alone", dist_alone),
+                    ("+ residual of a near prediction, same book", dist_within),
+                    ("+ residual of a near prediction, other books", dist),
+                ],
+                yard,
+            )
+            + f"<p>Within the spread of real's own draws: {', '.join(inside) if inside else 'none'}.</p>"
+        )
+    return out
+
+
 def sec_residual():
     from src.eval.kv_gate import compare_layers
 
@@ -1103,6 +1188,13 @@ def sec_residual():
             yard,
         )
         + img(fig, "residual sets per layer")
+        + (
+            other_books_part(
+                d, refs, alone, per["neighbour"], yard, dist["alone"], dist["neighbour"]
+            )
+            if "neighbour" in per
+            else ""
+        )
         + "<p>As a check of the diagnostic's path through the gate, the student's h alone gives the same records at L3 as "
         "<code>kv_gate measure-real</code> gave on the student's capture (all fields except the label and the time).</p>"
     )

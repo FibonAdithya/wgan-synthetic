@@ -357,7 +357,7 @@ finish. Reading:
 - If all 12 layers finish: the gate's five bands and the per-layer distance, as for the third
   set.
 
-## State on 2026-12-18, 21:05 UTC: closed out
+## State on 2026-12-18, 21:03 UTC: closed out
 
 Everything below is MEASURED today; files and times are in the claim table of
 `docs/results/scout-kv/distill/README.md`.
@@ -394,7 +394,11 @@ Everything below is MEASURED today; files and times are in the claim table of
 - v1 (todo 74e880): `best_generator.pt` for L11, L15 and L43 with their configs and metadata,
   the body covariance output of the earlier session's script and a tail variant we added
   (`~/TIG/wgan-synthetic/runs/scout_kv/v1/`). All hashes matched.
-- The laptop's disk had 1.9 GB free afterwards.
+- The whitening file (`whitening.pt`, 1.26 GB, sha256 `f26a0748...`) came off at 21:12 UTC; it
+  holds real `h`'s mean, principal axes and variances at the 12 layers and cannot be rebuilt
+  without the capture.
+- The laptop's disk had 1.9 GB free at 20:24 UTC, 5.1 GB at 21:03 (other use of the laptop
+  moved it) and 3.8 GB after the whitening file.
 
 ### Corrections made on the way
 

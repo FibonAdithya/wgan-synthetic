@@ -132,11 +132,11 @@ Kept outside git, on the laptop under `~/TIG/wgan-synthetic/runs/scout_kv/distil
 | `main/best_student.pt` (1.08 GB, the selected checkpoint) | `7ac605b76495de3de9cd4d03997eed1d5bb40fd1e3cf3cb1eb3b2d54c5d6fd6c` |
 | `main/cov.npz` (1.15 MB, with block and correlation matrices) | `a2c0241f45120c314c1c52dddc315332c2166f655d86099d2053ec5f261e1e55` |
 | `main-snap1000/cov.npz` | `a4510b43f315d2165a8a381111e7b5e700ad31f2cdba35145458e01999f386d3` |
+| `whitening.pt` (1.26 GB: mean, principal axes and variances of real `h` at the 12 layers, books 0-11) | `f26a0748a8ac86f1caa3d8b0be305f9fa7532e1bcf0df713e37d4ca0180f2018` |
 
-The checkpoint was trained with the whitening file of sha256
-`f26a0748a8ac86f1caa3d8b0be305f9fa7532e1bcf0df713e37d4ca0180f2018` (recorded in
-`main/run_metadata.json`; the file itself stayed on the box). The student's `h` for books 0-19
-(80 GB) stayed on the box, as the spec has it.
+The checkpoint was trained with that whitening file; its sha256 is also in
+`main/run_metadata.json`. The student's `h` for books 0-19 (80 GB) stayed on the box, as the
+spec has it.
 
 ## Not measured
 

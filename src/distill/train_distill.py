@@ -427,6 +427,7 @@ def _train(config, teacher, device, gpu_meta, out_dir: Path) -> None:
         norm_eps=teacher.norm_eps,
         embed_scale=1.0 / embed_rms(table),
         norm_weight=teacher.norm_weight,
+        out_mean=whitening.mean,
         **{k: int(config["model"][k]) for k in REQUIRED["model"]},
     ).to(device)
     n_params = sum(p.numel() for p in student.parameters())
@@ -479,6 +480,7 @@ def _train(config, teacher, device, gpu_meta, out_dir: Path) -> None:
         "n_params": n_params,
         "planned_steps": n_steps,
         "real_hubness": real_hub,
+        "mean_predictor_loss_layers": whitening.mean_predictor_loss().tolist(),
         "memory_limit_bytes": limit,
     }
 

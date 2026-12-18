@@ -121,3 +121,9 @@ def test_save_load_round_trip(tmp_path):
     assert w2.layers == (3,) and w2.books == (0, 1) and w2.floor_index == 2
     assert torch.equal(w2.basis, w.basis) and torch.equal(w2.var, w.var)
     assert torch.equal(w2.matrices(), w.matrices())
+
+
+def test_mean_predictor_loss_is_the_floored_variance_ratio():
+    w = _whitening()  # variances 9, 4, 1, 0.25, 0.04, 0.01 with the floor at 1
+    want = (1 + 1 + 1 + 0.25 + 0.04 + 0.01) / 6
+    assert float(w.mean_predictor_loss()[0]) == pytest.approx(want, rel=1e-6)

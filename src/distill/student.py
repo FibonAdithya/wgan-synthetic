@@ -82,6 +82,7 @@ class Student(nn.Module):
         norm_eps: float,
         embed_scale: float = 1.0,
         norm_weight: Tensor | None = None,
+        out_mean: Tensor | None = None,
     ):
         super().__init__()
         if d_model % n_heads or (d_model // n_heads) % 2:
@@ -124,6 +125,30 @@ class Student(nn.Module):
                 residual_out = name.endswith(("out.weight", "down.weight"))
                 std = 0.02 / math.sqrt(2 * n_blocks) if residual_out else 0.02
                 nn.init.normal_(p, std=std)
+        if out_mean is not None:
+            self.init_readout_at_mean(out_mean)
+
+    @torch.no_grad()
+    def init_readout_at_mean(self, mean: Tensor) -> None:
+        """Start every readout at the mean of real h, (n_out, d_out).
+
+        Real h has a large mean (entries above 100 at the late layers), and a readout
+        that starts at a zero bias and random weights is worse than predicting that
+        mean for hundreds of steps. With zero weights and the bias along mean / weight,
+        every token's prediction is the mean rescaled to an RMSNorm output, and the
+        weights then learn only what depends on the token.
+        """
+        w = self.norm_weight
+        if mean.shape != w.shape:
+            raise ValueError(f"mean is {tuple(mean.shape)}, need {tuple(w.shape)}")
+        u = torch.where(w.abs() > 1e-6, mean.to(w) / w, torch.zeros_like(w))
+        rms = u.pow(2).mean(-1, keepdim=True).sqrt()
+        if bool((rms <= 0).any()):
+            raise ValueError(
+                "a layer's mean is zero: it gives the readout no direction"
+            )
+        self.readout_bias.copy_(u / rms)
+        self.readout_weight.zero_()
 
     def config(self) -> dict:
         """The constructor's scalar arguments; with the state dict, enough to rebuild."""

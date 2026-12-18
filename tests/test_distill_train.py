@@ -118,6 +118,20 @@ def _setup(tmp_path, n_train=120):
     return config, teacher
 
 
+def meta_layers(run):
+    return json.loads((run / "run_metadata.json").read_text())[
+        "mean_predictor_loss_layers"
+    ]
+
+
+def first_baseline(config, i):
+    from src.distill.loss import Whitening
+
+    return float(
+        Whitening.load(config["loss"]["whitening_path"]).mean_predictor_loss()[i]
+    )
+
+
 def _log(run):
     return [json.loads(x) for x in (run / "train_log.jsonl").read_text().splitlines()]
 
@@ -139,6 +153,12 @@ def test_run_lowers_the_validation_loss_and_keeps_the_best_checkpoint(tmp_path):
     assert [r["books"] for r in evals] == [0, 20, 40, 60]
     first, final = evals[0]["eval"], evals[-1]["eval"]
     assert final["loss"] < 0.7 * first["loss"]
+    # The readouts start at the mean of h, so the untrained student is already near
+    # R2 = 0; a random readout starts far below (catches the mean not passed in).
+    assert min(first["r2_layers"]) > -0.6
+    assert meta_layers(run) == pytest.approx(
+        [first_baseline(config, i) for i in (0, 1)]
+    )
     assert min(final["r2_layers"]) > max(first["r2_layers"])
     assert set(final["hubness"]) == set(final["real_hubness"]) == {"7"}
 

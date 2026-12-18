@@ -126,3 +126,22 @@ def test_attention_depends_on_relative_position_only():
 def test_readout_bias_starts_at_zero():
     """It is (n_out, d_out), so a by-dimension init rule would draw it at random."""
     assert float(_student().readout_bias.detach().abs().max()) == 0.0
+
+
+def test_readout_initialised_at_the_mean_predicts_it_for_every_token():
+    """Catches the mean left out of the readout's start: every token's prediction is
+    then the mean rescaled to an RMSNorm output, whatever the token."""
+    w = torch.rand(3, 10) + 0.5
+    mean = torch.randn(3, 10)
+    s = _student(norm_weight=w, out_mean=mean)
+    out = s(torch.randn(7, 12))
+    rms = (mean / w).pow(2).mean(-1, keepdim=True).sqrt()
+    want = (mean / rms)[:, None, :].expand(3, 7, 10)
+    assert torch.allclose(out, want, atol=1e-4)
+    # The weights still receive a gradient, so the readout can leave the mean.
+    out.pow(2).sum().backward()
+    assert float(s.readout_weight.grad.abs().max()) > 0
+    with pytest.raises(ValueError, match="mean is"):
+        _student(out_mean=torch.zeros(2, 10))
+    with pytest.raises(ValueError, match="no direction"):
+        _student(out_mean=torch.zeros(3, 10))

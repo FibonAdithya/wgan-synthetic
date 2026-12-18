@@ -42,6 +42,12 @@ class Whitening:
         floor = self.var[:, self.floor_index : self.floor_index + 1]
         return torch.rsqrt(torch.maximum(self.var, floor))
 
+    def mean_predictor_loss(self) -> Tensor:
+        """The whitened loss of predicting the mean for every token, per layer, on the
+        rows the statistics were fitted on: the mean of min(1, var / var[floor_index])."""
+        floor = self.var[:, self.floor_index : self.floor_index + 1]
+        return torch.clamp(self.var / floor, max=1.0).mean(-1)
+
     def matrices(self) -> Tensor:
         """(n, D, D): `e @ matrices()[i]` is e in layer i's whitened coordinates."""
         return self.basis * self.scale()[:, None, :]

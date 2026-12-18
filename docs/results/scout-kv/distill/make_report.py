@@ -208,8 +208,16 @@ def sec_gate():
         )
         n_pass += s["status"] == "pass"
         r = rl[name]["value"]
-        if all(abs(v - r) < abs(x[name]["value"] - r) for x in (a, b)):
-            closer.append(LABEL[name])
+        margin = min(abs(x[name]["value"] - r) - abs(v - r) for x in (a, b))
+        if margin > 0:
+            closer.append(
+                LABEL[name]
+                + (
+                    f" (by {margin:.4f} against the nearer seed, a tie at the table's precision)"
+                    if margin < 0.0005
+                    else ""
+                )
+            )
         verdict = s["status"] + (", at the edge" if edge else "")
         # recall is at most 1, so a band that starts at 0.99 is never further than 0.01 away
         if edge and band["max"] is None and v >= band["min"]:
@@ -680,6 +688,7 @@ def sec_pilots():
 
 
 BANDS = ((0, 8), (8, 256), (256, 1024), (1024, 5120))
+CLIFF = 32  # components left out of the ratio panels
 
 
 def cov_row(label, arr, m, L):
@@ -718,9 +727,7 @@ def sec_cov():
         )
         axes[0, j].set_title(f"L{L}")
         axes[0, j].legend(fontsize=8)
-        ok = (
-            lam > 1e-6 * lam[0]
-        )  # real's last few components have no variance to compare
+        ok = k <= len(lam) - CLIFF  # real has almost no variance in its last components
         axes[1, j].semilogx(
             k[ok],
             half[ok] / lam[ok],
@@ -773,7 +780,8 @@ def sec_cov():
         "<p>Covariance of body h on books 12-19, real against the student's prediction for the same tokens, with the summaries of "
         "the v1 comparison. A regression targets the conditional mean of h given the tokens, and the conditional mean has at most "
         "real's variance along any direction. The ratio shows how much of each direction's variance the student carries; a "
-        "fitted predictor can exceed 1 slightly.</p>"
+        f"fitted predictor can exceed 1 slightly. The lower panels leave out the last {CLIFF} components, where real h has "
+        "almost no variance and the ratio means nothing.</p>"
         + img(fig, "covariance spectra")
         + table(
             [

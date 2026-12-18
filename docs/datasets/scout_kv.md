@@ -230,10 +230,15 @@ Result (MEASURED 2026-12-18, one training run of 2,000 PG-19 train books, books 
   IVF statistics it is further from real than v2.
 - The student reproduces real's variance along the top 8 principal components and carries
   10-24% of it beyond component 1,024.
-- A diagnostic with real residuals (`src/distill/residual.py`): adding each token the real
-  residual of another token of its book makes the search layer by layer less like real's than
-  the student alone, and a Gaussian residual leaves HNSW recall unchanged. A generator for the
-  residual would therefore have to be conditioned on the token.
+- A diagnostic with real residuals (`src/distill/residual.py`, on the 1,000-book student's
+  `h`): giving each token the real residual of a random other token of its book makes the search
+  layer by layer less like real's than the student alone, and a Gaussian residual leaves HNSW
+  recall unchanged. Giving it the real residual of a token whose student output is near passes
+  all five bands (HNSW reach 0.573, HNSW recall@10 0.780, IVF scan ratio 1.138, IVF recall@128
+  0.802, key-side 1.000; three of them within 0.02 of a band edge), although that residual
+  explains only 16-25% of the token's own. This is an upper bound made of real residuals of the
+  scored books, not a generator, and one draw. It says that a generator for the residual has to
+  be conditioned on the student's output, and that such conditioning may be enough.
 
 - The student has two pre-norm transformer blocks (width 2,048, 16 heads, causal attention
   with RoPE) over Scout's frozen token embeddings, then one readout per global layer. Real

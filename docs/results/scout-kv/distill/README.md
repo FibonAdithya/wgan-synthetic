@@ -45,6 +45,10 @@ for v2 and for real's five draws come from files committed earlier (`../v2/`, `.
 | share of real's variance the student carries, components 1-8 / beyond 1,024 | 98-102% / 10-24% | `cov_spectra.npz` | 18:46-18:49 |
 | student + shuffled real residual, 1,000-book `h` | 4 of 5 bands (fails HNSW reach at 0.917); per-layer distance 0.312 / 0.136 / 0.465 / 0.049 | `residual/shuffled_check.json`, `residual/shuffled.jsonl` | 17:50-18:24 |
 | student + Gaussian residual, 1,000-book `h` | 2 of 5 bands; HNSW recall 0.923 | `residual/gaussian_check.json` | 17:50-18:39 |
+| student + real residual of a token with a near student row, 1,000-book `h` | pass, 5 of 5: 0.573 / 0.780 / 1.138 / 0.802 / 1.000; three of them within 0.02 of a band edge | `residual/neighbour_check.json` | 19:20-20:10 |
+| the same set layer by layer | distance 0.148 / 0.056 / 0.208 / 0.031: outside real's draw-to-draw spread on all four, nearer than the student alone and than v2 on all four | `report.html` (from `residual/neighbour.jsonl`) | 20:22 |
+| how much of a token's own residual the borrowed one explains, L11 / L15 / L27 / L43 | 0.225 / 0.163 / 0.246 / 0.209; a random token of the book: 0.000 | `residual/neighbour_stats.json` | 20:13-20:19 |
+| where the borrowed residual comes from | median 455 to 2,116 positions away; 2-9% of picks within 16 positions | `residual/neighbour_stats.json` | 20:13-20:19 |
 
 The per-layer distance is the mean over the 12 layers of |value - mean of real's five draws|,
 each value pooled over the layer's 8 heads (`kv_gate.compare_layers`).
@@ -80,6 +84,16 @@ on the 1,000-book student's `h` and put each set through the gate (`src/distill/
   stays where the student alone has it (0.923 against 0.928). What matters in the residual is
   beyond its covariance, as the surgery test found for real `h`.
 
+- With the real residual of a token whose student row is near (one of the 10 nearest other rows
+  of the same book and segment, drawn uniformly), the set passes all five bands. It is the first
+  set other than real `h` to pass this gate. By the rule fixed before its run the result is
+  partial: layer by layer it is outside the spread of real's own draws on all four statistics
+  (narrowly on HNSW recall, 0.056 against 0.053), and three of its pooled values sit within
+  0.02 of a band edge, all on the side of harder search. The set is not real `h` handed back:
+  the borrowed residual explains 16-25% of the token's own, and it usually comes from hundreds
+  to thousands of positions away. So what the student's output says about a token is enough to
+  choose a residual that restores realistic search, where a residual chosen without it is not.
+
 All sets use real residuals of the scored books, so each is an upper bound on a generator of the
 residual, not a generator. Each is one draw on one checkpoint.
 
@@ -93,7 +107,8 @@ residual, not a generator. Each is one draw on one checkpoint.
 - `cov.json`, `cov_spectra.npz`: `cov_compare.py`, then `cov_spectra.py`.
 - `snap1000/`: the same measurements for a copy of the checkpoint at 1,000 books.
 - `residual/`: the residual sets' gate records and checks; `student_L3.jsonl` is the path check
-  (the student's `h` alone reproduces its own gate records at L3).
+  (the student's `h` alone reproduces its own gate records at L3); `neighbour_stats.json` is
+  `neighbour_stats.py` on the third set's picks.
 - `run_eval.sh`: the evaluation as it ran on the box.
 
 Kept outside git, on the laptop under `~/TIG/wgan-synthetic/runs/scout_kv/distill/`:
@@ -112,5 +127,8 @@ The checkpoint was trained with the whitening file of sha256
 ## Not measured
 
 - A second training seed. Every statement about single layers rests on one run.
-- The residual sets on the 2,000-book checkpoint; they used the 1,000-book copy.
+- The residual sets on the 2,000-book checkpoint; they used the 1,000-book copy, whose
+  checkpoint (sha256 `fca16e8a...`) was not kept.
+- A second draw of any residual set, and the third set with residuals from other books, which
+  is what a generator would have to produce.
 - Why the student step took 0.40 s in the main run against 0.22 s in the third pilot.

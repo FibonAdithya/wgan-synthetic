@@ -15,7 +15,8 @@ Inputs, all under this directory unless a path says otherwise:
 - gate/capture_meta.json: `meta.json` of the student's capture (which checkpoint wrote it);
 - ../v2/compare_layers_s{42,1}.json: v2 per layer against the same five draws;
 - residual/{shuffled,gaussian}.jsonl and _check.json, residual/student_L3.jsonl:
-  `src.distill.residual` on the 1,000-book copy's h (needs snap1000/);
+  `src.distill.residual` on the 1,000-book copy's h (needs snap1000/); optional there:
+  neighbour.jsonl, neighbour_check.json and neighbour_stats.json (`neighbour_stats.py`);
 - snap1000/, optional: distill.jsonl, distill_check.json, eval.json, meta.json, cov_spectra.npz
   and cov.json for a copy of the checkpoint taken at 1,000 books, while the run continued.
 
@@ -823,6 +824,67 @@ RESID = (
 )
 
 
+def neighbour_check(d):
+    """How close the borrowed residual is to the token's own, from neighbour_stats.py; ''
+    if that was not measured. The two thresholds were fixed before the measurement."""
+    p = d / "neighbour_stats.json"
+    if not p.is_file():
+        return ""
+    st = read_json(p)["layers"]
+    layers = sorted(int(L) for L in st)
+    m = {L: st[str(L)]["mean"] for L in layers}
+    ex = [m[L]["explained"] for L in layers]
+    sh = [m[L]["explained_shuffled"] for L in layers]
+    near = [m[L]["position_gap_le_16"] for L in layers]
+    far = [1 - m[L]["position_gap_le_1024"] for L in layers]
+    if max(ex) <= 0.2:
+        verdict = "The borrowed residual is therefore mostly not the token's own, and the set does not pass by handing real h back."
+    elif min(ex) >= 0.5:
+        verdict = (
+            "The borrowed residual is therefore mostly the token's own, so the set is close to real h itself and its pass "
+            "says little about a generator."
+        )
+    else:
+        verdict = (
+            f"The borrowed residual therefore shares {min(ex):.0%} to {max(ex):.0%} of its variance with the token's own: "
+            "the set is not real h handed back, and it is not independent of real h either."
+        )
+    rows = [
+        [
+            f"L{L}",
+            f"{m[L]['explained']:.3f}",
+            f"{m[L]['explained_shuffled']:.3f}",
+            f"{m[L]['student_gap']:.3f}",
+            f"{m[L]['position_gap_median']:.0f}",
+            f"{m[L]['position_gap_le_16']:.0%}",
+            f"{1 - m[L]['position_gap_le_1024']:.0%}",
+        ]
+        for L in layers
+    ]
+    return (
+        "<p>A set that gave each token a residual close to its own would be real h again, and passing the gate would then mean "
+        "nothing. We therefore measured, with the same picks, how much of a token's own residual the borrowed one explains "
+        f"(<code>neighbour_stats.py</code>, body rows, layers {', '.join(f'L{L}' for L in layers)}): "
+        "1 - mean||r_pick - r_own||^2 / (2 mean||r_own - mean||^2), which is 1 for the token's own residual and about 0 for an "
+        "unrelated one.</p>"
+        + table(
+            [
+                "layer",
+                "explained by the borrowed residual",
+                "same for a random token of the book",
+                "distance between the two student rows, same scale",
+                "median distance in positions",
+                "picks within 16 positions",
+                "picks more than 1,024 positions away",
+            ],
+            rows,
+        )
+        + f"<p>The borrowed residual explains {min(ex):.0%} to {max(ex):.0%} of the token's own, against less than "
+        f"{max(max(abs(x) for x in sh), 0.001):.1%} for a random token of the same book; {min(near):.0%} to {max(near):.0%} of the picks are within 16 "
+        f"positions of the token and {min(far):.0%} to {max(far):.0%} are more than 1,024 positions away. {verdict}</p>"
+    )
+
+
 def sec_residual():
     from src.eval.kv_gate import compare_layers
 
@@ -961,7 +1023,7 @@ def sec_residual():
             )
         n11 = per["neighbour"][11]["statistics"][rec]
         rule_n += f" At L11 its HNSW recall is {n11['value']:.3f} ({n11['status']} real's range)."
-        paras += para("neighbour", RESID[2][1], rule_n)
+        paras += para("neighbour", RESID[2][1], rule_n) + neighbour_check(d)
         intro_n = (
             "<li><b>residual of a near prediction</b>: each token gets the real residual of one of the 10 nearest other "
             "tokens of its book and segment, by distance between student rows, drawn uniformly. The residual then depends "

@@ -130,38 +130,62 @@ Each task: failing test, implementation, passing test, `ruff`, commit.
 ### Task 8: evaluation (written while the main run trains)
 - `write_h`, `evaluate`, the covariance comparison, the gate, the report, the checkpoint transfer.
 
-## State on 2026-12-18, 13:00 UTC
+## State on 2026-12-18, 13:50 UTC
 
-Tasks 1-6 and the code of Task 8 are written, tested and pushed. The box refused SSH from
-12:12 to 12:31 UTC (stopped and started: the filesystem survived, every process died, including
-the v1 retrain during L15).
+Tasks 1-6 and the code of Task 8 are written, tested and pushed (`make check` at `6fb6514`:
+1449 passed, 1 skipped, MEASURED). The box refused SSH from 12:12 to 12:31 UTC (stopped and
+started: the filesystem survived, every process died, including the v1 retrain during L15).
+Three pilots of 100 books ran; the main run started at 13:48 UTC (PID 3191, commit `6fb6514`,
+log `/workspace/logs/distill_main.log`, run dir `/workspace/wgan-distill/runs/scout_kv/distill/main`).
 
 ### Measured on the box
 
 | what | value | how |
 |---|---|---|
-| student step, 32,768 tokens | 0.30 s, peak 23.1 GiB | `scripts/kv/smoke_distill_student.py`, 12:33 UTC |
-| pinned slot: allocate + fill / fill only | 1.4 s / 0.07 s | same |
-| book to the card from pinned RAM (4 GB) | 0.07 s | same |
-| teacher h on book 0 against the capture | relative error 0.0 at all 12 layers | first pilot's start-up check |
-| GPU peak with teacher and student | 225.7 GiB of 268.6 | first pilot, `train_log.jsonl` |
-| seconds per teacher book (4 student steps) | 7.5 s, 6.3 s of it teacher and slot allocation | first pilot |
-| real body hubness, books 0-11 | L11 31.8, L15 45.3, L43 55.5 | first pilot |
-| mean predictor's whitened loss | 0.25 (L3) to 0.52, 0.468 averaged | `Whitening.mean_predictor_loss` on the saved statistics |
-| first pilot, validation loss at 0 / 25 / 50 / 75 books | 2.61 / 0.685 / 0.500 / 0.491 | first pilot (zero bias, random readout weights) |
+| student step, 32,768 tokens | 0.22 s, peak 23.1 GiB | third pilot's log; `scripts/kv/smoke_distill_student.py` |
+| student step with TF32 on / switched per step / off | 0.230 / 0.231 / 1.145 s | timing script, 13:22 UTC |
+| pinned slot: allocate / write / copy to the card | 1.4 s / 0.07 s / 0.07 s | same |
+| teacher forward, TF32 off and on | 5.97 s both; h bit-identical to the capture on books 0 and 5 | timing script, 13:47 UTC |
+| seconds per teacher book (4 student steps) | 7.26 s: teacher 6.0, copies 0.35, student 0.88 | third pilot, `cum_seconds` |
+| GPU peak with teacher and student | 225.7 GiB of 268.6 | pilots, `train_log.jsonl` |
+| container memory with 128 pinned slots | 584 to 639 GiB of 858 | `memory.current` during pilots 2 and 3 |
+| real body hubness, books 0-11 | L11 31.8, L15 45.3, L43 55.5 | pilots' start-up |
+| mean predictor's whitened loss | 0.25 (L3) to 0.52, 0.468 averaged | `Whitening.mean_predictor_loss` |
 
-### Changes made after the first pilot and the branch review
+The capture's `forward_seconds` of 5.0 was taken without waiting for the card, so it is not the
+teacher's cost; 6.0 s is. The spec's 3.5 h for 2,000 books therefore becomes about 4.3 h.
+
+### The three pilots (100 books, 340 steps each)
+
+| pilot | readout start | loss | validation loss at 0 / 25 / 50 / 75 / 100 books | R2 over the 12 layers at 100 books |
+|---|---|---|---|---|
+| 1 `pilot-zero-init` | zero bias, random weights | whitened | 2.61 / 0.685 / 0.500 / 0.491 / 0.486 | -2.53 to -0.01 |
+| 2 `pilot-mean-init` | at the mean | whitened | 0.545 / 0.490 / 0.454 / 0.437 / 0.431 | -1.45 to 0.54 |
+| 3 `pilot-plain-term` | at the mean | whitened + 0.5 plain | 1.325 / 1.070 / 0.817 / 0.757 / 0.741 | 0.25 to 0.78 |
+
+The mean predictor scores 0.468 on the whitened loss and 0.968 on pilot 3's. All values MEASURED
+from the pilots' `train_log.jsonl`.
+
+### Changes made after the pilots and the branch review
 
 | found | change |
 |---|---|
-| After 240 steps the student was still above the mean predictor (0.491 against 0.468), and plain R2 was negative at every layer. Real h has a mean with entries above 100. | The readouts start at the mean: zero weights, bias along mean / norm weight (`Student.init_readout_at_mean`). |
-| Review: TF32 was on process-wide and Scout computes RoPE angles with a float32 matmul. Measured: the teacher's h was bit-identical to the capture with the flag on, so it does not bite on this box. | Kept as a precaution: TF32 is on only around the student's step and evaluation (`tf32`). |
-| Review: slots were allocated on first use, so a host that cannot hold or pin the buffer would fail after an hour. Process RSS in the first pilot is consistent with about 4 GiB per pinned 3.75 GiB slot. | All slots are allocated before the first teacher book; the memory check counts a pinned slot at the next power of two. |
+| Pilot 1 was still above the mean predictor after 340 steps. Real h has a mean with entries above 100. | The readouts start at the mean: zero weights, bias along mean / norm weight (`Student.init_readout_at_mean`). |
+| Pilot 2 beat the mean predictor on the whitened loss while plain R2 stayed negative at the late layers and fell. The whitened error gives the top 8 components 8 of 5,120 terms, and they carry 48-90% of each head's key variance (key-projection result). | The loss is the whitened error plus 0.5 times the plain error over the total variance (`loss.plain_weight`). |
+| Review: TF32 was on process-wide and Scout computes RoPE angles with a float32 matmul. Measured: the teacher's h is bit-identical to the capture with the flag on and off, and its speed is the same. | Kept as a precaution: TF32 is on only around the student's step and evaluation (`tf32`). |
+| Review: slots were allocated on first use, so a host that cannot hold or pin the buffer would fail after an hour. | All slots are allocated before the first teacher book; the memory check counts a pinned slot at the next power of two. |
 | Review: `readout_bias` has two dimensions, so the by-dimension init drew it at random. | It starts at zero (or at the mean, above). |
+| The log could not say where a slow interval's time went. | `cum_seconds` records the teacher forward, both copies and the student step. |
+
+Not changed: 4 student steps per teacher book, as the spec has it. A student step costs 0.29 s with
+its copy against 6.0 s for the teacher, so more steps per book is the cheapest way to more training.
 
 ### Open
 
-- The second pilot (mean start, review fixes) and the main run.
+- The main run (expected to end about 18:05 UTC, ESTIMATE), then `write_h`, the gate, `evaluate`,
+  the covariance comparison, the report and the checkpoint transfer.
 - The v1 retrain is not restarted: L11 finished, L15 stopped after its 20,000-step checkpoint,
   L43 never started (`/workspace/wgan-synthetic/runs/scout_kv/v1/`). It needs the card lock, so
-  it has to run before or after the main run, not beside it.
+  it has to run after the main run, not beside it.
+- Student body hubness was near 0 at the end of pilot 3 (real 31.8 to 55.5). The main run logs it
+  every 250 books.

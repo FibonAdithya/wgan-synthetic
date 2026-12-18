@@ -140,8 +140,8 @@ Each task: failing test, implementation, passing test, `ruff`, commit.
   11:38) and the PG-19 train download in progress (PID 19695, to `/workspace/data/pg19-train`).
 - Not measured, because they need the card: the student's peak memory and seconds per step at
   32,768 tokens (Review Focus 5), the pinned buffer's allocation time, and the teacher's
-  agreement with the capture. The student-only smoke is `smoke_student.py` in the session
-  scratchpad; the steps it runs are `distill_backward` on random targets at the real sizes.
+  agreement with the capture. The student-only smoke is `scripts/kv/smoke_distill_student.py`:
+  it runs `distill_backward` on random targets at the real sizes, without Scout.
 - When the box is back: clone or fetch branch `scout-kv-distill` into `/workspace/wgan-distill`,
-  run the student-only smoke, then `pilot.yaml`, then size `training.n_books` in `main.yaml`
+  run `scripts/kv/smoke_distill_student.py`, then `pilot.yaml`, then size `training.n_books` in `main.yaml`
   from the pilot's seconds per book.

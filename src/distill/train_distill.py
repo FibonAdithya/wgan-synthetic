@@ -494,6 +494,13 @@ def _train(config, teacher, device, gpu_meta, out_dir: Path) -> None:
     last, best = out_dir / "last_student.pt", out_dir / "best_student.pt"
     best_loss, best_books = math.inf, None
     step, rows_used = 0, []
+    sync = torch.cuda.synchronize if on_card else (lambda: None)
+    cum = {
+        "teacher_forward": 0.0,
+        "to_buffer": 0.0,
+        "to_card": 0.0,
+        "student_step": 0.0,
+    }
     t_teacher = t_student = 0.0
     acc, acc_n, t_acc = torch.zeros(len(layers), dtype=torch.float64), 0, time.time()
 
@@ -548,7 +555,13 @@ def _train(config, teacher, device, gpu_meta, out_dir: Path) -> None:
                         f"{stream.rows_read} rows read, too few have {ctx} tokens"
                     ) from None
                 t = time.time()
-                buffer.add(ids, teacher.h(ids))
+                h = teacher.h(ids)
+                sync()
+                t_forward = time.time()
+                buffer.add(ids, h)
+                del h
+                cum["teacher_forward"] += t_forward - t
+                cum["to_buffer"] += time.time() - t_forward
                 t_teacher += time.time() - t
                 rows_used.append(row)
                 if book >= warm_books:
@@ -558,24 +571,31 @@ def _train(config, teacher, device, gpu_meta, out_dir: Path) -> None:
                         for group in optim.param_groups:
                             group["lr"] = lr
                         b_ids, b_h = buffer.sample(rng)
+                        t_copy = time.time()
                         emb = F.embedding(b_ids.to(device), table)
+                        h = b_h.to(device, non_blocking=True)
+                        sync()
+                        t_step = time.time()
                         optim.zero_grad(set_to_none=True)
                         with tf32(on_card):
                             losses = distill_backward(
                                 student,
                                 emb,
-                                b_h.to(device, non_blocking=True),
+                                h,
                                 wmats,
                                 n_sink=n_sink,
                                 amp_dtype=amp_dtype,
                             )
+                        del h
                         torch.nn.utils.clip_grad_norm_(
                             student.parameters(), float(tr["grad_clip"])
                         )
                         optim.step()
                         step += 1
-                        acc += losses.double().cpu()
+                        acc += losses.double().cpu()  # waits for the step to finish
                         acc_n += 1
+                        cum["to_card"] += t_step - t_copy
+                        cum["student_step"] += time.time() - t_step
                         if step % log_every == 0:
                             rec = {
                                 "step": step,
@@ -586,6 +606,8 @@ def _train(config, teacher, device, gpu_meta, out_dir: Path) -> None:
                                 "sec_per_step_wall": (time.time() - t_acc) / acc_n,
                                 "teacher_sec_per_book": t_teacher / book,
                                 "elapsed": time.time() - t0,
+                                # Cumulative seconds in each part of the loop.
+                                "cum_seconds": dict(cum),
                             }
                             if on_card:
                                 rec["gpu_peak_gib"] = (

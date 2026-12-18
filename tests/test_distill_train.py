@@ -165,6 +165,11 @@ def test_run_lowers_the_validation_loss_and_keeps_the_best_checkpoint(tmp_path):
     steps = [r for r in _log(run) if "eval" not in r]
     assert [r["step"] for r in steps] == list(range(10, 237, 10))
     assert steps[0]["lr"] > steps[-1]["lr"] > 0
+    parts = ("teacher_forward", "to_buffer", "to_card", "student_step")
+    assert set(steps[0]["cum_seconds"]) == set(parts)
+    for part in parts:
+        series = [r["cum_seconds"][part] for r in steps]
+        assert series[0] > 0 and series == sorted(series), part
 
     meta = json.loads((run / "run_metadata.json").read_text())
     assert meta["status"] == "complete" and meta["steps"] == 4 * (60 - 2 + 1) == 236

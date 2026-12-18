@@ -46,7 +46,7 @@ for v2 and for real's five draws come from files committed earlier (`../v2/`, `.
 | student + shuffled real residual, 1,000-book `h` | 4 of 5 bands (fails HNSW reach at 0.917); per-layer distance 0.312 / 0.136 / 0.465 / 0.049 | `residual/shuffled_check.json`, `residual/shuffled.jsonl` | 17:50-18:24 |
 | student + Gaussian residual, 1,000-book `h` | 2 of 5 bands; HNSW recall 0.923 | `residual/gaussian_check.json` | 17:50-18:39 |
 | student + real residual of a token with a near student row, 1,000-book `h` | pass, 5 of 5: 0.573 / 0.780 / 1.138 / 0.802 / 1.000; three of them within 0.02 of a band edge | `residual/neighbour_check.json` | 19:20-20:10 |
-| the same set layer by layer | distance 0.148 / 0.056 / 0.208 / 0.031: outside real's draw-to-draw spread on all four, nearer than the student alone and than v2 on all four | `report.html` (from `residual/neighbour.jsonl`) | 20:22 |
+| the same set layer by layer | distance 0.148 / 0.056 / 0.208 / 0.031: outside real's draw-to-draw spread on all four, nearer than the student alone and than v2 on all four | `report.html` (from `residual/neighbour.jsonl`) | 20:21 |
 | how much of a token's own residual the borrowed one explains, L11 / L15 / L27 / L43 | 0.225 / 0.163 / 0.246 / 0.209; a random token of the book: 0.000 | `residual/neighbour_stats.json` | 20:13-20:19 |
 | where the borrowed residual comes from | median 455 to 2,116 positions away; 2-9% of picks within 16 positions | `residual/neighbour_stats.json` | 20:13-20:19 |
 
@@ -85,8 +85,9 @@ on the 1,000-book student's `h` and put each set through the gate (`src/distill/
   beyond its covariance, as the surgery test found for real `h`.
 
 - With the real residual of a token whose student row is near (one of the 10 nearest other rows
-  of the same book and segment, drawn uniformly), the set passes all five bands. It is the first
-  set other than real `h` to pass this gate. By the rule fixed before its run the result is
+  of the same book and segment, drawn uniformly), the set passes all five bands. No GAN rung
+  passes this gate (`docs/datasets/scout_kv.md`); we did not check whether an earlier
+  transform of real `h` would. By the rule fixed before its run the result is
   partial: layer by layer it is outside the spread of real's own draws on all four statistics
   (narrowly on HNSW recall, 0.056 against 0.053), and three of its pooled values sit within
   0.02 of a band edge, all on the side of harder search. The set is not real `h` handed back:

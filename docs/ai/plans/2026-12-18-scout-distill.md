@@ -185,7 +185,7 @@ ended at 0.486, above either figure.
 Not changed: 4 student steps per teacher book, as the spec has it. A student step costs 0.29 s with
 its copy against 6.0 s for the teacher, so more steps per book is the cheapest way to more training.
 
-### Open
+### Open at 13:50 UTC (superseded by the next section)
 
 - The main run (expected to end about 18:05 UTC, ESTIMATE), then `write_h`, the gate, `evaluate`,
   the covariance comparison, the report and the checkpoint transfer.
@@ -194,3 +194,74 @@ its copy against 6.0 s for the teacher, so more steps per book is the cheapest w
   it has to run after the main run, not beside it.
 - Student body hubness was near 0 at the end of pilot 3 (real 31.8 to 55.5). The main run logs it
   every 250 books.
+
+## State on 2026-12-18, 17:10 UTC
+
+The main run was at 1,415 of 2,000 books at 17:07 UTC. All values below are MEASURED on tig-gpu-vast today
+unless marked.
+
+Correction to the section above: the main run will end about 18:26 UTC (ESTIMATE), not 18:05.
+The student step takes 0.30 to 0.51 s in the main run against 0.22 s in the third pilot (from
+`cum_seconds` over 500-step windows), and each validation takes time, so a teacher book costs
+about 8.2 s of wall time and not 7.26 s. We did not find the cause of the slower step. The
+teacher's forward is unchanged at 6.01 s.
+
+### The main run so far (validation on books 0-11)
+
+| books | validation loss | R2 over the 12 layers | body hubness L11 / L15 / L43 |
+|---|---|---|---|
+| 250 | 0.577 | 0.49 to 0.86 | 2.0 / 3.2 / 4.2 |
+| 500 | 0.537 | 0.54 to 0.90 | 2.8 / 4.2 / 3.8 |
+| 750 | 0.510 | 0.57 to 0.91 | 2.1 / 3.7 / 2.8 |
+| 1,000 | 0.498 | 0.59 to 0.91 | 3.1 / 4.0 / 2.8 |
+| 1,250 | 0.489 | 0.60 to 0.92 | 2.2 / 3.8 / 2.6 |
+
+Real body hubness on these books is 31.8 / 45.3 / 55.5, so the student's body rows have no hubs,
+as the GAN rungs' do not.
+
+### The 1,000-book checkpoint, evaluated while the run continued
+
+We copied `best_student.pt` at 1,000 books (sha256 `fca16e8a...`, also on the laptop at
+`~/TIG/wgan-synthetic/runs/scout_kv/distill/main-snap1000/`) and ran the evaluation on it beside
+the main run, each process capped at 5% of the card (`/workspace/capped.py`), and the covariance
+comparison on the CPU. This was the first run of `write_h`, `evaluate`, `cov_compare.py` and the
+gate on student `h`; none of them needed a change. Results are in
+`docs/results/scout-kv/distill/snap1000/`.
+
+| statistic | band | real, this capture | student at 1,000 books |
+|---|---|---|---|
+| HNSW reach, k=10 | 0.52 to 0.69 | 0.594 | 0.698 fail |
+| HNSW recall@10, ef 176 | 0.78 to 0.88 | 0.831 | 0.928 fail |
+| IVF scan ratio, k=128 | 0.90 to 1.15 | 1.051 | 0.747 fail |
+| IVF recall@128, nprobe 24 | 0.80 to 0.865 | 0.821 | 0.897 fail |
+| HNSW recall@10, key-side | at least 0.99 | 1.000 | 1.000 pass |
+
+- By the rule fixed before the run the student at 1,000 books is not a better data source than
+  v2 (1 band against 3).
+- On books 12-19, R2 is 0.59 (L27) to 0.91 (L3), and body hubness is 2.2 / 4.4 / 3.3 against
+  30.1 / 37.4 / 44.6 for real.
+- Per layer, HNSW recall@10 at L11 / L15 / L43 is 0.676 / 0.790 / 0.740. v2 scores 0.86 to 0.95
+  there and real's five draws span 0.52-0.72 / 0.46-0.72 / 0.57-0.64, so at L11 the student is
+  inside real's range. HNSW reach is inside real's range at L3 to L23 and above it at L35 to L47.
+- The student carries 96-97% of real's variance along real's top 8 components at L11, L15 and
+  L43, and 10-24% beyond component 1,024. Its own spectrum falls by more than 600 times at
+  component 2,048: each readout is a linear map from the 2,048-wide trunk, so its `h` cannot
+  have more directions than that.
+- Timing of the evaluation: `write_h` 26 s per book, `evaluate` 5.5 min, the gate 30 min,
+  `cov_compare.py` on the CPU 3.5 min.
+
+### Queued on the box
+
+- `/workspace/eval_after_main.sh` (PID 11883, log `/workspace/logs/distill_eval.log`) waits for
+  the main run and then runs `docs/results/scout-kv/distill/run_eval.sh` from the second checkout
+  `/workspace/wgan-distill-eval`.
+- `/workspace/train_v1_rest.sh` (PID 3554, log `/workspace/logs/train_v1_rest.log`) waits for the
+  main run and then retrains v1 at L15 and L43 (approved by the owner at 14:08 UTC). It moves the
+  interrupted `L15` to `L15.interrupted`. This retracts "the v1 retrain is not restarted" above.
+
+### Open
+
+- Fetch the final results and `best_student.pt`, build `report.html`, update
+  `docs/datasets/scout_kv.md`.
+- The laptop's disk has 3.8 GB free, so the 1,000-book checkpoint is deleted once the final one
+  is verified, to leave room for the v1 generators (0.66 GB per layer).

@@ -1,0 +1,56 @@
+{
+ "11": {
+  "n_rows": 253944,
+  "rel_fro_fake_vs_real": 0.06124029664696294,
+  "rel_fro_half_b_vs_half_a": 0.18176842568650786,
+  "trace_real": 137.3165521897078,
+  "trace_fake": 113.8232526107657,
+  "student_dir": "/workspace/kv/distill/capture",
+  "books": [
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "15": {
+  "n_rows": 253944,
+  "rel_fro_fake_vs_real": 0.09048133215469671,
+  "rel_fro_half_b_vs_half_a": 0.12493267734595517,
+  "trace_real": 938.5145853010248,
+  "trace_fake": 734.8870895557611,
+  "student_dir": "/workspace/kv/distill/capture",
+  "books": [
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "43": {
+  "n_rows": 253944,
+  "rel_fro_fake_vs_real": 0.08463940804053864,
+  "rel_fro_half_b_vs_half_a": 0.0893553978556905,
+  "trace_real": 23011.49492732177,
+  "trace_fake": 20731.76526845917,
+  "student_dir": "/workspace/kv/distill/capture",
+  "books": [
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ }
+}

@@ -771,8 +771,9 @@ def sec_cov():
     ref = [meta[str(L)]["rel_fro_half_b_vs_half_a"] for L in HUB]
     return (
         "<p>Covariance of body h on books 12-19, real against the student's prediction for the same tokens, with the summaries of "
-        "the v1 comparison. A regression predicts a conditional mean, so its variance along a direction is at most real's when the "
-        "prediction is unbiased; the ratio shows how much of each direction's variance the student carries.</p>"
+        "the v1 comparison. A regression targets the conditional mean of h given the tokens, and the conditional mean has at most "
+        "real's variance along any direction. The ratio shows how much of each direction's variance the student carries; a "
+        "fitted predictor can exceed 1 slightly.</p>"
         + img(fig, "covariance spectra")
         + table(
             [

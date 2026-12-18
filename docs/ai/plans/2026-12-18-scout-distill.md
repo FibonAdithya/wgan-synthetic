@@ -356,3 +356,59 @@ finish. Reading:
   draws than the within-book set is.
 - If all 12 layers finish: the gate's five bands and the per-layer distance, as for the third
   set.
+
+## State on 2026-12-18, 21:05 UTC: closed out
+
+Everything below is MEASURED today; files and times are in the claim table of
+`docs/results/scout-kv/distill/README.md`.
+
+### Residual diagnostic, final
+
+| set (on the 1,000-book student's `h`) | bands passed | HNSW reach | HNSW recall@10 | IVF scan ratio | IVF recall@128 |
+|---|---|---|---|---|---|
+| real, this capture | 5 | 0.594 | 0.831 | 1.051 | 0.821 |
+| student alone | 1 | 0.698 | 0.928 | 0.747 | 0.897 |
+| + shuffled residual | 4 | 0.917 | 0.837 | 0.900 | 0.846 |
+| + Gaussian residual | 2 | 1.000 | 0.923 | 0.905 | 0.877 |
+| + residual of a near prediction, same book (`neighbour`) | 5 | 0.573 | 0.780 | 1.138 | 0.802 |
+| + residual of a near prediction, other books (`neighbour_other`) | 4 | 0.615 | 0.825 | 1.161 | 0.819 |
+
+- `neighbour` by its rule: partial. It passes all five bands and is outside real's draw-to-draw
+  spread layer by layer on all four statistics (0.148 / 0.056 / 0.208 / 0.031 against 0.112 /
+  0.053 / 0.144 / 0.021). The residual it borrows explains 16-25% of the token's own
+  (`neighbour_stats.py`, L11, L15, L27, L43), so it is not real `h` handed back.
+- `neighbour_other` finished all 12 layers at 20:57 UTC. By its rule the conditioning transfers
+  across books at 9 of 12 layers for HNSW recall (not at L31, L39, L47). Pooled, it misses the
+  IVF scan ratio by 0.011 and passes the other four; layer by layer it is within real's spread on
+  HNSW reach only (0.106 / 0.059 / 0.201 / 0.027). By the third set's rule that is "not enough".
+- What we take from it: an unconditional residual does not work, a Gaussian one does not either,
+  and a real residual chosen by the student's output nearly does, also across books. A generator
+  of the residual conditioned on the student's output is the candidate for a next rung. Whether a
+  model can learn that residual is untested: every set here is made of real residuals.
+
+### Off the box
+
+- Distillation: the selected checkpoint (`~/TIG/wgan-synthetic/runs/scout_kv/distill/main/`,
+  sha256 `7ac605b7...`), both full `cov.npz` files and the logs. The 1,000-book checkpoint was
+  deleted from the laptop to make room and went with the box.
+- v1 (todo 74e880): `best_generator.pt` for L11, L15 and L43 with their configs and metadata,
+  the body covariance output of the earlier session's script and a tail variant we added
+  (`~/TIG/wgan-synthetic/runs/scout_kv/v1/`). All hashes matched.
+- The laptop's disk had 1.9 GB free afterwards.
+
+### Corrections made on the way
+
+- The run's end estimate moved from 18:05 to 18:26 and it ended at 18:32 UTC.
+- The mean predictor's whitened loss is 0.476, not 0.468.
+- "Inside real's range at n of 12 layers" was reported without a yardstick; a real draw scores 3
+  to 11 against the other four. The per-layer distance replaces it.
+- "The first set other than real `h` to pass the gate" was said of `neighbour` without checking
+  earlier transforms of real `h`; we checked only that no GAN rung passes.
+- The commit message of `79e961e` gives the time of `make check` as 19:33 UTC; it finished about
+  19:30.
+
+### Open, for the owner
+
+- No pull request is open for `scout-kv-distill`.
+- A second training seed, and the residual sets on a second checkpoint, need a recapture.
+- The v1 covariance outputs are collected and not yet read (todo 74e880).

@@ -50,7 +50,7 @@ for v2 and for real's five draws come from files committed earlier (`../v2/`, `.
 | how much of a token's own residual the borrowed one explains, L11 / L15 / L27 / L43 | 0.225 / 0.163 / 0.246 / 0.209; a random token of the book: 0.000 | `residual/neighbour_stats.json` | 20:13-20:19 |
 | where the borrowed residual comes from | median 455 to 2,116 positions away; 2-9% of picks within 16 positions | `residual/neighbour_stats.json` | 20:13-20:19 |
 | the same set with residuals from the other seven books, 1,000-book `h` | 4 of 5 bands: 0.615 / 0.825 / 1.161 / 0.819 / 1.000; IVF scan ratio fails by 0.011 | `residual/neighbour_other_check.json` | 20:24-20:57 |
-| that control layer by layer | distance 0.106 / 0.059 / 0.201 / 0.027: within real's draw-to-draw spread on HNSW reach only; HNSW recall inside real's range at L3, L7, L11, L15, L43 | `report.html` (from `residual/neighbour_other.jsonl`) | 21:04 |
+| that control layer by layer | distance 0.106 / 0.059 / 0.201 / 0.027: within real's draw-to-draw spread on HNSW reach only; HNSW recall inside real's range at L3, L7, L11, L15, L43 | `report.html` (from `residual/neighbour_other.jsonl`) | 21:02 |
 
 The per-layer distance is the mean over the 12 layers of |value - mean of real's five draws|,
 each value pooled over the layer's 8 heads (`kv_gate.compare_layers`).

@@ -63,6 +63,20 @@ tar stream and match the `SHA256SUMS` written on the box.
   high. So no single cell in the grid approaches real on all four statistics at
   once; more clusters fix one and break the other.
 
+## Notes on the runs
+
+- **`fit_seconds` measures contention, not compute.** The three jobs ran at once
+  on 8 cores. At C1024 r8 the NYTimes fits took 835-1,240 s each, while the last
+  two C1024 r32 fits took 30 s each, after the SIFT and GloVe jobs had ended.
+  Sharing the box three ways accounts for about 3x of that, not 27x. A likely
+  cause is that each job's k-means and BLAS assumed all 8 cores (ESTIMATE,
+  unverified). The statistics do not depend on this. A future sweep should cap
+  each job's threads or run the families one after another.
+- **Two GloVe fits had empty clusters.** At C1024, k-means seed 1 left 2 of the
+  1,024 clusters empty at both ranks (the ranks share the clustering). We drop
+  empty clusters, so these fits have 1,022 (`clusters_nonempty` in
+  `glove/samples/`). Both sets pass the gate.
+
 ## Not measured
 
 - Cells beyond C = 1024 or r = 32. The SIFT trend suggests checking C = 4096,

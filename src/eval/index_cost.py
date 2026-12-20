@@ -60,6 +60,8 @@ COST_NAMES = _cost_names(TARGETS)
 
 LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9_]*$")
 RESERVED_LABELS = {"real"}
+# Real draws are written by prepare-real only; the analysis reads this prefix as real.
+REAL_DRAW_PREFIX = "real_d"
 
 
 def label_seed(label: str, purpose: str) -> int:
@@ -93,8 +95,11 @@ def draw_corpus(
     if len(x) < need:
         raise ValueError(f"{label}: need {need} rows, the input has {len(x)}")
     perm = np.random.default_rng(label_seed(label, "draw")).permutation(len(x))
-    base = normalise_rows(x[np.sort(perm[:n_base])])
-    queries = normalise_rows(x[np.sort(perm[n_base:need])])
+    try:
+        base = normalise_rows(x[np.sort(perm[:n_base])])
+        queries = normalise_rows(x[np.sort(perm[n_base:need])])
+    except ValueError as exc:
+        raise ValueError(f"{label}: {exc}") from exc
     return base, queries
 
 
@@ -224,11 +229,22 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def _check_label(parser: argparse.ArgumentParser, label: str) -> None:
-    if not LABEL_RE.fullmatch(label) or label in RESERVED_LABELS:
+def _check_label(
+    parser: argparse.ArgumentParser, label: str, real_draw: bool = False
+) -> None:
+    """Exit 2 on a label eda_report or the file layout cannot carry.
+
+    Only prepare-real (``real_draw=True``) may write a label that starts with
+    REAL_DRAW_PREFIX, because the analysis counts every such label as a real draw.
+    """
+    reserved = label in RESERVED_LABELS or (
+        not real_draw and label.startswith(REAL_DRAW_PREFIX)
+    )
+    if not LABEL_RE.fullmatch(label) or reserved:
         parser.error(
-            f"label {label!r} must match {LABEL_RE.pattern} and not be one of "
-            f"{sorted(RESERVED_LABELS)}"
+            f"label {label!r} must match {LABEL_RE.pattern}, not be one of "
+            f"{sorted(RESERVED_LABELS)}, and start with {REAL_DRAW_PREFIX!r} only "
+            "when written by prepare-real"
         )
 
 
@@ -288,15 +304,18 @@ def main(argv: list[str] | None = None) -> None:
         }
         _write_corpus(args.out_dir, args.label, base, queries, meta)
     elif args.cmd == "prepare-real":
-        _check_label(r, f"{args.prefix}0")
+        _check_label(r, f"{args.prefix}0", real_draw=True)
         x = _load(args.input, None)
         size = N_BASE + N_QUERIES
         seed = label_seed(args.prefix, "real-draws")
         sha = _sha256(args.input)
         for i, idx in enumerate(disjoint_draws(len(x), args.count, size, seed)):
             label = f"{args.prefix}{i}"
-            base = normalise_rows(x[np.sort(idx[:N_BASE])])
-            queries = normalise_rows(x[np.sort(idx[N_BASE:])])
+            try:
+                base = normalise_rows(x[np.sort(idx[:N_BASE])])
+                queries = normalise_rows(x[np.sort(idx[N_BASE:])])
+            except ValueError as exc:
+                raise ValueError(f"{label}: {exc}") from exc
             meta = {
                 "label": label,
                 "input": str(args.input),
@@ -308,7 +327,7 @@ def main(argv: list[str] | None = None) -> None:
             _write_corpus(args.out_dir, label, base, queries, meta)
     else:
         for label in args.label:
-            _check_label(m, label)
+            _check_label(m, label, real_draw=True)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         with open(args.out, "a") as f:
             for label in args.label:

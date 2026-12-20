@@ -27,20 +27,21 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
 from scipy.stats import kendalltau, spearmanr
 
-from src.eval.index_cost import COST_NAMES
+from src.eval.index_cost import COST_NAMES, REAL_DRAW_PREFIX
 
 STATS = ("lid_median", "relative_contrast_median", "hubness_skew", "ivf_gini")
 REAL = "real"
-REAL_DRAW_PREFIX = "real_d"
+REAL_DRAW_RE = re.compile(rf"^{REAL_DRAW_PREFIX}\d+$")
 
 
 def is_real_draw(label: str) -> bool:
-    return label.startswith(REAL_DRAW_PREFIX)
+    return REAL_DRAW_RE.fullmatch(label) is not None
 
 
 def group_of(label: str) -> str:
@@ -79,11 +80,21 @@ def _finite_or_none(x: float) -> float | None:
 
 def _load(family_dir: Path):
     summary = json.loads((family_dir / "summary.json").read_text())
-    stats = {row["name"]: {s: float(row[s]) for s in STATS} for row in summary["stats"]}
+    stats = {}
+    for row in summary["stats"]:
+        nulls = [s for s in STATS if row.get(s) is None]
+        if nulls:
+            raise ValueError(
+                f"{row['name']}: no value for {nulls} in summary.json (eda_report records "
+                "null when every query was discarded)"
+            )
+        stats[row["name"]] = {s: float(row[s]) for s in STATS}
     costs = {}
     for line in (family_dir / "costs.jsonl").read_text().splitlines():
         if line.strip():
             rec = json.loads(line)
+            if rec["label"] in costs:
+                raise ValueError(f"costs.jsonl holds two records for {rec['label']!r}")
             costs[rec["label"]] = rec["costs"]
     if REAL not in stats:
         raise ValueError(f"{family_dir}/summary.json has no canonical {REAL!r} set")
@@ -92,10 +103,16 @@ def _load(family_dir: Path):
     missing_gate = []
     for label in sorted(labels | {REAL}):
         path = family_dir / "gate" / f"{label}.json"
-        if path.exists():
-            gates[label] = json.loads(path.read_text())
-        else:
+        if not path.exists():
             missing_gate.append(label)
+            continue
+        try:
+            gates[label] = json.loads(path.read_text())
+            gates[label]["verdict"]
+        except (json.JSONDecodeError, KeyError, TypeError) as exc:
+            raise ValueError(
+                f"{label}: gate/{label}.json holds no verdict (check_gate failed?)"
+            ) from exc
     problems = []
     if missing_gate:
         problems.append(f"no gate verdict for {missing_gate}")

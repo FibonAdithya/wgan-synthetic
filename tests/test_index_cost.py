@@ -221,7 +221,9 @@ def test_prepare_writes_base_queries_and_metadata(tmp_path):
     assert meta["draw_seed"] == label_seed("v1_s42", "draw")
 
 
-@pytest.mark.parametrize("bad", ["a=b", "a/b", "a b", "A1", "", "real", "_a"])
+@pytest.mark.parametrize(
+    "bad", ["a=b", "a/b", "a b", "A1", "", "real", "_a", "real_d0", "real_dedup"]
+)
 def test_prepare_rejects_bad_labels(tmp_path, bad):
     src = _save(tmp_path / "in.npy", 100)
     with pytest.raises(SystemExit) as e:
@@ -342,3 +344,25 @@ def test_measure_appends_one_record_per_label(tmp_path):
         seed=label_seed("a", "ivf"),
     )
     assert recs[0]["costs"] == direct["costs"]
+
+
+def test_prepare_names_the_label_on_a_bad_row(tmp_path):
+    x = np.random.default_rng(8).standard_normal((60, 4)).astype(np.float32)
+    x[17, 2] = np.nan
+    np.save(tmp_path / "in.npy", x)
+    with pytest.raises(ValueError, match="mppca_c64_r8_s0"):
+        index_cost.main(
+            ["prepare", "--input", str(tmp_path / "in.npy"), "--label", "mppca_c64_r8_s0",
+             "--out-dir", str(tmp_path / "c"), "--n-base", "50", "--n-queries", "10"]
+        )
+
+
+def test_prepare_real_names_the_draw_on_a_bad_row(tmp_path):
+    x = np.random.default_rng(9).standard_normal((42_000, 4)).astype(np.float32)
+    x[:, :] = np.where(np.arange(42_000)[:, None] == 5, 0.0, x)  # one zero row
+    np.save(tmp_path / "in.npy", x)
+    with pytest.raises(ValueError, match=r"real_d\d"):
+        index_cost.main(
+            ["prepare-real", "--input", str(tmp_path / "in.npy"), "--count", "2",
+             "--prefix", "real_d", "--out-dir", str(tmp_path / "c")]
+        )

@@ -257,3 +257,74 @@ def test_cli_writes_json(tmp_path):
     main(["--family-dir", str(d), "--out", str(d / "analysis.json")])
     a = json.loads((d / "analysis.json").read_text())
     assert a["tau"]["ivf_scan@0.90"]["tau"] == pytest.approx(1.0)
+
+
+def test_unreached_is_placed_last_not_dropped(tmp_path):
+    # The unreached corpus has a middle LID, so placing it last and dropping it give
+    # different answers. Costs on hnsw_ndis@0.95 in LID order: 1.0, 1.2, 2, None, 4, 5.
+    rows = [
+        ("real_d0", _stats(0.9), "pass", 1.0),
+        ("real_d1", _stats(1.1), "pass", 1.2),
+        ("v0_s0", _stats(1.3), "pass", 2.0),
+        ("v0_s1", _stats(1.5), "pass", {**{c: 3.0 for c in COST_NAMES}, "hnsw_ndis@0.95": None}),
+        ("v0_s2", _stats(1.7), "fail", 4.0),
+        ("v1_s0", _stats(1.9), "fail", 5.0),
+    ]
+    a = analyse(write_family(tmp_path / "f", rows))
+    # Ranks 1..6 against 1,2,3,6,4,5: sum d^2 = 6, rho = 1 - 6*6/(6*35). Dropped: 1.0.
+    assert a["spearman"]["lid_median"]["hnsw_ndis@0.95"] == pytest.approx(1 - 36 / 210)
+    # Synthetic d_gate order 1,2,3,4 against d_cost ranks 1,4,2,3: 4 concordant, 2
+    # discordant pairs, tau = 2/6. Dropped: 1.0.
+    assert a["tau"]["hnsw_ndis@0.95"]["tau"] == pytest.approx(2 / 6)
+    assert a["spearman"]["lid_median"]["hnsw_ndis@0.90"] == pytest.approx(1.0)
+
+
+def test_real_draw_label_pattern():
+    assert is_real_draw("real_d12")
+    assert not is_real_draw("real_dedup") and not is_real_draw("real_d")
+
+
+def test_analyse_names_a_corpus_with_a_null_statistic(tmp_path):
+    rows = [
+        ("real_d0", _stats(1.0), "pass", 1.0),
+        ("real_d1", _stats(1.0), "pass", 1.2),
+        ("v7_s0", {**_stats(1.5), "lid_median": None}, "fail", 2.0),
+    ]
+    with pytest.raises(ValueError, match="v7_s0.*lid_median"):
+        analyse(write_family(tmp_path / "f", rows))
+
+
+def test_analyse_refuses_duplicate_cost_records(tmp_path):
+    rows = [
+        ("real_d0", _stats(1.0), "pass", 1.0),
+        ("real_d1", _stats(1.0), "pass", 1.2),
+        ("v0_s7", _stats(1.5), "pass", 2.0),
+    ]
+    d = write_family(tmp_path / "f", rows, extra_costs=[("v0_s7", 3.0)])
+    with pytest.raises(ValueError, match="v0_s7"):
+        analyse(d)
+
+
+def test_analyse_names_a_missing_gate_verdict(tmp_path):
+    rows = [
+        ("real_d0", _stats(1.0), "pass", 1.0),
+        ("real_d1", _stats(1.0), "pass", 1.2),
+        ("v0_s8", _stats(1.5), "pass", 2.0),
+    ]
+    d = write_family(tmp_path / "f", rows)
+    (d / "gate" / "v0_s8.json").unlink()
+    with pytest.raises(ValueError, match="v0_s8"):
+        analyse(d)
+
+
+def test_analyse_names_an_empty_gate_verdict(tmp_path):
+    # check_gate writes nothing to stdout on a GateError, so the job leaves an empty file.
+    rows = [
+        ("real_d0", _stats(1.0), "pass", 1.0),
+        ("real_d1", _stats(1.0), "pass", 1.2),
+        ("v0_s9", _stats(1.5), "pass", 2.0),
+    ]
+    d = write_family(tmp_path / "f", rows)
+    (d / "gate" / "v0_s9.json").write_text("")
+    with pytest.raises(ValueError, match="v0_s9"):
+        analyse(d)

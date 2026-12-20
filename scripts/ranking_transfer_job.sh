@@ -21,8 +21,10 @@
 #   costs.jsonl         index cost per corpus
 #   analysis.json       src.eval.ranking_transfer's analysis
 # Exit 0 when real passes its own gate and the analysis ran. Exit 3 when real
-# fails, because then the conditions differ from the gate's. Exit 4 when the
-# analysis failed; its inputs are kept and it can be rerun locally.
+# fails or its verdict is unreadable, because then the conditions differ from
+# the gate's. Exit 4 when the analysis failed; its inputs are kept and it can
+# be rerun locally. With KEEP_DIR set, a finished run is kept in
+# $KEEP_DIR/<family> and an interrupted one in $KEEP_DIR/<family>.partial.
 set -euo pipefail
 
 FAMILY=${1:?family: sift, glove or nytimes}
@@ -50,7 +52,9 @@ esac
 
 # 1. Inputs. The samples first, so a test can exercise the check without a real
 # corpus. `|| true` because grep exits 1 on no match (sift), which pipefail and
-# set -e would turn into a silent exit.
+# set -e would turn into a silent exit; the manifest's existence is checked
+# first, so a missing file cannot pass as "no samples".
+[ -f "$MANIFEST" ] || { echo "no sample manifest $MANIFEST" >&2; exit 2; }
 LINES=$(grep " $FAMILY/" "$MANIFEST" || true)
 GAN=()
 if [ -n "$LINES" ]; then
@@ -65,22 +69,37 @@ mkdir -p data && ln -sf "$(realpath "$REAL")" "data/$FILE"
 
 WORK=$WORK_ROOT/$FAMILY
 OUT=$OUT_ROOT/$FAMILY
-rm -rf "$WORK"
+# A fresh start: $OUT may hold committed results from an earlier run, which
+# must not be mixed into this one's.
+rm -rf "$WORK" "$OUT"
 mkdir -p "$WORK/fits" "$WORK/corpora" "$OUT/gate" "$OUT/corpora" "$OUT/fits"
-rm -f "$OUT/costs.jsonl" "$OUT/analysis.json"
 
 # The job's worktree is removed when it ends. KEEP_DIR, when set, is a
-# directory outside it that the results are copied to, on every exit after
-# this point, so a later crash does not lose what was measured.
-keep() {
-  if [ -n "${KEEP_DIR:-}" ] && [ -d "$OUT" ]; then
-    mkdir -p "$KEEP_DIR" && rm -rf "${KEEP_DIR:?}/$FAMILY" && cp -r "$OUT" "$KEEP_DIR/"
-    (cd "$KEEP_DIR/$FAMILY" && find . -type f ! -name SHA256SUMS -print0 | sort -z \
-      | xargs -0 sha256sum > SHA256SUMS)
-    echo "copied to $KEEP_DIR/$FAMILY"
-  fi
+# directory outside it that the results survive in. On every exit after this
+# point, whatever $OUT holds is copied to $KEEP_DIR/$FAMILY.partial, so a crash
+# does not lose what was measured. Only a run that got through its analysis
+# step replaces $KEEP_DIR/$FAMILY, so a crashed rerun never overwrites an
+# earlier complete copy. errexit does not apply inside a function called
+# from `||`, hence the explicit && chains.
+keep_partial() {
+  [ -n "${KEEP_DIR:-}" ] && [ -d "$OUT" ] || return 0
+  local dest="$KEEP_DIR/$FAMILY.partial"
+  mkdir -p "$KEEP_DIR" && rm -rf "$dest" && cp -r "$OUT" "$dest" \
+    && (cd "$dest" && find . -type f ! -name SHA256SUMS -print0 | sort -z \
+      | xargs -0 sha256sum > SHA256SUMS) \
+    && echo "copied to $dest"
 }
-trap keep EXIT
+promote() {
+  [ -n "${KEEP_DIR:-}" ] || return 0
+  rm -rf "${KEEP_DIR:?}/$FAMILY" && mv "$KEEP_DIR/$FAMILY.partial" "$KEEP_DIR/$FAMILY" \
+    && echo "kept in $KEEP_DIR/$FAMILY"
+}
+on_exit() {
+  local rc=$?
+  keep_partial || echo "keep failed: results are only in $OUT" >&2
+  exit "$rc"
+}
+trap on_exit EXIT
 
 stamp() { echo "== $* $(date -u +%FT%TZ)"; }
 
@@ -137,7 +156,7 @@ MEAS=()
 for l in "${LABELS[@]}"; do MEAS+=(--label "$l"); done
 "$PY" -m src.eval.index_cost measure --corpus-dir "$WORK/corpora" "${MEAS[@]}" \
   --out "$OUT/costs.jsonl"
-keep
+keep_partial || echo "keep failed: results are only in $OUT" >&2
 
 # 6. The analysis. A crash here must not end the job before the copy above,
 # so it is tolerated and reported in the exit code.
@@ -148,7 +167,14 @@ if ! "$PY" -m src.eval.ranking_transfer --family-dir "$OUT" --out "$OUT/analysis
   ANALYSIS_FAILED=1
 fi
 
-real_verdict=$("$PY" -c "import json;print(json.load(open('$OUT/gate/real.json'))['verdict'])")
+trap - EXIT
+if keep_partial; then
+  promote || echo "promote failed: the results are in $KEEP_DIR/$FAMILY.partial" >&2
+else
+  echo "keep failed: results are only in $OUT" >&2
+fi
+real_verdict=$("$PY" -c "import json;print(json.load(open('$OUT/gate/real.json'))['verdict'])") \
+  || real_verdict="unreadable"
 if [ "$real_verdict" != pass ]; then
   echo "real fails its own gate ($real_verdict): conditions differ, read nothing" >&2
   exit 3

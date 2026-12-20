@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+
 import faiss
 import numpy as np
 import pytest
@@ -189,3 +192,89 @@ def test_measure_records_unreached_target(small, monkeypatch):
     assert r["reached"]["hnsw_ndis@1.01"] is False
     assert r["reached"]["ivf_scan@0.90"] is True
     assert r["costs"]["ivf_scan@0.90"] > 0
+
+
+# --------------------------------------------------------------------- CLI --
+
+
+def _save(path, rows, dim=8, seed=5):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    x = np.random.default_rng(seed).standard_normal((rows, dim)).astype(np.float32)
+    np.save(path, x)
+    return path
+
+
+def test_prepare_writes_base_queries_and_metadata(tmp_path):
+    src = _save(tmp_path / "in.npy", 21_500)
+    out = tmp_path / "c"
+    index_cost.main(["prepare", "--input", str(src), "--label", "v1_s42", "--out-dir", str(out)])
+    base = np.load(out / "v1_s42_base.npy")
+    queries = np.load(out / "v1_s42_queries.npy")
+    assert base.shape == (20_000, 8) and queries.shape == (1_000, 8)
+    expect_b, expect_q = draw_corpus(np.load(src), "v1_s42")
+    assert np.array_equal(base, expect_b) and np.array_equal(queries, expect_q)
+    meta = json.loads((out / "v1_s42.json").read_text())
+    assert meta["input_sha256"] == hashlib.sha256(src.read_bytes()).hexdigest()
+    assert meta["label"] == "v1_s42" and meta["input_rows"] == 21_500
+    assert meta["draw_seed"] == label_seed("v1_s42", "draw")
+
+
+@pytest.mark.parametrize("bad", ["a=b", "a/b", "a b", "A1", "", "real", "_a"])
+def test_prepare_rejects_bad_labels(tmp_path, bad):
+    src = _save(tmp_path / "in.npy", 100)
+    with pytest.raises(SystemExit) as e:
+        index_cost.main(
+            ["prepare", "--input", str(src), "--label", bad, "--out-dir", str(tmp_path / "c"),
+             "--n-base", "50", "--n-queries", "10"]
+        )
+    assert e.value.code == 2
+    assert not (tmp_path / "c").exists() or not any((tmp_path / "c").iterdir())
+
+
+def test_prepare_real_draws_are_disjoint_across_labels(tmp_path):
+    src = _save(tmp_path / "in.npy", 63_000)
+    out = tmp_path / "c"
+    index_cost.main(
+        ["prepare-real", "--input", str(src), "--count", "3", "--prefix", "real_d", "--out-dir", str(out)]
+    )
+    rows = np.concatenate(
+        [np.load(out / f"real_d{i}_{part}.npy") for i in range(3) for part in ("base", "queries")]
+    )
+    assert len(rows) == 63_000 and len({r.tobytes() for r in rows}) == 63_000
+    for i in range(3):
+        assert np.load(out / f"real_d{i}_base.npy").shape == (20_000, 8)
+        meta = json.loads((out / f"real_d{i}.json").read_text())
+        assert meta["draw_index"] == i and meta["label"] == f"real_d{i}"
+    assert np.allclose(np.linalg.norm(rows, axis=1), 1.0, atol=1e-5)
+
+
+def test_prepare_real_refuses_too_many_draws(tmp_path):
+    src = _save(tmp_path / "in.npy", 62_999)
+    with pytest.raises(ValueError, match="63000"):
+        index_cost.main(
+            ["prepare-real", "--input", str(src), "--count", "3", "--prefix", "real_d",
+             "--out-dir", str(tmp_path / "c")]
+        )
+
+
+def test_measure_appends_one_record_per_label(tmp_path):
+    out = tmp_path / "c"
+    for label, seed in (("a", 6), ("b", 7)):
+        src = _save(tmp_path / f"{label}.npy", 3_200, dim=16, seed=seed)
+        index_cost.main(
+            ["prepare", "--input", str(src), "--label", label, "--out-dir", str(out),
+             "--n-base", "3000", "--n-queries", "100"]
+        )
+    costs = tmp_path / "costs.jsonl"
+    index_cost.main(
+        ["measure", "--corpus-dir", str(out), "--label", "a", "--label", "b", "--out", str(costs)]
+    )
+    lines = costs.read_text().splitlines()
+    recs = [json.loads(line) for line in lines]
+    assert [r["label"] for r in recs] == ["a", "b"]
+    assert set(recs[0]["costs"]) == set(COST_NAMES)
+    assert recs[0]["conditions"]["ivf_seed"] == label_seed("a", "ivf")
+    assert recs[0]["base_sha256"] == hashlib.sha256((out / "a_base.npy").read_bytes()).hexdigest()
+    assert recs[0]["seconds"] >= 0
+    direct = measure(np.load(out / "a_base.npy"), np.load(out / "a_queries.npy"), seed=label_seed("a", "ivf"))
+    assert recs[0]["costs"] == direct["costs"]

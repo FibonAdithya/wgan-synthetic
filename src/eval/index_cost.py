@@ -206,3 +206,118 @@ def measure(base: np.ndarray, queries: np.ndarray, *, seed: int) -> dict:
         "ivf_curve": ivf_curve,
         "hnsw_curve": hnsw_curve,
     }
+
+
+# --------------------------------------------------------------------- CLI --
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _check_label(parser: argparse.ArgumentParser, label: str) -> None:
+    if not LABEL_RE.fullmatch(label) or label in RESERVED_LABELS:
+        parser.error(
+            f"label {label!r} must match {LABEL_RE.pattern} and not be one of "
+            f"{sorted(RESERVED_LABELS)}"
+        )
+
+
+def _write_corpus(out_dir: Path, label: str, base, queries, meta: dict) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    np.save(out_dir / f"{label}_base.npy", base)
+    np.save(out_dir / f"{label}_queries.npy", queries)
+    (out_dir / f"{label}.json").write_text(json.dumps(meta, indent=2) + "\n")
+
+
+def _load(path: Path, rows: int | None) -> np.ndarray:
+    x = np.load(path, mmap_mode="r")
+    if rows is not None:
+        x = x[:rows]
+    return np.asarray(x, dtype=np.float32)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="python -m src.eval.index_cost")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("prepare", help="draw one corpus's base and queries")
+    p.add_argument("--input", type=Path, required=True)
+    p.add_argument("--label", required=True)
+    p.add_argument("--out-dir", type=Path, required=True)
+    p.add_argument("--rows", type=int, default=None, help="use only the first ROWS rows")
+    p.add_argument("--n-base", type=int, default=N_BASE)
+    p.add_argument("--n-queries", type=int, default=N_QUERIES)
+
+    r = sub.add_parser("prepare-real", help="disjoint draws from one real file")
+    r.add_argument("--input", type=Path, required=True)
+    r.add_argument("--count", type=int, default=10)
+    r.add_argument("--prefix", default="real_d")
+    r.add_argument("--out-dir", type=Path, required=True)
+
+    m = sub.add_parser("measure", help="index cost of prepared corpora, appended as JSON lines")
+    m.add_argument("--corpus-dir", type=Path, required=True)
+    m.add_argument("--label", action="append", required=True)
+    m.add_argument("--out", type=Path, required=True)
+
+    args = parser.parse_args(argv)
+
+    if args.cmd == "prepare":
+        _check_label(p, args.label)
+        x = _load(args.input, args.rows)
+        base, queries = draw_corpus(x, args.label, args.n_base, args.n_queries)
+        meta = {
+            "label": args.label,
+            "input": str(args.input),
+            "input_sha256": _sha256(args.input),
+            "input_rows": int(len(x)),
+            "draw_seed": label_seed(args.label, "draw"),
+        }
+        _write_corpus(args.out_dir, args.label, base, queries, meta)
+    elif args.cmd == "prepare-real":
+        _check_label(r, f"{args.prefix}0")
+        x = _load(args.input, None)
+        size = N_BASE + N_QUERIES
+        seed = label_seed(args.prefix, "real-draws")
+        sha = _sha256(args.input)
+        for i, idx in enumerate(disjoint_draws(len(x), args.count, size, seed)):
+            label = f"{args.prefix}{i}"
+            base = normalise_rows(x[np.sort(idx[:N_BASE])])
+            queries = normalise_rows(x[np.sort(idx[N_BASE:])])
+            meta = {
+                "label": label,
+                "input": str(args.input),
+                "input_sha256": sha,
+                "input_rows": int(len(x)),
+                "draw_seed": seed,
+                "draw_index": i,
+            }
+            _write_corpus(args.out_dir, label, base, queries, meta)
+    else:
+        for label in args.label:
+            _check_label(m, label)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        with open(args.out, "a") as f:
+            for label in args.label:
+                t0 = time.perf_counter()
+                base_path = args.corpus_dir / f"{label}_base.npy"
+                base = np.load(base_path)
+                queries = np.load(args.corpus_dir / f"{label}_queries.npy")
+                result = measure(base, queries, seed=label_seed(label, "ivf"))
+                rec = {
+                    "label": label,
+                    "base_sha256": _sha256(base_path),
+                    **result,
+                    "seconds": round(time.perf_counter() - t0, 3),
+                }
+                f.write(json.dumps(rec) + "\n")
+                f.flush()
+                print(f"{label}: {rec['costs']} ({rec['seconds']} s)", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

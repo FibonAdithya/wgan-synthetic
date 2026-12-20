@@ -17,6 +17,7 @@ from src.eval.ranking_transfer import (
     is_real_draw,
     main,
     rank_key,
+    tau_ablation,
 )
 
 BANDS = {s: (0.0, 2.0) for s in STATS}
@@ -333,3 +334,76 @@ def test_analyse_names_an_empty_gate_verdict(tmp_path):
     (d / "gate" / "v0_s9.json").write_text("")
     with pytest.raises(ValueError, match="v0_s9"):
         analyse(d)
+
+
+def _ablation_rows():
+    # Real draws at LID 1, hubness 1. Synthetic cost rises with the LID offset,
+    # while the hubness offset is ten times larger and falls, so hubness alone
+    # reverses the order of D_gate.
+    rows = [
+        ("real_d0", _stats(1.0, hub=1.0), "pass", 1.0),
+        ("real_d1", _stats(1.0, hub=1.0), "pass", 1.0),
+    ]
+    for i in range(1, 5):
+        rows.append(
+            (f"v0_s{i}", _stats(1.0 + 0.1 * i, hub=1.0 + 10 * (5 - i)), "fail", 1.0 + i)
+        )
+    return rows
+
+
+def test_tau_ablation_drops_one_statistic_at_a_time(tmp_path):
+    a = analyse(write_family(tmp_path / "f", _ablation_rows()))
+    by = {tuple(r["stats"]): r["tau"] for r in tau_ablation(a)}
+    assert set(by) == {
+        STATS,
+        *(tuple(s for s in STATS if s != drop) for drop in STATS),
+        ("lid_median", "relative_contrast_median"),
+    }
+    no_hub = tuple(s for s in STATS if s != "hubness_skew")
+    no_lid = tuple(s for s in STATS if s != "lid_median")
+    for c in COST_NAMES:
+        assert by[STATS][c] == pytest.approx(-1.0)
+        assert by[no_hub][c] == pytest.approx(1.0)
+        assert by[no_lid][c] == pytest.approx(-1.0)
+        assert by[("lid_median", "relative_contrast_median")][c] == pytest.approx(1.0)
+
+
+def test_tau_ablation_with_all_four_matches_analyse(tmp_path):
+    # The corpus closest to real on cost never reaches hnsw_ndis@0.95, so it
+    # must move from first to last there; dropping it, or reading None as
+    # zero, gives a different tau from analyse's.
+    rows = [
+        ("real_d0", _stats(0.9), "pass", 1.0),
+        ("real_d1", _stats(1.1), "pass", 1.2),
+        (
+            "v0_s0",
+            _stats(1.3, hub=1.4),
+            "pass",
+            {**{c: 2.0 for c in COST_NAMES}, "hnsw_ndis@0.95": None},
+        ),
+        ("v0_s1", _stats(1.5, hub=0.2), "pass", 3.0),
+        ("v0_s2", _stats(1.7, hub=1.9), "fail", 4.0),
+        ("v1_s0", _stats(1.9, hub=0.6), "fail", 5.0),
+    ]
+    a = analyse(write_family(tmp_path / "f", rows))
+    full = {tuple(r["stats"]): r["tau"] for r in tau_ablation(a)}[STATS]
+    for c in COST_NAMES:
+        assert full[c] == pytest.approx(a["tau"][c]["tau"])
+    assert full["hnsw_ndis@0.95"] != pytest.approx(full["hnsw_ndis@0.90"])
+
+
+def test_tau_ablation_is_none_for_a_cost_with_no_real_floor(tmp_path):
+    rows = [
+        ("real_d0", _stats(1.0), "pass", {"ivf_scan@0.90": None}),
+        ("v0_s1", _stats(1.2), "fail", 2.0),
+        ("v0_s2", _stats(1.4), "fail", 3.0),
+    ]
+    a = analyse(write_family(tmp_path / "f", rows))
+    # The corpora differ only in LID, so a subset without LID has a constant
+    # D_gate and no rank correlation.
+    for r in tau_ablation(a):
+        assert r["tau"]["ivf_scan@0.90"] is None
+        if "lid_median" in r["stats"]:
+            assert r["tau"]["ivf_scan@0.95"] == pytest.approx(1.0)
+        else:
+            assert r["tau"]["ivf_scan@0.95"] is None

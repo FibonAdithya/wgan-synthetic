@@ -57,10 +57,11 @@ def d_gate(
     stats: dict[str, float],
     real_mean: dict[str, float],
     bands: dict[str, tuple[float, float]],
+    use: tuple[str, ...] = STATS,
 ) -> float:
-    """Sum over the statistics of |s - real mean| / band width."""
+    """Sum over the statistics in `use` of |s - real mean| / band width."""
     return float(
-        sum(abs(stats[s] - real_mean[s]) / (bands[s][1] - bands[s][0]) for s in STATS)
+        sum(abs(stats[s] - real_mean[s]) / (bands[s][1] - bands[s][0]) for s in use)
     )
 
 
@@ -235,6 +236,39 @@ def analyse(family_dir: Path) -> dict:
         "tau": tau,
         "corpora": corpora,
     }
+
+
+ABLATION_SUBSETS: tuple[tuple[str, ...], ...] = (
+    STATS,
+    *(tuple(s for s in STATS if s != drop) for drop in STATS),
+    ("lid_median", "relative_contrast_median"),
+)
+
+
+def tau_ablation(analysis: dict) -> list[dict]:
+    """Kendall tau-b of D_gate against D_cost, with D_gate built from subsets
+    of the statistics: all four, each one left out, and LID with contrast only.
+
+    Works from an `analyse` result, so it reruns on a committed analysis.json.
+    A corpus that never reached a target ranks last, as in `analyse`.
+    """
+    floor = analysis["real_floor"]
+    real_mean = {s: floor[s]["mean"] for s in STATS}
+    bands = {s: tuple(analysis["bands"][s]) for s in STATS}
+    synth = [c for c in analysis["corpora"] if not is_real_draw(c["label"])]
+    out = []
+    for use in ABLATION_SUBSETS:
+        xs = [d_gate(c["stats"], real_mean, bands, use) for c in synth]
+        taus = {}
+        for cost in COST_NAMES:
+            if floor[cost]["mean"] is None:
+                taus[cost] = None
+                continue
+            ys = [rank_key(c["d_cost"][cost]) for c in synth]
+            t = kendalltau(xs, ys).statistic if _varies(xs, ys) else float("nan")
+            taus[cost] = _finite_or_none(t)
+        out.append({"stats": list(use), "tau": taus})
+    return out
 
 
 def main(argv: list[str] | None = None) -> None:

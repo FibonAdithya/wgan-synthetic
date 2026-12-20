@@ -66,6 +66,9 @@ the box (81, 101 and 103 files; `sha256sum -c` reports no failure on either end)
 | NYTimes MPPCA (18 cells) | LID 69.0-78.4, HNSW 0.90 4793-6135 (+27% to +62%) | same | 13:47 |
 | SIFT MPPCA (18 cells) | LID 20.0-25.7 (real 17.6-17.8), IVF 0.90 0.028-0.039 (-37% to -12%), HNSW 0.90 321-423 (-12% to +17%) | `sift/analysis.json` | 12:59 |
 | SIFT MPPCA inside the HNSW 0.90 cost floor | 4 of 18 (C1024 r32 s0-s1, C256 r8 s1-s2), all failing the gate | `sift/analysis.json` `pass_vs_floor` | 12:59 |
+| tau against HNSW work at 0.90, all four statistics / without LID / without hubness / without Gini / LID + contrast only | SIFT 0.17 / 0.15 / 0.33 / 0.16 / 0.25; GloVe 0.79 / 0.76 / 0.82 / 0.75 / 0.80; NYTimes 0.87 / 0.50 / 0.76 / 0.86 / 0.72 | `report.html`, subset table, from `tau_ablation` over `*/analysis.json` | 12:59-13:47 |
+| tau against IVF work at 0.90, same subsets | SIFT 0.63 / 0.60 / 0.60 / 0.61 / 0.68; GloVe 0.46 / 0.44 / 0.49 / 0.39 / 0.44; NYTimes 0.76 / 0.50 / 0.60 / 0.72 / 0.58 | same | same |
+| corpora failing one band only | hubness skew: GloVe MPPCA C1024 r32 s0, C1024 r8 s2, C256 r32 s1; IVF Gini: SIFT real_d0, real_d3, NYTimes v3_best | `*/gate/*.json` | 12:59-13:47 |
 
 ## What the results say
 
@@ -101,6 +104,23 @@ the box (81, 101 and 103 files; `sha256sum -c` reports no failure on either end)
   (tau 0.79 to 0.87). The agreement with IVF work is weaker on GloVe (0.39 to
   0.46), because three of the four passing MPPCA cells sit inside the IVF floor
   while v1, closer on the statistics, does not.
+- **Which statistics the ranking needs.** We rebuilt D_gate with each statistic
+  left out in turn and recomputed tau (`tau_ablation`). LID matters most on
+  NYTimes: without it, tau against HNSW work at 0.90 falls from 0.87 to 0.50.
+  Hubness skew does not rise or fall with cost, but leaving it out lowers that
+  tau on NYTimes from 0.87 to 0.76, because the corpora far from real hubness
+  in either direction are far from real cost. On GloVe it does the opposite:
+  without it tau rises from 0.79 to 0.82, and it is the only failing band for
+  three MPPCA cells (hubness 3.10 to 3.41, under the band's 3.46) that are 11%
+  to 21% harder than real on HNSW, inside the 8% to 29% of the corpora that
+  pass. IVF Gini helps on GloVe (0.75 without it, and 0.39 against
+  0.46 on IVF work) and changes tau by at most 0.02 on SIFT and NYTimes. It is
+  the only failing band for the two rejected real SIFT draws and for NYTimes
+  v3_best. So all four statistics carry some of the ranking. The verdicts that
+  disagree with cost have three sources: a band narrower than real's own
+  spread (SIFT IVF Gini), bands much wider than it (GloVe LID and contrast),
+  and a statistic whose distance from real does not track cost on that family
+  (GloVe hubness skew, whose band is wider than real's spread).
 - **Rung order.** On GloVe the order is the same on the statistics and on cost
   at every seed: all five v0 seeds are far easier than real, and all five v1
   seeds are slightly harder; the seed spreads do not overlap. On NYTimes the

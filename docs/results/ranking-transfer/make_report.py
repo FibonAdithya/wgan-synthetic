@@ -23,6 +23,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter  # noqa: E402
 
+from src.eval.ranking_transfer import tau_ablation  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 STATS = ["lid_median", "relative_contrast_median", "hubness_skew", "ivf_gini"]
 STAT_TITLE = {
@@ -213,6 +215,24 @@ def md_tables(family: str, a: dict) -> str:
             lines.append(f"| {c} | n/a | | |")
         else:
             lines.append(f"| {c} | {fmt(t['tau'], 2)} | {t['n']} | {t['unreached']} |")
+    lines += [
+        "",
+        "Kendall tau-b as above, with D_gate built from a subset of the statistics:",
+        "",
+    ]
+    lines.append("| D_gate from | " + " | ".join(COSTS) + " |")
+    lines.append("|---|" + "---|" * len(COSTS))
+    for r in tau_ablation(a):
+        used = r["stats"]
+        if len(used) == len(STATS):
+            name = "all four"
+        elif len(used) == len(STATS) - 1:
+            name = "without " + STAT_TITLE[next(s for s in STATS if s not in used)]
+        else:
+            name = " + ".join(STAT_TITLE[s] for s in used) + " only"
+        lines.append(
+            f"| {name} | " + " | ".join(fmt(r["tau"][c], 2) for c in COSTS) + " |"
+        )
     lines += ["", "Gate verdict against the real cost floor (synthetic corpora):", ""]
     lines.append(
         "| cost | pass, in floor | pass, outside | fail, in floor | fail, outside |"

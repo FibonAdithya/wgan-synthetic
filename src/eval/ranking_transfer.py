@@ -261,9 +261,8 @@ def tau_ablation(analysis: dict) -> list[dict]:
         xs = [d_gate(c["stats"], real_mean, bands, use) for c in synth]
         taus = {}
         for cost in COST_NAMES:
-            if floor[cost]["mean"] is None:
-                taus[cost] = None
-                continue
+            # With no reached real draw every d_cost is None, so ys is constant
+            # and _varies gives None without a separate check.
             ys = [rank_key(c["d_cost"][cost]) for c in synth]
             t = kendalltau(xs, ys).statistic if _varies(xs, ys) else float("nan")
             taus[cost] = _finite_or_none(t)

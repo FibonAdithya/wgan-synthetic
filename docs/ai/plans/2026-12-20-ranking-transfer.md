@@ -26,6 +26,18 @@
 - Run tests with `/home/fibonadithya/TIG/wgan-synthetic/.venv/bin/python -m pytest`, because the worktree has no venv. `make check PYTHON=/home/fibonadithya/TIG/wgan-synthetic/.venv/bin/python RUFF=/home/fibonadithya/TIG/wgan-synthetic/.venv/bin/ruff` must pass before every push.
 - Every number in the README is MEASURED, with its job id, commit and time.
 
+## Plan audit (2026-12-20)
+
+Audited before implementation. Fixes applied in this file:
+
+- Task 1: the determinism test could not catch a dropped k-means seed, because faiss's default seed is also deterministic. Added `test_measure_passes_the_seed_to_kmeans` (seeds 3 and 4 give different IVF curves, checked) and a spy test that faiss is set to one thread, not only restored. The normalisation test scales by powers of two, so the two inputs normalise to the same bits. Ground truth is computed in float64.
+- Task 2: `prepare` rejects the label `real`, which eda_report reserves. The measure test needs a base of at least 3,000 rows for nlist 256.
+- Task 3: the real floor is defined when a real draw does not reach a target. The mismatched-label test matched `"x"`, which nearly any message contains; it now uses a distinctive label and checks both directions.
+- Task 4: `grep` with no match exits 1 and, under `pipefail`, kills the SIFT job (checked); the manifest lines are selected with `|| true` and checked in a subshell. The hash-failure test asserted bare `FAILED`, which the missing real corpus also prints, so it passed with the sample check deleted; it now asserts the sample's own line. Added a SIFT test for the skip. GAN labels come from the manifest, not a directory listing. The job copies its measurements to `KEEP_DIR` before the analysis runs and tolerates an analysis crash, which would otherwise lose every measurement with the gpuq worktree. The manifest test refuses a duplicated hash.
+- Tasks 4 and 5: the staging directory was a previous session's scratchpad. It is now `~/.cache/wgan-synthetic/rt-samples`, built from symlinks and streamed with `tar -h`, and every source path is written out (the spec's elided GloVe v1 path was ambiguous).
+
+Checked and left alone: every gate statistic is banded for SIFT, GloVe and NYTimes, so `d_gate` has four widths; eda_report defaults to `--preprocess l2`, so SIFT is normalised for the gate as for the index cost; `--no-png`, `--plotlyjs`, `--num-samples` and `--stats-name` exist; one 20,000 x 100 corpus measures in about 30 s single-threaded on the laptop (MEASURED 2026-12-20, IVF 1.6 s, HNSW build 10 s, sweeps 17 s).
+
 ## Review Focus
 
 1. **A synthetic set with a zero-norm or non-finite row.** A GAN or MPPCA sample could contain one. A user expects a clear error that names the label, not NaN costs. Pinned by `test_normalise_rows_rejects_zero_and_nonfinite` (Task 1).
@@ -51,7 +63,7 @@
   - `normalise_rows(x: np.ndarray) -> np.ndarray`: float32, C-contiguous, unit rows. Raises `ValueError` on a non-finite value or a row with norm below 1e-12.
   - `draw_corpus(x: np.ndarray, label: str, n_base: int = N_BASE, n_queries: int = N_QUERIES) -> tuple[np.ndarray, np.ndarray]`: a permutation seeded by `label_seed(label, "draw")`; the first `n_base` rows become the base and the next `n_queries` the queries; both are normalised. Raises `ValueError` if `len(x) < n_base + n_queries`.
   - `disjoint_draws(n_rows: int, count: int, size: int, seed: int) -> list[np.ndarray]`: `count` index arrays of length `size`, taken as consecutive chunks of one seeded permutation of `range(n_rows)`. Raises `ValueError` naming `count*size` and `n_rows` when they do not fit.
-  - `exact_topk(base: np.ndarray, queries: np.ndarray, k: int = K) -> np.ndarray`: `(len(queries), k)` int64 ids by squared L2, sorted nearest first.
+  - `exact_topk(base: np.ndarray, queries: np.ndarray, k: int = K) -> np.ndarray`: `(len(queries), k)` int64 ids by squared L2, sorted nearest first. Distances are computed in float64, so the expansion `|q|^2 - 2 q.b + |b|^2` does not reorder near neighbours by float32 cancellation.
   - `measure(base: np.ndarray, queries: np.ndarray, *, seed: int) -> dict`: returns `{"conditions": {...}, "costs": {name: float | None}, "reached": {name: bool}, "ivf_curve": [[nprobe, recall, scan_frac], ...], "hnsw_curve": [[ef, recall, ndis_per_query], ...]}`. It normalises both inputs. `seed` goes to `ivf.cp.seed`. The function sets faiss to one thread and restores the old count in a `finally`.
 
 - [ ] **Step 1: Write the failing tests**
@@ -108,12 +120,27 @@ def test_hnsw_work_grows_with_ef_and_reaches_high_recall():
 def test_measure_is_deterministic():
     assert measure(base, queries, seed=3) == measure(base, queries, seed=3)
 
+def test_measure_passes_the_seed_to_kmeans():
+    # faiss's default cp.seed (1234) is also deterministic, so the test above cannot see a
+    # dropped seed. Seeds 3 and 4 give different IVF scan fractions on this set
+    # (checked during the plan audit, 2026-12-20).
+    assert measure(base, queries, seed=3)["ivf_curve"] != measure(base, queries, seed=4)["ivf_curve"]
+
 def test_measure_normalises_its_input():
-    assert measure(base * 7.0, queries * 0.5, seed=3)["costs"] == measure(normalise_rows(base), normalise_rows(queries), seed=3)["costs"]
+    # powers of two, so the scaled rows normalise to bit-identical values
+    assert measure(base * 8.0, queries * 0.5, seed=3)["costs"] == measure(normalise_rows(base), normalise_rows(queries), seed=3)["costs"]
 
 def test_measure_restores_the_thread_count():
     faiss.omp_set_num_threads(2); measure(base, queries, seed=0)
     assert faiss.omp_get_max_threads() == 2
+
+def test_measure_runs_single_threaded(monkeypatch):
+    # spy on src.eval.index_cost.faiss.omp_set_num_threads: catches a measure that only restores
+    calls = []; real = faiss.omp_set_num_threads
+    monkeypatch.setattr(faiss, "omp_set_num_threads", lambda n: (calls.append(n), real(n)))
+    faiss.omp_set_num_threads(2); calls.clear()
+    measure(base, queries, seed=0)
+    assert calls[0] == 1 and calls[-1] == 2
 
 def test_measure_records_unreached_target(monkeypatch):
     # patch src.eval.index_cost.TARGETS to (0.90, 1.01): recall can never exceed 1.0
@@ -153,7 +180,7 @@ git commit -m "feat(eval): faiss work counts to reach a target recall, on a seed
 **Interfaces:**
 - Consumes: Task 1.
 - Produces three subcommands, `python -m src.eval.index_cost <cmd>`:
-  - `prepare --input F --label L --out-dir D`. Loads F (np.load; `--rows N` optional cap, not used by the job), calls `draw_corpus`, and writes `D/L_base.npy`, `D/L_queries.npy` and `D/L.json` = `{"label", "input", "input_sha256", "input_rows", "draw_seed"}`. The label must match `^[a-z0-9][a-z0-9_]*$`, or the command exits 2.
+  - `prepare --input F --label L --out-dir D`. Loads F (np.load; `--rows N` optional cap, not used by the job), calls `draw_corpus`, and writes `D/L_base.npy`, `D/L_queries.npy` and `D/L.json` = `{"label", "input", "input_sha256", "input_rows", "draw_seed"}`. The label must match `^[a-z0-9][a-z0-9_]*$` and must not be `real` (eda_report reserves it for the canonical set and would refuse a duplicate), or the command exits 2.
   - `prepare-real --input F --count 10 --prefix real_d --out-dir D`. Calls `disjoint_draws(len(x), count, N_BASE + N_QUERIES, label_seed(prefix, "real-draws"))`, then for each chunk i splits its rows, first `N_BASE` as base and the rest as queries, normalises them, and writes `D/{prefix}{i}_base.npy`, `_queries.npy` and `.json` (same fields, plus `"draw_index": i`).
   - `measure --corpus-dir D --label L [--label L ...] --out costs.jsonl`. For each label it calls `measure(base, queries, seed=label_seed(L, "ivf"))` and appends one JSON line: `{"label": L, "base_sha256": ..., **measure_result, "seconds": ...}`. The output is flushed after each line.
 
@@ -167,7 +194,7 @@ def test_prepare_writes_base_queries_and_metadata(tmp_path):
     meta = json.loads((tmp_path / "c/v1_s42.json").read_text())
     assert meta["input_sha256"] == hashlib.sha256((tmp_path / "in.npy").read_bytes()).hexdigest()
 
-@pytest.mark.parametrize("bad", ["a=b", "a/b", "a b", "A1", ""])
+@pytest.mark.parametrize("bad", ["a=b", "a/b", "a b", "A1", "", "real"])
 def test_prepare_rejects_bad_labels(tmp_path, bad):
     with pytest.raises(SystemExit) as e: main(["prepare", "--input", ..., "--label", bad, "--out-dir", ...])
     assert e.value.code == 2
@@ -185,7 +212,7 @@ def test_measure_appends_one_record_per_label(tmp_path):
     assert set(json.loads(lines[0])["costs"]) == set(COST_NAMES)
 ```
 
-`prepare` and `measure` must also work on a small input for tests. So `prepare` takes optional `--n-base` and `--n-queries` (defaults `N_BASE`, `N_QUERIES`), and the measure test uses a small base. The job never passes them.
+`prepare` and `measure` must also work on a small input for tests. So `prepare` takes optional `--n-base` and `--n-queries` (defaults `N_BASE`, `N_QUERIES`), and the measure test uses a small base. The job never passes them. The measure test's base must have at least 3,000 rows, because IVF trains 256 lists on it (faiss warns below 9,984 rows but still trains; below 256 rows it fails).
 
 - [ ] **Step 2: Run the tests to check that they fail**
 
@@ -221,7 +248,7 @@ git commit -m "feat(eval): index_cost prepare, prepare-real and measure subcomma
   - `d_gate(stats: dict[str, float], real_mean: dict[str, float], bands: dict[str, tuple[float, float]]) -> float` = `sum |s - mean| / (max - min)` over `STATS`.
   - `d_cost(value: float | None, real_mean: float) -> float` = `abs(log(value / real_mean))`, or `inf` when `value` is `None`.
   - `analyse(family_dir: Path) -> dict` with keys:
-    - `real_floor`: `{name: {"mean", "min", "max", "n"}}` for the 4 statistics and the 4 costs, over real draws.
+    - `real_floor`: `{name: {"mean", "min", "max", "n", "unreached"}}` for the 4 statistics and the 4 costs, over real draws. A real draw that never reaches a cost's target is left out of that cost's mean, min and max and counted in `unreached` (always 0 for statistics). If no real draw reaches it, `mean`, `min` and `max` are `None`, every `d_cost` for that cost is `None`, and that cost's `pass_vs_floor` and `tau` entries are `None`. This should not happen (IVF at nprobe = nlist is an exact scan), but a crash here would lose the analysis, so it is defined.
     - `spearman`: `{stat: {cost: rho}}` over all real draws and synthetic corpora, with costs passed through `rank_key`.
     - `pass_vs_floor`: `{cost: {"pass_in": [labels], "pass_out": [...], "fail_in": [...], "fail_out": [...]}}` over synthetic corpora. "In" means `min <= value <= max` of the real draws, and `None` counts as out.
     - `tau`: `{cost: {"tau": float, "n": int, "unreached": int}}`: Kendall tau-b (`scipy.stats.kendalltau`, its default variant) between `d_gate` and `d_cost` over synthetic corpora.
@@ -244,9 +271,12 @@ def test_d_cost_symmetric_in_log_and_inf_when_unreached():
 
 def test_tau_is_one_on_matching_order_and_minus_one_reversed(tmp_path):
     # 4 synthetic corpora whose d_gate order equals their d_cost order on every cost -> tau == 1.0; reverse the costs -> -1.0
+    # Put every synthetic cost above the real mean, so |log(c / mean)| keeps the order of c.
 
 def test_unreached_ranks_last_in_spearman_and_tau(tmp_path):
     # the corpus with the largest LID has cost None on hnsw_ndis@0.95; others rise with LID
+    # Spearman runs over real draws too, so the helper gives the real draws LIDs and costs that
+    # rise together as well, all below the synthetic ones.
     a = analyse(d)
     assert a["spearman"]["lid_median"]["hnsw_ndis@0.95"] == pytest.approx(1.0)
     assert a["tau"]["hnsw_ndis@0.95"]["unreached"] == 1 and a["tau"]["hnsw_ndis@0.95"]["n"] == <number of synthetic corpora>
@@ -258,11 +288,20 @@ def test_pass_vs_floor_one_corpus_per_cell(tmp_path):
     # catches a floor computed from all corpora instead of the real draws (5.0 would fall inside)
 
 def test_real_floor_uses_only_real_draws(tmp_path):
-    assert analyse(d)["real_floor"]["ivf_scan@0.90"] == {"mean": 1.1, "min": 1.0, "max": 1.2, "n": 2}
+    f = analyse(d)["real_floor"]["ivf_scan@0.90"]
+    assert f == {"mean": pytest.approx(1.1), "min": 1.0, "max": 1.2, "n": 2, "unreached": 0}
+
+def test_real_floor_skips_an_unreached_real_draw(tmp_path):
+    # real draws 1.0, 1.2, None on hnsw_ndis@0.95: catches None crashing the mean or being read as 0
+    f = analyse(d)["real_floor"]["hnsw_ndis@0.95"]
+    assert (f["min"], f["max"], f["n"], f["unreached"]) == (1.0, 1.2, 2, 1)
 
 def test_analyse_refuses_mismatched_labels(tmp_path):
-    # summary lists "x" but costs.jsonl lacks it
-    with pytest.raises(ValueError, match="x"): analyse(d)
+    # summary lists "mppca_c9_r9_s9" but costs.jsonl lacks it. A distinctive label, because
+    # match="x" would match almost any error message.
+    with pytest.raises(ValueError, match="mppca_c9_r9_s9"): analyse(d)
+    # and the reverse: a cost record with no summary entry
+    with pytest.raises(ValueError, match="v9_s99"): analyse(d2)
 ```
 
 - [ ] **Step 2: Run the tests to check that they fail**
@@ -299,12 +338,13 @@ git commit -m "feat(eval): ranking-transfer analysis of gate statistics against 
 - Manifest format: `<sha256>  <family>/<label>.npy`, one line per GAN sample, 21 lines (10 GloVe, 11 NYTimes), with labels exactly as in the spec's table. Generate it on the laptop with `sha256sum` over a staging directory laid out as `<family>/<label>.npy`.
 
 The script's steps, in order:
-1. `set -euo pipefail`. First `cd "$SAMPLES_DIR" && grep " $FAMILY/" "$REPO/scripts/ranking_transfer_samples.sha256" | sha256sum -c -`, skipped when the manifest has no line for the family (SIFT). Then check the real file's sha256, with the same `FILE`, `METRIC` and `SHA` table as `scripts/shallow_baselines_job.sh`. Either check failing exits non-zero before any work. The sample check comes first so that the unit test can exercise it without a real corpus.
+1. `set -euo pipefail`. First select the family's manifest lines into a variable, `LINES=$(grep " $FAMILY/" scripts/ranking_transfer_samples.sha256 || true)`. The `|| true` is required: under `pipefail` a grep that matches nothing (SIFT) exits 1 and kills the script (checked in the plan audit). When `LINES` is non-empty, run `(cd "$SAMPLES_DIR" && printf '%s\n' "$LINES" | sha256sum -c -)` in a subshell, so the rest of the script keeps the repo root as its working directory. Then check the real file's sha256, with the same `FILE`, `METRIC` and `SHA` table as `scripts/shallow_baselines_job.sh`. Either check failing exits non-zero before any work. The sample check comes first so that the unit test can exercise it without a real corpus. The GAN labels are taken from `LINES` (the text between `$FAMILY/` and `.npy`), never from a directory listing, so a stray file in the samples dir is not measured.
 2. Fit the baselines into `$WORK/fits/` with `--num-samples 21000`, over the grid `CLUSTERS`, `RANKS` and `SEEDS` (env overrides for the smoke run, with defaults `"64 256 1024"`, `"8 32"` and `"0 1 2"`), plus the Gaussian.
 3. `prepare` every GAN sample and every fit, then `prepare-real --count ${REAL_DRAWS:-10}`.
 4. Run `eda_report --real-path data/$FILE`, with `--synthetic-path L=$WORK/corpora/L_base.npy` for every label and `--output-dir $WORK/eda --ann-max-rows 20000 --ann-k 100 --ann-hub-k 10 --metric $METRIC --plotlyjs cdn --no-png`. Then run `check_gate` per label and for `real`, with `|| true` on each, as in the shallow job.
-5. `index_cost measure` over all labels except `real`, followed by `ranking_transfer`.
-6. Copy to `OUT` and `KEEP_DIR`, and exit 3 if the canonical `real` verdict is not `pass`.
+5. `index_cost measure` over all labels except `real`. Then copy everything measured so far to `OUT` and `KEEP_DIR`, with `SHA256SUMS`, before the analysis runs.
+6. Run `ranking_transfer` with its failure tolerated (`if ! "$PY" -m src.eval.ranking_transfer ...; then echo "analysis failed" >&2; ANALYSIS_FAILED=1; fi`). The analysis can be rerun locally from the copied inputs, whereas under `set -e` a crash here would end the job before the copy and the gpuq worktree, with every measurement in it, would be removed. Copy `analysis.json` (when written) to `OUT` and `KEEP_DIR`, and regenerate `SHA256SUMS`.
+7. Exit 3 if the canonical `real` verdict is not `pass`, else exit 4 if the analysis failed, else 0.
 
 - [ ] **Step 1: Write the failing tests** (each test runs the script with `subprocess` in a temp copy of the needed layout, with `PY` set to the venv interpreter)
 
@@ -312,8 +352,17 @@ The script's steps, in order:
 def test_job_refuses_a_sample_with_a_wrong_hash(tmp_path):
     # samples dir with glove/v0_s42.npy whose bytes differ from the manifest
     r = run_job("glove", data_dir, samples_dir, env={...})
-    assert r.returncode != 0 and "FAILED" in r.stdout + r.stderr
-    assert not (out_root / "glove" / "costs.jsonl").exists()   # stopped before any work
+    # The sample's own name, not bare "FAILED": the missing real corpus also prints
+    # "<path>: FAILED open or read", so bare "FAILED" passes with the sample check deleted.
+    assert r.returncode != 0 and "glove/v0_s42.npy: FAILED\n" in r.stdout
+    assert "glove_250k.npy" not in r.stdout + r.stderr   # stopped before the real-file check
+    assert not (out_root / "glove").exists()             # stopped before any work
+
+def test_job_skips_the_sample_check_for_a_family_without_samples(tmp_path):
+    # sift has no manifest lines; the job must get past the sample check and fail on the
+    # missing real corpus instead. Catches grep killing the script under pipefail.
+    r = run_job("sift", data_dir, samples_dir, env={...})
+    assert r.returncode != 0 and "sift_1m.npy: FAILED open or read" in r.stdout
 
 def test_manifest_has_the_spec_labels():
     lines = Path("scripts/ranking_transfer_samples.sha256").read_text().split("\n")
@@ -322,6 +371,8 @@ def test_manifest_has_the_spec_labels():
         "nytimes/" + l + ".npy" for l in ["v0_best", "v0_step26k", "v0_step30k", "v0_step100k", "v0r_step30k",
         "v0r_step100k", "v1_best", "v1_step30k", "v1_step100k", "v3_best", "v3_step30k"]}
     assert all(re.fullmatch(r"[0-9a-f]{64}", l.split("  ")[0]) for l in lines if l)
+    hashes = [l.split("  ")[0] for l in lines if l]
+    assert len(set(hashes)) == len(hashes)   # no corpus counted twice under two names
 ```
 
 The test runs the script from the repo root with the committed manifest, and a samples dir holding `glove/v0_s42.npy` with the wrong bytes. The sample check runs before the real-file check, so the test needs no real corpus and the script needs no bypass variable. The end-to-end path is proven by the smoke run in Task 5, not by a unit test.
@@ -333,7 +384,25 @@ Expected: FAIL (script and manifest missing)
 
 - [ ] **Step 3: Write the script and generate the manifest**
 
-Copy the 21 GAN files on the laptop to `/tmp/claude-1000/s/057681296428/scratchpad/rt-samples/<family>/<label>.npy` (real copies, not symlinks, about 760 MB), using the spec's table for source paths. Then run `(cd <that dir> && sha256sum glove/*.npy nytimes/*.npy) > scripts/ranking_transfer_samples.sha256`. Task 5 streams this same directory.
+Build the staging directory `~/.cache/wgan-synthetic/rt-samples/<family>/<label>.npy` from symlinks to the source files below. It sits outside every repo, so nothing in it can be staged by accident, and outside the session scratchpad, which a later session cannot see. Then run `(cd ~/.cache/wgan-synthetic/rt-samples && sha256sum glove/*.npy nytimes/*.npy) > scripts/ranking_transfer_samples.sha256` (sha256sum follows the links). Task 5 streams the same directory with `tar -h`, which stores the files, not the links. Sources, relative to `/home/fibonadithya/TIG/` (every path checked with `ls` in the plan audit, 2026-12-20):
+
+| label | source |
+|---|---|
+| `glove/v0_s{42..46}` | `wgan-synthetic/data/cache/glove-samples/glove-v0/v0_seed{42..46}/samples.npy` |
+| `glove/v1_s{42..46}` | `wgan-synthetic/data/cache/glove-samples/glove-probes/probe_spectrum_seed{42..46}/samples.npy` |
+| `nytimes/v0_best` | `wgan-archive/runs-wgan-nytimes-eda/nytimes/v0_seed42/synthetic_50k.npy` |
+| `nytimes/v0_step26k` | `wgan-archive/runs-wgan-nytimes-eda/nytimes/v0_seed42/synthetic_50k_step26000.npy` |
+| `nytimes/v0_step30k` | `wgan-archive/runs-wgan-nytimes-eda/nytimes/v0_seed42/synthetic_50k_step30000.npy` |
+| `nytimes/v0_step100k` | `wgan-archive/runs-wgan-nytimes-eda/nytimes/v0_seed42_100k/synthetic_50k_step100000.npy` |
+| `nytimes/v0r_step30k` | `wgan-synthetic/data/nytimes_v0r_step30000_50k.npy` |
+| `nytimes/v0r_step100k` | `wgan-synthetic/data/nytimes_v0r_step100000_50k.npy` |
+| `nytimes/v1_best` | `wgan-archive/runs-wgan-nytimes-eda/nytimes/v1_seed42/synthetic_50k_best.npy` |
+| `nytimes/v1_step30k` | `wgan-archive/runs-wgan-nytimes-eda/nytimes/v1_seed42/synthetic_50k_step30000.npy` |
+| `nytimes/v1_step100k` | `wgan-archive/runs-wgan-nytimes-eda/nytimes/v1_seed42_100k/synthetic_50k_step100000.npy` |
+| `nytimes/v3_best` | `wgan-synthetic/data/nytimes_v3_best_50k.npy` |
+| `nytimes/v3_step30k` | `wgan-synthetic/data/nytimes_v3_step30000_50k.npy` |
+
+Before writing the manifest, confirm the spec's byte-identity claims with `sha256sum` (`v0_seed42/synthetic_50k.npy` against `v0_seed42_100k/synthetic_50k_best.npy`, and the two `v1` `_best` files), and confirm that no two manifest lines share a hash. A shared hash would mean one corpus is counted twice.
 
 - [ ] **Step 4: Run the tests, then `make check`**
 
@@ -352,7 +421,7 @@ git commit -m "scripts(ranking-transfer): one family's corpora through the gate 
 This task is operational: it pushes code, moves data and submits jobs. The top-level session runs it, following the gpu-jobs skill and the transfer rules in CLAUDE.md.
 
 - [ ] **Step 1:** Push `shallow-baselines` (already on origin at 845544d) and `ranking-transfer` over HTTPS (`git push https-origin ranking-transfer`). Record the full SHA.
-- [ ] **Step 2:** Stream the 21 samples: `tar cf - -C /tmp/claude-1000/s/057681296428/scratchpad/rt-samples glove nytimes | ssh tig-adi 'mkdir -p /home/adi/data/wgan-synthetic/samples && tar xf - -C /home/adi/data/wgan-synthetic/samples'`. Then run `sha256sum -c` against the committed manifest on tig-adi. Every line must say OK.
+- [ ] **Step 2:** Stream the 21 samples: `tar chf - -C ~/.cache/wgan-synthetic/rt-samples glove nytimes | ssh tig-adi 'mkdir -p /home/adi/data/wgan-synthetic/samples && tar xf - -C /home/adi/data/wgan-synthetic/samples'`. Then run `sha256sum -c` against the committed manifest on tig-adi. Every line must say OK.
 - [ ] **Step 3: Smoke run** as one gpuq CPU job per family, with `CLUSTERS=64 RANKS=8 SEEDS=0 REAL_DRAWS=2 OUT_ROOT=/home/adi/results/wgan-synthetic/rt-smoke`. Expected: exit 0, `costs.jsonl` with one line per label, `analysis.json` present. Record the wall time per HNSW measure from `seconds`, so the full run's duration can be estimated from a measurement.
 - [ ] **Step 4: Full runs.** Submit the three families separately, with `KEEP_DIR=/home/adi/results/wgan-synthetic/ranking-transfer` and a timeout of 3x the smoke-based estimate. Do not wait in a subagent. Set a `remind-owner` ping for the estimated finish.
 - [ ] **Step 5: Retrieve.** On tig-adi, run `sha256sum -c SHA256SUMS` in each family dir. Then `ssh tig-adi 'tar czf - -C /home/adi/results/wgan-synthetic/ranking-transfer sift glove nytimes' | tar xzf - -C docs/results/ranking-transfer`, then `sha256sum -c` locally in each family dir. Commit only after every hash matches.

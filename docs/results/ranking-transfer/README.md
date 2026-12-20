@@ -18,8 +18,12 @@ However, every corpus that passes the GloVe gate (all five v1 seeds and four
 MPPCA cells) needs more HNSW work than any real draw, 8% to 29% more than the
 real mean at recall 0.90. On NYTimes no synthetic corpus passes, but v3_best
 misses only the IVF Gini band, by 0.0016, and is 33% easier than real on HNSW.
-**Hubness skew carries no information about cost** on GloVe or NYTimes
-(|rho| <= 0.10 against HNSW work). **On SIFT the statistics do not predict IVF
+**Hubness skew does not rise or fall with cost** on GloVe or NYTimes
+(|rho| <= 0.10 against HNSW work). (Corrected 2026-12-20: the first version
+said hubness skew "carries no information about cost". That was too strong.
+Rho tests a monotone relation, while the gate uses distance from real in
+either direction, and on NYTimes the corpora far from real hubness, above or
+below, are also far from real cost.) **On SIFT the statistics do not predict IVF
 cost among the baselines:** MPPCA has a higher LID than real, which predicts a
 harder search, yet IVF needs 12% to 37% less work on it. **Two of the ten real
 SIFT draws fail the SIFT gate**, on IVF Gini.

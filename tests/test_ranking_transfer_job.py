@@ -113,7 +113,9 @@ def job_copy(tmp_path, manifest=True, py_exit=7):
         SCRIPT.read_text().replace(SIFT_SHA, sha)
     )
     if manifest:
-        (root / "scripts" / "ranking_transfer_samples.sha256").write_text(MANIFEST.read_text())
+        (root / "scripts" / "ranking_transfer_samples.sha256").write_text(
+            MANIFEST.read_text()
+        )
     stub = tmp_path / "py"
     stub.write_text(f"#!/bin/sh\nexit {py_exit}\n")
     stub.chmod(0o755)
@@ -121,11 +123,23 @@ def job_copy(tmp_path, manifest=True, py_exit=7):
 
 
 def run_copy(root, data, stub, family="sift", **env):
-    full = {**os.environ, "PY": str(stub), "OUT_ROOT": "out", "WORK_ROOT": "work", **env}
+    full = {
+        **os.environ,
+        "PY": str(stub),
+        "OUT_ROOT": "out",
+        "WORK_ROOT": "work",
+        **env,
+    }
     if "KEEP_DIR" not in env:
         full.pop("KEEP_DIR", None)
     return subprocess.run(
-        ["bash", "scripts/ranking_transfer_job.sh", family, str(data), str(root / "samples")],
+        [
+            "bash",
+            "scripts/ranking_transfer_job.sh",
+            family,
+            str(data),
+            str(root / "samples"),
+        ],
         cwd=root,
         env=full,
         capture_output=True,

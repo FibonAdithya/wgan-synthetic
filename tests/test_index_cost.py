@@ -352,8 +352,19 @@ def test_prepare_names_the_label_on_a_bad_row(tmp_path):
     np.save(tmp_path / "in.npy", x)
     with pytest.raises(ValueError, match="mppca_c64_r8_s0"):
         index_cost.main(
-            ["prepare", "--input", str(tmp_path / "in.npy"), "--label", "mppca_c64_r8_s0",
-             "--out-dir", str(tmp_path / "c"), "--n-base", "50", "--n-queries", "10"]
+            [
+                "prepare",
+                "--input",
+                str(tmp_path / "in.npy"),
+                "--label",
+                "mppca_c64_r8_s0",
+                "--out-dir",
+                str(tmp_path / "c"),
+                "--n-base",
+                "50",
+                "--n-queries",
+                "10",
+            ]
         )
 
 
@@ -363,6 +374,15 @@ def test_prepare_real_names_the_draw_on_a_bad_row(tmp_path):
     np.save(tmp_path / "in.npy", x)
     with pytest.raises(ValueError, match=r"real_d\d"):
         index_cost.main(
-            ["prepare-real", "--input", str(tmp_path / "in.npy"), "--count", "2",
-             "--prefix", "real_d", "--out-dir", str(tmp_path / "c")]
+            [
+                "prepare-real",
+                "--input",
+                str(tmp_path / "in.npy"),
+                "--count",
+                "2",
+                "--prefix",
+                "real_d",
+                "--out-dir",
+                str(tmp_path / "c"),
+            ]
         )

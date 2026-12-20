@@ -266,7 +266,12 @@ def test_unreached_is_placed_last_not_dropped(tmp_path):
         ("real_d0", _stats(0.9), "pass", 1.0),
         ("real_d1", _stats(1.1), "pass", 1.2),
         ("v0_s0", _stats(1.3), "pass", 2.0),
-        ("v0_s1", _stats(1.5), "pass", {**{c: 3.0 for c in COST_NAMES}, "hnsw_ndis@0.95": None}),
+        (
+            "v0_s1",
+            _stats(1.5),
+            "pass",
+            {**{c: 3.0 for c in COST_NAMES}, "hnsw_ndis@0.95": None},
+        ),
         ("v0_s2", _stats(1.7), "fail", 4.0),
         ("v1_s0", _stats(1.9), "fail", 5.0),
     ]

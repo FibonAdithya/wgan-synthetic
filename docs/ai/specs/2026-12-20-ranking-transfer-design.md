@@ -1,6 +1,6 @@
 # Do the gate statistics rank corpora as index cost does?
 
-Status: draft, awaiting owner approval, 2026-12-20. Approach (faiss work counts on tig-adi) chosen by the
+Status: approved by the owner 2026-12-20 ("looks good"). Approach (faiss work counts on tig-adi) chosen by the
 owner on 2026-12-20; the scope split below was also the owner's call.
 
 ## Question

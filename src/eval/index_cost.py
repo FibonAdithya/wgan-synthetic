@@ -75,7 +75,9 @@ def normalise_rows(x: np.ndarray) -> np.ndarray:
     """Unit rows as C-contiguous float32; refuses non-finite values and zero rows."""
     x = np.asarray(x, dtype=np.float64)
     if not np.all(np.isfinite(x)):
-        raise ValueError(f"{int((~np.isfinite(x)).any(1).sum())} rows hold a non-finite value")
+        raise ValueError(
+            f"{int((~np.isfinite(x)).any(1).sum())} rows hold a non-finite value"
+        )
     norms = np.linalg.norm(x, axis=1, keepdims=True)
     small = norms[:, 0] < 1e-12
     if np.any(small):
@@ -182,7 +184,10 @@ def measure(base: np.ndarray, queries: np.ndarray, *, seed: int) -> dict:
 
     costs, reached = {}, {}
     for t in TARGETS:
-        for name, curve in ((f"ivf_scan@{t:.2f}", ivf_curve), (f"hnsw_ndis@{t:.2f}", hnsw_curve)):
+        for name, curve in (
+            (f"ivf_scan@{t:.2f}", ivf_curve),
+            (f"hnsw_ndis@{t:.2f}", hnsw_curve),
+        ):
             work, ok = work_at_target(curve, t)
             costs[name] = None if work is None else float(work)
             reached[name] = bool(ok)
@@ -249,7 +254,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--input", type=Path, required=True)
     p.add_argument("--label", required=True)
     p.add_argument("--out-dir", type=Path, required=True)
-    p.add_argument("--rows", type=int, default=None, help="use only the first ROWS rows")
+    p.add_argument(
+        "--rows", type=int, default=None, help="use only the first ROWS rows"
+    )
     p.add_argument("--n-base", type=int, default=N_BASE)
     p.add_argument("--n-queries", type=int, default=N_QUERIES)
 
@@ -259,7 +266,9 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--prefix", default="real_d")
     r.add_argument("--out-dir", type=Path, required=True)
 
-    m = sub.add_parser("measure", help="index cost of prepared corpora, appended as JSON lines")
+    m = sub.add_parser(
+        "measure", help="index cost of prepared corpora, appended as JSON lines"
+    )
     m.add_argument("--corpus-dir", type=Path, required=True)
     m.add_argument("--label", action="append", required=True)
     m.add_argument("--out", type=Path, required=True)

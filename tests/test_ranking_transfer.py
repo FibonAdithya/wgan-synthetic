@@ -57,7 +57,9 @@ def write_family(d, rows, real_stats=None, real_verdict="pass", extra_costs=()):
             ],
         }
 
-    (d / "gate" / "real.json").write_text(json.dumps(verdict("real", real_stats, real_verdict)))
+    (d / "gate" / "real.json").write_text(
+        json.dumps(verdict("real", real_stats, real_verdict))
+    )
     lines = []
     for label, st, v, costs in rows:
         (d / "gate" / f"{label}.json").write_text(json.dumps(verdict(label, st, v)))
@@ -95,7 +97,12 @@ def test_rank_key():
 def test_d_gate_hand_computed():
     bands = {s: (0.0, 2.0) for s in STATS}
     mean = {s: 1.0 for s in STATS}
-    st = {"lid_median": 2.0, "relative_contrast_median": 0.5, "hubness_skew": 1.0, "ivf_gini": 1.0}
+    st = {
+        "lid_median": 2.0,
+        "relative_contrast_median": 0.5,
+        "hubness_skew": 1.0,
+        "ivf_gini": 1.0,
+    }
     # 1.0/2.0 + 0.5/2.0: catches half-width scaling and a missing abs
     assert d_gate(st, mean, bands) == pytest.approx(0.5 + 0.25)
 
@@ -109,7 +116,10 @@ def test_d_cost_symmetric_in_log_and_inf_when_unreached():
 def _tau_family(tmp_path, reverse):
     # Real draws at LID 1.0, cost 1.0. Synthetic LIDs 1.2..1.8, so d_gate = 0.1..0.4,
     # with costs above the real mean so |log(c / mean)| keeps the order of c.
-    rows = [("real_d0", _stats(1.0), "pass", 1.0), ("real_d1", _stats(1.0), "pass", 1.0)]
+    rows = [
+        ("real_d0", _stats(1.0), "pass", 1.0),
+        ("real_d1", _stats(1.0), "pass", 1.0),
+    ]
     costs = [2.0, 3.0, 4.0, 5.0]
     if reverse:
         costs = costs[::-1]
@@ -136,7 +146,12 @@ def test_unreached_ranks_last_in_spearman_and_tau(tmp_path):
         ("v0_s0", _stats(1.3), "pass", 2.0),
         ("v0_s1", _stats(1.5), "pass", 3.0),
         ("v0_s2", _stats(1.7), "fail", {c: 4.0 for c in COST_NAMES}),
-        ("v1_s0", _stats(1.9), "fail", {**{c: 5.0 for c in COST_NAMES}, "hnsw_ndis@0.95": None}),
+        (
+            "v1_s0",
+            _stats(1.9),
+            "fail",
+            {**{c: 5.0 for c in COST_NAMES}, "hnsw_ndis@0.95": None},
+        ),
     ]
     a = analyse(write_family(tmp_path / "f", rows))
     assert a["spearman"]["lid_median"]["hnsw_ndis@0.95"] == pytest.approx(1.0)
@@ -174,7 +189,13 @@ def test_real_floor_uses_only_real_draws(tmp_path):
     ]
     a = analyse(write_family(tmp_path / "f", rows))
     f = a["real_floor"]["ivf_scan@0.90"]
-    assert f == {"mean": pytest.approx(1.1), "min": 1.0, "max": 1.2, "n": 2, "unreached": 0}
+    assert f == {
+        "mean": pytest.approx(1.1),
+        "min": 1.0,
+        "max": 1.2,
+        "n": 2,
+        "unreached": 0,
+    }
     g = a["real_floor"]["lid_median"]
     assert (g["mean"], g["min"], g["max"], g["n"]) == (pytest.approx(1.2), 1.0, 1.4, 2)
 

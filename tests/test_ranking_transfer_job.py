@@ -41,7 +41,9 @@ def test_job_refuses_a_sample_with_a_wrong_hash(tmp_path):
     # "<path>: FAILED open or read", so bare "FAILED" passes with the sample check deleted.
     assert r.returncode != 0
     assert "glove/v0_s42.npy: FAILED\n" in r.stdout
-    assert "glove_250k.npy" not in r.stdout + r.stderr  # stopped before the real-file check
+    assert (
+        "glove_250k.npy" not in r.stdout + r.stderr
+    )  # stopped before the real-file check
     assert not (out_root / "glove").exists()  # stopped before any work
 
 

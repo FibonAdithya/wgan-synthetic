@@ -102,7 +102,9 @@ def _load(family_dir: Path):
     if labels - set(costs):
         problems.append(f"no cost record for {sorted(labels - set(costs))}")
     if set(costs) - labels:
-        problems.append(f"cost records with no statistics for {sorted(set(costs) - labels)}")
+        problems.append(
+            f"cost records with no statistics for {sorted(set(costs) - labels)}"
+        )
     if problems:
         raise ValueError(f"{family_dir}: labels disagree: " + "; ".join(problems))
     return stats, gates, costs
@@ -111,7 +113,13 @@ def _load(family_dir: Path):
 def _floor(values: list[float | None]) -> dict:
     reached = [v for v in values if v is not None]
     if not reached:
-        return {"mean": None, "min": None, "max": None, "n": 0, "unreached": len(values)}
+        return {
+            "mean": None,
+            "min": None,
+            "max": None,
+            "n": 0,
+            "unreached": len(values),
+        }
     return {
         "mean": float(np.mean(reached)),
         "min": float(min(reached)),
@@ -139,7 +147,9 @@ def analyse(family_dir: Path) -> dict:
         raise ValueError(f"{family_dir}: no real draws ({REAL_DRAW_PREFIX}*)")
 
     real_floor = {s: _floor([stats[label][s] for label in real]) for s in STATS}
-    real_floor.update({c: _floor([costs[label][c] for label in real]) for c in COST_NAMES})
+    real_floor.update(
+        {c: _floor([costs[label][c] for label in real]) for c in COST_NAMES}
+    )
     real_mean = {s: real_floor[s]["mean"] for s in STATS}
 
     spearman = {}

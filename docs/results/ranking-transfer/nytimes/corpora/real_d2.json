@@ -1,0 +1,8 @@
+{
+  "label": "real_d2",
+  "input": "data/nytimes_250k_l2_clean.npy",
+  "input_sha256": "edcff7ab374bc345b2340ee5cd3f1186a3c48d6502b69dde59e336c34e354809",
+  "input_rows": 217854,
+  "draw_seed": 1548569078,
+  "draw_index": 2
+}

@@ -1,0 +1,7 @@
+{
+  "label": "v0_s46",
+  "input": "/home/adi/data/wgan-synthetic/samples/glove/v0_s46.npy",
+  "input_sha256": "03162b45b2ce376d545a9660949e52899333e265c4163015ba9a460462ebdf53",
+  "input_rows": 50000,
+  "draw_seed": 198061454
+}

@@ -1,0 +1,8 @@
+{
+  "label": "real_d3",
+  "input": "data/glove_250k.npy",
+  "input_sha256": "98aa691a5b6df501ffa9e07b72ccc97e59db8cfe436c345347bb1604894c19d4",
+  "input_rows": 250000,
+  "draw_seed": 1548569078,
+  "draw_index": 3
+}

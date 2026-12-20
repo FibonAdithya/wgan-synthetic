@@ -1,0 +1,81 @@
+{
+  "verdict": "fail",
+  "exit_code": 1,
+  "dataset": "glove",
+  "run_dir": "runs/ranking-transfer/glove/eda",
+  "gate_file": "/home/adi/gpuq/queue/work/wgan-synthetic-20261220T113328Z-c07056/gates/glove.yaml",
+  "stats_name": "mppca_c64_r8_s2",
+  "allow_unset": false,
+  "allow_condition_mismatch": false,
+  "statistics": [
+    {
+      "statistic": "lid_median",
+      "value": 40.89395361756297,
+      "band": {
+        "min": 31.6113,
+        "max": 38.6362
+      },
+      "status": "fail",
+      "reason": "40.89395361756297 is above the band maximum 38.6362"
+    },
+    {
+      "statistic": "relative_contrast_median",
+      "value": 1.3371452229022198,
+      "band": {
+        "min": 1.3547,
+        "max": 1.4243
+      },
+      "status": "fail",
+      "reason": "1.3371452229022198 is below the band minimum 1.3547"
+    },
+    {
+      "statistic": "hubness_skew",
+      "value": 3.81543509284727,
+      "band": {
+        "min": 3.463,
+        "max": 8.3309
+      },
+      "status": "pass"
+    },
+    {
+      "statistic": "ivf_gini",
+      "value": 0.64382734375,
+      "band": {
+        "min": 0.5339,
+        "max": 0.6526
+      },
+      "status": "pass"
+    }
+  ],
+  "conditions": {
+    "match": true,
+    "mismatched": [],
+    "checks": [
+      {
+        "condition": "n",
+        "summary_key": "ann_measured_rows",
+        "expected": 20000,
+        "actual": 20000,
+        "match": true
+      },
+      {
+        "condition": "k",
+        "summary_key": "ann_measured_k",
+        "expected": 100,
+        "actual": 100,
+        "match": true
+      },
+      {
+        "condition": "nlist",
+        "summary_key": "ann_measured_nlist",
+        "expected": 256,
+        "actual": 256,
+        "match": true
+      }
+    ],
+    "note": "k_hub is not checked: eda_report records no post-clamp actual for the hubness neighbour depth."
+  },
+  "reasons": [
+    "outside band or unusable: lid_median, relative_contrast_median"
+  ]
+}

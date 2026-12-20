@@ -1,0 +1,7 @@
+{
+  "label": "gaussian",
+  "input": "runs/ranking-transfer/sift/fits/gaussian.npy",
+  "input_sha256": "2493e9419e4730c15e5172bafe00043b59671704445276ed414fbd44533ed098",
+  "input_rows": 21000,
+  "draw_seed": 2126016235
+}

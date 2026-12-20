@@ -1,0 +1,77 @@
+{
+  "verdict": "pass",
+  "exit_code": 0,
+  "dataset": "sift",
+  "run_dir": "runs/ranking-transfer/sift/eda",
+  "gate_file": "/home/adi/gpuq/queue/work/wgan-synthetic-20261220T113327Z-566e3f/gates/sift.yaml",
+  "stats_name": "real_d8",
+  "allow_unset": false,
+  "allow_condition_mismatch": false,
+  "statistics": [
+    {
+      "statistic": "lid_median",
+      "value": 17.64491812049817,
+      "band": {
+        "min": 16.0988,
+        "max": 18.5757
+      },
+      "status": "pass"
+    },
+    {
+      "statistic": "relative_contrast_median",
+      "value": 2.2632464675489508,
+      "band": {
+        "min": 2.1469,
+        "max": 2.373
+      },
+      "status": "pass"
+    },
+    {
+      "statistic": "hubness_skew",
+      "value": 1.8544267631453029,
+      "band": {
+        "min": 1.7503,
+        "max": 2.0549
+      },
+      "status": "pass"
+    },
+    {
+      "statistic": "ivf_gini",
+      "value": 0.316546875,
+      "band": {
+        "min": 0.2796,
+        "max": 0.3283
+      },
+      "status": "pass"
+    }
+  ],
+  "conditions": {
+    "match": true,
+    "mismatched": [],
+    "checks": [
+      {
+        "condition": "n",
+        "summary_key": "ann_measured_rows",
+        "expected": 20000,
+        "actual": 20000,
+        "match": true
+      },
+      {
+        "condition": "k",
+        "summary_key": "ann_measured_k",
+        "expected": 100,
+        "actual": 100,
+        "match": true
+      },
+      {
+        "condition": "nlist",
+        "summary_key": "ann_measured_nlist",
+        "expected": 256,
+        "actual": 256,
+        "match": true
+      }
+    ],
+    "note": "k_hub is not checked: eda_report records no post-clamp actual for the hubness neighbour depth."
+  },
+  "reasons": []
+}

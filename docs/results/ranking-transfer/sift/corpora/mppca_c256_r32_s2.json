@@ -1,0 +1,7 @@
+{
+  "label": "mppca_c256_r32_s2",
+  "input": "runs/ranking-transfer/sift/fits/mppca_c256_r32_s2.npy",
+  "input_sha256": "8e119853b8574f6a60686d29493cdb5fa335424b8b7dfbd9d506a7488ba2bd8a",
+  "input_rows": 21000,
+  "draw_seed": 1731301031
+}

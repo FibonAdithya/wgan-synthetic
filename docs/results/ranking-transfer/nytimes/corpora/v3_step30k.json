@@ -1,0 +1,7 @@
+{
+  "label": "v3_step30k",
+  "input": "/home/adi/data/wgan-synthetic/samples/nytimes/v3_step30k.npy",
+  "input_sha256": "1a183fd66c8b2246472c76c8417c45b808ac2c6fbaf3bb24910eb1d701583b41",
+  "input_rows": 50000,
+  "draw_seed": 112762885
+}

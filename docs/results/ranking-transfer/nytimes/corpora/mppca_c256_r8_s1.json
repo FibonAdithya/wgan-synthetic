@@ -1,0 +1,7 @@
+{
+  "label": "mppca_c256_r8_s1",
+  "input": "runs/ranking-transfer/nytimes/fits/mppca_c256_r8_s1.npy",
+  "input_sha256": "86a790b3caf17f0ff0218d393b005a5114749a477ffdd81ccf4f8cee36cb63ce",
+  "input_rows": 21000,
+  "draw_seed": 1338690612
+}

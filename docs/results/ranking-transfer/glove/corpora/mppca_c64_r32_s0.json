@@ -1,0 +1,7 @@
+{
+  "label": "mppca_c64_r32_s0",
+  "input": "runs/ranking-transfer/glove/fits/mppca_c64_r32_s0.npy",
+  "input_sha256": "3e9761ae4cf860cfc109d8e3ad4d50292230902bde25bcea2ee8f293afe62633",
+  "input_rows": 21000,
+  "draw_seed": 1101798457
+}

@@ -1,0 +1,7 @@
+{
+  "label": "v3_best",
+  "input": "/home/adi/data/wgan-synthetic/samples/nytimes/v3_best.npy",
+  "input_sha256": "0c06596a5f51d236319ea39434ca62c962699cac2119cacba6b1e1f031b14ee3",
+  "input_rows": 50000,
+  "draw_seed": 1232763892
+}

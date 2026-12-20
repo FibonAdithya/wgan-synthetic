@@ -1,0 +1,77 @@
+{
+  "verdict": "pass",
+  "exit_code": 0,
+  "dataset": "glove",
+  "run_dir": "runs/ranking-transfer/glove/eda",
+  "gate_file": "/home/adi/gpuq/queue/work/wgan-synthetic-20261220T113328Z-c07056/gates/glove.yaml",
+  "stats_name": "mppca_c1024_r32_s1",
+  "allow_unset": false,
+  "allow_condition_mismatch": false,
+  "statistics": [
+    {
+      "statistic": "lid_median",
+      "value": 37.45813690348292,
+      "band": {
+        "min": 31.6113,
+        "max": 38.6362
+      },
+      "status": "pass"
+    },
+    {
+      "statistic": "relative_contrast_median",
+      "value": 1.3647435199068665,
+      "band": {
+        "min": 1.3547,
+        "max": 1.4243
+      },
+      "status": "pass"
+    },
+    {
+      "statistic": "hubness_skew",
+      "value": 4.298099173083376,
+      "band": {
+        "min": 3.463,
+        "max": 8.3309
+      },
+      "status": "pass"
+    },
+    {
+      "statistic": "ivf_gini",
+      "value": 0.5899132812500001,
+      "band": {
+        "min": 0.5339,
+        "max": 0.6526
+      },
+      "status": "pass"
+    }
+  ],
+  "conditions": {
+    "match": true,
+    "mismatched": [],
+    "checks": [
+      {
+        "condition": "n",
+        "summary_key": "ann_measured_rows",
+        "expected": 20000,
+        "actual": 20000,
+        "match": true
+      },
+      {
+        "condition": "k",
+        "summary_key": "ann_measured_k",
+        "expected": 100,
+        "actual": 100,
+        "match": true
+      },
+      {
+        "condition": "nlist",
+        "summary_key": "ann_measured_nlist",
+        "expected": 256,
+        "actual": 256,
+        "match": true
+      }
+    ],
+    "note": "k_hub is not checked: eda_report records no post-clamp actual for the hubness neighbour depth."
+  },
+  "reasons": []
+}

@@ -1,0 +1,83 @@
+{
+  "verdict": "fail",
+  "exit_code": 1,
+  "dataset": "nytimes",
+  "run_dir": "runs/ranking-transfer/nytimes/eda",
+  "gate_file": "/home/adi/gpuq/queue/work/wgan-synthetic-20261220T113329Z-17236d/gates/nytimes.yaml",
+  "stats_name": "v0_step100k",
+  "allow_unset": false,
+  "allow_condition_mismatch": false,
+  "statistics": [
+    {
+      "statistic": "lid_median",
+      "value": 13.784206002105247,
+      "band": {
+        "min": 53.2123,
+        "max": 58.8137
+      },
+      "status": "fail",
+      "reason": "13.784206002105247 is below the band minimum 53.2123"
+    },
+    {
+      "statistic": "relative_contrast_median",
+      "value": 2.077823186217568,
+      "band": {
+        "min": 1.206,
+        "max": 1.333
+      },
+      "status": "fail",
+      "reason": "2.077823186217568 is above the band maximum 1.333"
+    },
+    {
+      "statistic": "hubness_skew",
+      "value": 1.3771257767176908,
+      "band": {
+        "min": 2.0057,
+        "max": 3.5101
+      },
+      "status": "fail",
+      "reason": "1.3771257767176908 is below the band minimum 2.0057"
+    },
+    {
+      "statistic": "ivf_gini",
+      "value": 0.22509179687499992,
+      "band": {
+        "min": 0.7602,
+        "max": 0.8403
+      },
+      "status": "fail",
+      "reason": "0.22509179687499992 is below the band minimum 0.7602"
+    }
+  ],
+  "conditions": {
+    "match": true,
+    "mismatched": [],
+    "checks": [
+      {
+        "condition": "n",
+        "summary_key": "ann_measured_rows",
+        "expected": 20000,
+        "actual": 20000,
+        "match": true
+      },
+      {
+        "condition": "k",
+        "summary_key": "ann_measured_k",
+        "expected": 100,
+        "actual": 100,
+        "match": true
+      },
+      {
+        "condition": "nlist",
+        "summary_key": "ann_measured_nlist",
+        "expected": 256,
+        "actual": 256,
+        "match": true
+      }
+    ],
+    "note": "k_hub is not checked: eda_report records no post-clamp actual for the hubness neighbour depth."
+  },
+  "reasons": [
+    "outside band or unusable: lid_median, relative_contrast_median, hubness_skew, ivf_gini"
+  ]
+}

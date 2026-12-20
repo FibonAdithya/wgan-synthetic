@@ -21,6 +21,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 STATS = ["lid_median", "relative_contrast_median", "hubness_skew", "ivf_gini"]
@@ -51,6 +52,13 @@ GROUP_STYLE = {
     "gaussian": ("#00b894", "P", "Gaussian"),
     "mppca": ("#257de0", "o", "MPPCA"),
 }
+
+
+def _plain_log_ticks(axis) -> None:
+    """Label a log axis at 1, 2 and 5 times each power of ten, as plain numbers."""
+    axis.set_major_locator(LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
+    axis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+    axis.set_minor_formatter(NullFormatter())
 
 
 def style(group: str):
@@ -113,6 +121,14 @@ def figure(family: str, a: dict) -> str:
                     )
             if log:
                 ax.set_yscale("log")
+                _plain_log_ticks(ax.yaxis)
+            # One far outlier (NYTimes v1_step100k, contrast 15) squeezes the
+            # rest of a linear axis; a statistic can be zero or negative, so
+            # log only when every value is positive.
+            xvals = [c["stats"][stat] for c in corpora]
+            if min(xvals) > 0 and max(xvals) / min(xvals) > 10:
+                ax.set_xscale("log")
+                _plain_log_ticks(ax.xaxis)
             rho = a["spearman"][stat][cost]
             ax.set_title(
                 f"rho {rho:+.2f}" if rho is not None else "rho n/a",

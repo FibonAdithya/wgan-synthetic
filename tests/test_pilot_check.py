@@ -63,6 +63,7 @@ def test_a_healthy_record_passes():
         "selection_finite",
         "lid_at_least_a_quarter",
         "memory_below_limit",
+        "critic_bounded",
     ]
     assert verdict["steps_per_second"] == pytest.approx(5.0)
 
@@ -76,13 +77,44 @@ def test_a_non_finite_loss_fails(value):
     assert verdict["pass"] is False and failed(verdict) == ["losses_finite"]
 
 
+def test_a_runaway_critic_fails_while_every_loss_is_finite():
+    """Catches the failure the first four criteria miss: on 2026-12-21 the
+    set-transformer critic's estimate reached 211,201 by step 300 with every
+    loss finite and the generated LID near real."""
+    meta = record()
+    meta["metrics"][3]["wasserstein"] = 211201.45
+    verdict = pilot_verdict(meta, STEP)
+    assert verdict["pass"] is False and failed(verdict) == ["critic_bounded"]
+    meta["metrics"][3]["wasserstein"] = -11.0  # the bound is on the magnitude
+    assert failed(pilot_verdict(meta, STEP)) == ["critic_bounded"]
+
+
+def test_critic_bound_is_inclusive_and_reads_every_entry():
+    """Catches < for <=, and a check of the last entry only."""
+    meta = record()
+    meta["metrics"][0]["wasserstein"] = 10.0
+    assert pilot_verdict(meta, STEP)["pass"] is True
+    meta["metrics"][0]["wasserstein"] = 10.01
+    assert failed(pilot_verdict(meta, STEP)) == ["critic_bounded"]
+    assert pilot_verdict(meta, STEP, wasserstein_bound=20.0)["pass"] is True
+
+
+def test_a_log_without_the_estimate_fails_the_critic_criterion():
+    """Catches a missing key passing by default."""
+    meta = record()
+    del meta["metrics"][2]["wasserstein"]
+    assert failed(pilot_verdict(meta, STEP)) == ["critic_bounded"]
+    meta["metrics"] = []
+    assert failed(pilot_verdict(meta, STEP)) == ["losses_finite", "critic_bounded"]
+
+
 def test_a_log_that_stops_early_fails():
     """Catches a truncated log passing because what it holds is finite."""
     meta = record()
     meta["metrics"] = [m for m in meta["metrics"] if m["step"] <= 2750]
     assert failed(pilot_verdict(meta, STEP)) == ["losses_finite"]
     meta["metrics"] = []
-    assert failed(pilot_verdict(meta, STEP)) == ["losses_finite"]
+    assert failed(pilot_verdict(meta, STEP)) == ["losses_finite", "critic_bounded"]
 
 
 def test_a_bad_loss_after_the_pilot_step_is_not_this_pilots_business():

@@ -5,6 +5,7 @@ import contextlib
 import json
 import math
 import random
+import time
 from collections.abc import Iterator, Mapping
 from functools import partial
 from pathlib import Path
@@ -33,6 +34,7 @@ from src.models.critic import (
     score_population,
 )
 from src.models.generator import (
+    GENERATOR_TYPE_ALIASES,
     LinearSkipGenerator,
     SphericalGenerator,
     build_generator,
@@ -443,6 +445,119 @@ def output_normalize(model_cfg: Mapping[str, Any]) -> bool:
     return bool(model_cfg.get("output_normalize", True))
 
 
+def check_output_nonneg(model_cfg: Mapping[str, Any], x_train: np.ndarray) -> None:
+    """Refuse a `model.output_nonneg` that contradicts the training rows.
+
+    The key switches the ReLU of `generator_type: transformer`. It is checked
+    in both directions so that the data fix its value and nobody chooses it:
+    true is refused when a training row has a negative entry, because the
+    ReLU could never produce it, and false is refused when no row has one,
+    because the corpus then has a support the generator should share (SIFT's
+    exact zeros). Other generator types do not take the key
+    (`build_generator` refuses it), so there is nothing to check for them.
+
+    `x_train` is the preprocessed training split, which is the space the
+    generator writes in.
+    """
+    kind = model_cfg.get("generator_type", "mlp")
+    if GENERATOR_TYPE_ALIASES.get(kind, kind) != "transformer":
+        return
+    has_negative = bool((x_train < 0).any())
+    if model_cfg["output_nonneg"] and has_negative:
+        raise ValueError(
+            "model.output_nonneg is true, but the training rows have negative "
+            "entries, which the generator's ReLU cannot produce; set it to false"
+        )
+    if not model_cfg["output_nonneg"] and not has_negative:
+        raise ValueError(
+            "model.output_nonneg is false, but no training row has a negative "
+            "entry; set it to true so that the generator shares that support"
+        )
+
+
+# Below this separation between the real and generated scores the ratio in
+# `critic_gap` is noise divided by noise.
+CRITIC_GAP_EPS = 1.0e-12
+
+
+def critic_gap(train: float, holdout: float, fake: float) -> float | None:
+    """How much of the critic's real-versus-generated separation is a
+    preference for the training rows over unseen real rows.
+
+    `(train - holdout) / (train - fake)` on mean critic scores. Near 0 the
+    critic scores held-out real rows like training rows. A value that grows
+    towards 1 says it recognises the rows it was trained on, which is how a
+    critic memorises. None when the critic does not score real rows above
+    generated ones (including a NaN score), where the ratio has no meaning.
+    """
+    separation = train - fake
+    if not separation > CRITIC_GAP_EPS:
+        return None
+    return (train - holdout) / separation
+
+
+def critic_readouts(
+    critic: nn.Module,
+    generator: nn.Module,
+    rows_train: Tensor,
+    rows_holdout: Tensor,
+    latents: Tensor,
+    batch_size: int,
+    device: torch.device,
+    normalize: bool,
+) -> dict[str, float | None]:
+    """Critic scores on fixed training, holdout and generated rows.
+
+    The three inputs hold the same number of rows, a multiple of
+    `batch_size`, and are scored one batch at a time, because a set critic's
+    score depends on the batch and training shows it `batch_size` rows. The
+    rows and the latents are fixed for the run (`training.critic_gap_batches`
+    in `train`), so the readout at two steps differs only through the
+    weights.
+
+    For a critic with `attention_entropy` (the set transformer) the entropy
+    of its first block's attention is read on the first batch of training
+    rows and of generated rows, beside its maximum `log(batch_size)`.
+
+    Reads the weights it is given and draws nothing, so calling it does not
+    move the training stream, for a generator whose forward pass is
+    deterministic.
+    """
+    n_batches = rows_train.shape[0] // batch_size
+    sums = {"train": 0.0, "holdout": 0.0, "fake": 0.0}
+    first: dict[str, Tensor] = {}
+    was_training = generator.training
+    generator.eval()
+    with torch.no_grad():
+        for b in range(n_batches):
+            rows = slice(b * batch_size, (b + 1) * batch_size)
+            fake = generator(latents[rows].to(device))
+            batches = {
+                "train": rows_train[rows].to(device),
+                "holdout": rows_holdout[rows].to(device),
+                "fake": normalize_l2(fake) if normalize else fake,
+            }
+            if b == 0:
+                first = batches
+            for name, x in batches.items():
+                population = "fake" if name == "fake" else "real"
+                scores = score_population(critic, x, population)
+                sums[name] += float(scores.mean().item())
+    generator.train(was_training)
+    means = {name: total / n_batches for name, total in sums.items()}
+    out: dict[str, float | None] = {
+        "critic_score_train": means["train"],
+        "critic_score_holdout": means["holdout"],
+        "critic_score_fake": means["fake"],
+        "critic_gap": critic_gap(means["train"], means["holdout"], means["fake"]),
+    }
+    if hasattr(critic, "attention_entropy"):
+        out["critic_attn_entropy_real"] = critic.attention_entropy(first["train"])
+        out["critic_attn_entropy_fake"] = critic.attention_entropy(first["fake"])
+        out["critic_attn_entropy_max"] = math.log(batch_size)
+    return out
+
+
 def sample_generator(
     generator: nn.Module,
     num_samples: int,
@@ -680,6 +795,7 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
 
     generator = build_generator(model_cfg, output_dim=descriptor_dim).to(device)
     critic = build_critic(model_cfg, input_dim=descriptor_dim).to(device)
+    check_output_nonneg(model_cfg, x_train)
 
     lr_g = float(train_cfg["lr_g"])
     lr_d = float(train_cfg["lr_d"])
@@ -715,6 +831,42 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
             pin_memory=(device.type == "cuda"),
         )
         data_iter = iter(loader)
+
+    # Fixed rows and latents for the critic readouts (critic_readouts), drawn
+    # with generators of their own so that a run with the key trains exactly
+    # as it would without it.
+    gap_batches = train_cfg.get("critic_gap_batches")
+    if gap_batches is not None:
+        gap_batches = int(gap_batches)
+        gap_rows = gap_batches * int(train_cfg["batch_size"])
+        if gap_batches < 1:
+            raise ValueError(
+                f"training.critic_gap_batches must be at least 1, got {gap_batches}"
+            )
+        if flagged or bank_critic:
+            raise ValueError(
+                "training.critic_gap_batches is not supported with model.n_flags "
+                "or critic_type 'neighbourhood_bank'"
+            )
+        if min(x_train.shape[0], x_holdout.shape[0]) < gap_rows:
+            raise ValueError(
+                f"training.critic_gap_batches={gap_batches} needs {gap_rows} rows "
+                f"in each split; train has {x_train.shape[0]}, holdout has "
+                f"{x_holdout.shape[0]}"
+            )
+        gap_rng = np.random.default_rng(seed)
+        gap_train, gap_holdout = (
+            torch.from_numpy(
+                np.ascontiguousarray(
+                    x[np.sort(gap_rng.choice(x.shape[0], gap_rows, replace=False))],
+                    dtype=np.float32,
+                )
+            )
+            for x in (x_train, x_holdout)
+        )
+        gap_latents = torch.randn(
+            gap_rows, latent_dim, generator=torch.Generator().manual_seed(seed)
+        )
 
     # Generator EMA (stabilises samples / checkpoint). Disabled when decay <= 0.
     ema_decay = float(train_cfg.get("ema_decay", 0.0))
@@ -897,6 +1049,9 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
     # written before a resume). inf < inf is False, so under `gate` a run
     # where every evaluation scores inf never sets this -- checked below.
     best_checkpoint_written = best_score < float("inf")
+    if device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats(device)
+    train_start = time.perf_counter()
 
     for step in range(start_step + 1, num_gen_steps + 1):
         d_loss_val = 0.0
@@ -1062,6 +1217,22 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
             print(json.dumps(msg))
 
         if step % eval_every == 0 or step == num_gen_steps:
+            # Read from the live generator, which is the one the critic is
+            # trained against, so before the EMA swap below.
+            readouts = (
+                critic_readouts(
+                    critic,
+                    generator,
+                    gap_train,
+                    gap_holdout,
+                    gap_latents,
+                    batch_size=int(train_cfg["batch_size"]),
+                    device=device,
+                    normalize=norm_out,
+                )
+                if gap_batches is not None
+                else {}
+            )
             # Evaluate / sample from the (bias-corrected) EMA weights for a
             # stabilised view; the context manager restores the live weights on
             # the way out, including if the eval body raises. No-op when EMA is
@@ -1117,6 +1288,7 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
                         )
                         stats.update(gate)
                         stats["selection_score"] = score
+                stats.update(readouts)
                 stats["step"] = step
                 run_meta.setdefault("eval", []).append(stats)
                 print(json.dumps({"eval": stats}))
@@ -1176,6 +1348,21 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
                 output_normalize=norm_out,
                 n_flags=n_flags,
             )
+
+    # Steps run by this call, so a resumed run's rate is steps / train_seconds.
+    # The seconds include the evaluations.
+    run_meta["timing"] = {
+        "train_seconds": time.perf_counter() - train_start,
+        "steps": num_gen_steps - start_step,
+    }
+    run_meta["gpu_peak"] = (
+        {
+            "max_memory_allocated_bytes": int(torch.cuda.max_memory_allocated(device)),
+            "max_memory_reserved_bytes": int(torch.cuda.max_memory_reserved(device)),
+        }
+        if device.type == "cuda"
+        else None
+    )
 
     with (out_dir / "run_metadata.json").open("w", encoding="utf-8") as f:
         json.dump(run_meta, f, indent=2)

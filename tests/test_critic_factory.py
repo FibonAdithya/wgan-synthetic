@@ -14,6 +14,13 @@ from src.models.critic import (
 )
 
 BASE_CFG = {"critic_hidden_dims": [16, 8], "negative_slope": 0.2}
+# set_transformer has no default sizes, so a loop over every type supplies them.
+SET_TRANSFORMER_SIZES = {
+    "critic_width": 8,
+    "critic_depth": 1,
+    "critic_heads": 2,
+    "critic_mlp_dim": 16,
+}
 
 
 def test_the_documented_types():
@@ -23,6 +30,7 @@ def test_the_documented_types():
         "neighbourhood",
         "neighbourhood_bank",
         "neighbourhood_set",
+        "set_transformer",
     )
 
 
@@ -62,8 +70,10 @@ def test_neighbourhood_defaults_k_20_and_floor_0_01():
 def test_negative_slope_reaches_every_class():
     """Catches negative_slope dropped on one branch"""
     for kind in CRITIC_TYPES:
+        sizes = SET_TRANSFORMER_SIZES if kind == "set_transformer" else {}
         critic = build_critic(
-            dict(BASE_CFG, critic_type=kind, negative_slope=0.31), input_dim=6
+            dict(BASE_CFG, critic_type=kind, negative_slope=0.31, **sizes),
+            input_dim=6,
         )
         net = critic.net if isinstance(critic, Critic) else critic.mlp.net
         modules = list(net)

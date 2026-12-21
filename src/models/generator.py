@@ -9,6 +9,7 @@ import torch.nn.functional as F
 from torch import Tensor, nn
 
 from src.models.conditional import FlagConditionedGenerator
+from src.models.transformer import TransformerGenerator
 
 
 class Generator(nn.Module):
@@ -620,6 +621,43 @@ class StructuredGateGenerator(nn.Module):
 # architecture it named, or those checkpoints become unloadable.
 GENERATOR_TYPE_ALIASES = {"sparse": "gated"}
 
+# Every key `generator_type: transformer` reads. None has a default: a
+# checkpoint is rebuilt from its run config, so a size the config does not
+# record would change with the code.
+TRANSFORMER_KEYS = (
+    "latent_dim",
+    "transformer_tokens",
+    "transformer_width",
+    "transformer_depth",
+    "transformer_heads",
+    "transformer_mlp_dim",
+    "output_nonneg",
+)
+
+
+def _build_transformer(
+    model_cfg: Mapping[str, Any], output_dim: int
+) -> TransformerGenerator:
+    missing = [key for key in TRANSFORMER_KEYS if key not in model_cfg]
+    if missing:
+        raise ValueError(
+            f"generator_type 'transformer' needs every key of {TRANSFORMER_KEYS} "
+            f"in the model block; missing: {missing}"
+        )
+    nonneg = model_cfg["output_nonneg"]
+    if not isinstance(nonneg, bool):
+        raise ValueError(f"model.output_nonneg must be true or false, got {nonneg!r}")
+    return TransformerGenerator(
+        latent_dim=int(model_cfg["latent_dim"]),
+        output_dim=output_dim,
+        num_tokens=int(model_cfg["transformer_tokens"]),
+        width=int(model_cfg["transformer_width"]),
+        depth=int(model_cfg["transformer_depth"]),
+        heads=int(model_cfg["transformer_heads"]),
+        mlp_dim=int(model_cfg["transformer_mlp_dim"]),
+        output_nonneg=nonneg,
+    )
+
 
 def build_generator(model_cfg: Mapping[str, Any], output_dim: int) -> nn.Module:
     """Build the configured generator, defaulting to the legacy MLP."""
@@ -630,6 +668,13 @@ def build_generator(model_cfg: Mapping[str, Any], output_dim: int) -> nn.Module:
             "generator_type 'book_latent' is built by "
             "src.models.book_latent.build_book_latent and sampled by "
             "src.sample.sample_books, not by build_generator"
+        )
+    if "output_nonneg" in model_cfg and kind != "transformer":
+        # Refused, not ignored: a config that sets it expects exact zeros,
+        # and no other generator type applies the ReLU it switches.
+        raise ValueError(
+            "model.output_nonneg is read by generator_type 'transformer' only, "
+            f"got generator_type {kind!r}"
         )
     n_flags = model_cfg.get("n_flags")
     if n_flags is not None:
@@ -646,6 +691,9 @@ def build_generator(model_cfg: Mapping[str, Any], output_dim: int) -> nn.Module:
             negative_slope=float(model_cfg["negative_slope"]),
         )
         return FlagConditionedGenerator(base, 2)
+    if kind == "transformer":
+        # Before `common`: this type has no generator_hidden_dims.
+        return _build_transformer(model_cfg, output_dim)
     common = {
         "latent_dim": int(model_cfg["latent_dim"]),
         "output_dim": output_dim,

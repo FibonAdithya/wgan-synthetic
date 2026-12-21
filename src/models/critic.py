@@ -7,6 +7,7 @@ import torch
 from torch import Tensor, nn
 
 from src.models.conditional import FlagConditionedCritic
+from src.models.transformer import TransformerBlock
 
 
 class Critic(nn.Module):
@@ -501,11 +502,93 @@ class SetNeighbourhoodCritic(nn.Module):
         return self.mlp(torch.cat([x, a.to(x.dtype)], dim=1))
 
 
+class SetTransformerCritic(nn.Module):
+    """Self-attention across the rows of a batch, then the per-vector MLP on
+    each row and its output token.
+
+        h_i = Linear(x_i)                      D -> width
+        t   = depth pre-norm blocks over (h_1, ..., h_n), then LayerNorm
+        s_i = MLP_out([x_i, t_i])              D + width -> 1
+
+    Spec: docs/ai/specs/2026-12-20-generic-generator-design.md. The batch is
+    one sequence whose tokens are the rows, all real or all generated. There
+    is no positional information, so the scores do not depend on the order
+    of the rows. For unit-norm rows the inner product is monotone in the
+    distance, so attention on linear maps of the rows can weight near rows
+    more; unlike `SetNeighbourhoodCritic`, which is handed each row's k
+    nearest neighbours, this critic has to learn which rows to read.
+
+    The interface is `SetNeighbourhoodCritic`'s: one score per row that
+    depends on the batch, so `score_population` and `gradient_penalty` apply
+    unchanged, and the penalty bounds the gradient of the summed score with
+    respect to each row.
+
+    Requires `training.amp: false`, as the other set critics do.
+    """
+
+    def __init__(
+        self,
+        input_dim: int,
+        hidden_dims: Iterable[int],
+        width: int,
+        depth: int,
+        heads: int,
+        mlp_dim: int,
+        negative_slope: float = 0.2,
+    ):
+        super().__init__()
+        if depth < 1:
+            raise ValueError(f"critic_depth must be positive, got {depth}")
+        self.embed = nn.Linear(input_dim, width)
+        self.blocks = nn.ModuleList(
+            TransformerBlock(width, heads, mlp_dim) for _ in range(depth)
+        )
+        self.norm = nn.LayerNorm(width)
+        self.mlp = Critic(
+            input_dim=input_dim + width,
+            hidden_dims=hidden_dims,
+            negative_slope=negative_slope,
+        )
+
+    def tokens(self, x: Tensor) -> Tensor:
+        """`(n, width)`: each row after it has attended to the batch."""
+        h = self.embed(x)[None]  # one sequence of n rows
+        for block in self.blocks:
+            h = block(h)
+        return self.norm(h)[0]
+
+    def forward(self, x: Tensor) -> Tensor:
+        return self.mlp(torch.cat([x, self.tokens(x).to(x.dtype)], dim=1))
+
+    def attention_entropy(self, x: Tensor) -> float:
+        """Mean entropy, in nats, of the first block's attention over the rows.
+
+        log(n) means every row reads the whole batch evenly, which is what
+        the critic does before it has learned to use neighbourhoods; a value
+        well below that means rows attend to a few others.
+        """
+        with torch.no_grad():
+            block = self.blocks[0]
+            w = block.attn.weights(block.norm1(self.embed(x)[None]))
+            entropy = -(w * torch.log(w.clamp_min(1.0e-12))).sum(dim=-1)
+            return float(entropy.mean().item())
+
+
 CRITIC_TYPES = (
     "per_vector",
     "neighbourhood",
     "neighbourhood_bank",
     "neighbourhood_set",
+    "set_transformer",
+)
+
+# The sizes `critic_type: set_transformer` reads, none with a default: a
+# checkpoint is rebuilt from its run config.
+SET_TRANSFORMER_KEYS = (
+    "critic_width",
+    "critic_depth",
+    "critic_heads",
+    "critic_mlp_dim",
 )
 
 
@@ -565,6 +648,21 @@ def build_critic(model_cfg: Mapping[str, Any], input_dim: int) -> nn.Module:
             ),
             edge_dim=int(model_cfg.get("critic_edge_dim", 128)),
             edge_pool=str(model_cfg.get("critic_edge_pool", "max")),
+            **common,
+        )
+    if kind == "set_transformer":
+        missing = [key for key in SET_TRANSFORMER_KEYS if key not in model_cfg]
+        if missing:
+            raise ValueError(
+                f"critic_type 'set_transformer' needs every key of "
+                f"{SET_TRANSFORMER_KEYS} in the model block; missing: {missing}"
+            )
+        return SetTransformerCritic(
+            input_dim=input_dim,
+            width=int(model_cfg["critic_width"]),
+            depth=int(model_cfg["critic_depth"]),
+            heads=int(model_cfg["critic_heads"]),
+            mlp_dim=int(model_cfg["critic_mlp_dim"]),
             **common,
         )
     raise ValueError(f"Unknown critic_type: {kind!r}; expected one of {CRITIC_TYPES}")

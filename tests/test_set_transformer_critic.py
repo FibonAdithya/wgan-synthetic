@@ -7,6 +7,7 @@ import math
 import numpy as np
 import pytest
 import torch
+from torch import nn
 
 from src.models.critic import CRITIC_TYPES, SetTransformerCritic, build_critic
 from src.train.train_wgan_gp import gradient_penalty
@@ -19,8 +20,16 @@ CFG = {
     "critic_depth": 2,
     "critic_heads": 2,
     "critic_mlp_dim": 16,
+    "critic_gp_alpha": "batch",
 }
-KEYS = ["critic_width", "critic_depth", "critic_heads", "critic_mlp_dim"]
+KEYS = [
+    "critic_width",
+    "critic_depth",
+    "critic_heads",
+    "critic_mlp_dim",
+    "critic_gp_alpha",
+]
+CPU = torch.device("cpu")
 
 
 def _unit(seed, n, dim):
@@ -33,8 +42,28 @@ def _unit(seed, n, dim):
 def _critic(dim=5):
     torch.manual_seed(0)
     return SetTransformerCritic(
-        input_dim=dim, hidden_dims=[12, 6], width=8, depth=2, heads=2, mlp_dim=16
+        input_dim=dim,
+        hidden_dims=[12, 6],
+        width=8,
+        depth=2,
+        heads=2,
+        mlp_dim=16,
+        gp_alpha="batch",
     )
+
+
+class Recorder(nn.Module):
+    """Keeps the batch `gradient_penalty` hands the critic."""
+
+    def __init__(self, gp_alpha=None):
+        super().__init__()
+        if gp_alpha is not None:
+            self.gp_alpha = gp_alpha
+        self.seen = None
+
+    def forward(self, x):
+        self.seen = x.detach().clone()
+        return x.sum(dim=1)
 
 
 @pytest.mark.parametrize("n", [1, 2, 7])
@@ -120,3 +149,64 @@ def test_factory_requires_every_key(key):
 def test_depth_must_be_positive():
     with pytest.raises(ValueError, match="depth"):
         build_critic(dict(CFG, critic_depth=0), input_dim=5)
+
+
+def test_batch_mode_mixes_the_whole_batch_with_one_weight():
+    """Catches the penalty still drawing a weight per row for this critic,
+    which leaves it unconstrained between an all-real and an all-generated
+    batch. With real = 1 and generated = 0 the mixed rows are the weights."""
+    real, fake = torch.ones(16, 3), torch.zeros(16, 3)
+    critic = Recorder("batch")
+    torch.manual_seed(0)
+    gradient_penalty(critic, real, fake, device=CPU)
+    weights = critic.seen[:, 0]
+    assert torch.all(weights == weights[0])
+    assert 0.0 <= float(weights[0]) <= 1.0
+    assert torch.all(critic.seen == weights[0])
+    # Different batches get different weights.
+    gradient_penalty(critic, real, fake, device=CPU)
+    assert critic.seen[0, 0] != weights[0]
+
+
+@pytest.mark.parametrize("gp_alpha", [None, "row"])
+def test_row_mode_draws_what_the_penalty_always_drew(gp_alpha):
+    """Catches any change to the random stream or the mixing of every other
+    critic: one uniform weight per row, drawn in one call."""
+    real, fake = _unit(11, 8, 5), _unit(12, 8, 5)
+    critic = Recorder(gp_alpha)
+    torch.manual_seed(5)
+    gradient_penalty(critic, real, fake, device=CPU)
+    drawn_next = torch.rand(1)
+    torch.manual_seed(5)
+    alpha = torch.rand(8, 1)
+    expected_next = torch.rand(1)
+    assert torch.equal(drawn_next, expected_next)
+    assert torch.allclose(critic.seen, alpha * real + (1.0 - alpha) * fake)
+    assert critic.seen[:, 0].unique().numel() == 8
+
+
+def test_the_critic_carries_its_penalty_mode():
+    """Catches the key being read and dropped: gradient_penalty reads the
+    attribute, not the config."""
+    assert build_critic(dict(CFG), input_dim=5).gp_alpha == "batch"
+    assert build_critic(dict(CFG, critic_gp_alpha="row"), input_dim=5).gp_alpha == "row"
+
+
+@pytest.mark.parametrize("value", ["rows", "per_batch", "", None, True])
+def test_gp_alpha_must_be_row_or_batch(value):
+    with pytest.raises(ValueError, match="critic_gp_alpha"):
+        build_critic(dict(CFG, critic_gp_alpha=value), input_dim=5)
+
+
+@pytest.mark.parametrize("kind", [None, "per_vector", "neighbourhood_set"])
+def test_gp_alpha_is_refused_for_other_critics(kind):
+    """Catches the key being ignored by a critic that is penalised per row."""
+    cfg = {
+        "critic_hidden_dims": [8],
+        "negative_slope": 0.2,
+        "critic_gp_alpha": "batch",
+    }
+    if kind is not None:
+        cfg["critic_type"] = kind
+    with pytest.raises(ValueError, match="critic_gp_alpha"):
+        build_critic(cfg, input_dim=5)

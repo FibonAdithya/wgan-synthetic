@@ -44,6 +44,7 @@ ARMS = {
         "critic_depth": 1,
         "critic_heads": 2,
         "critic_mlp_dim": 16,
+        "critic_gp_alpha": "batch",
     },
 }
 

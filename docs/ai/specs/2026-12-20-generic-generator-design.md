@@ -177,6 +177,18 @@ per row: the existing Critic MLP on [row, its output token]  →  one score per 
   the critic uses it.
 - **The gradient penalty differentiates twice through the critic.** A unit test must show
   that this runs through the attention implementation chosen.
+- **One mixing weight per batch in the gradient penalty (added 2026-12-21, approved by the
+  owner).** `gradient_penalty` mixes each real row with a generated row using a random
+  weight per row. Every mixed batch then holds rows at all weights, so all mixed batches
+  have about the same batch-level statistics, and a critic that pools over the batch is
+  never penalised on the path from an all-generated batch to an all-real one. On the
+  laptop CPU (NYTimes, seed 42, one run each, MEASURED 2026-12-21) the Wasserstein
+  estimate of arm TT reached 211,201 at step 300 with one weight per row, and stayed
+  within 0.78 over 400 steps with one weight per batch. With one weight per batch the
+  mixed batch moves along the whole path, so the score gap between the two batches is
+  bounded by the mean distance between their paired rows. The key is
+  `model.critic_gp_alpha: batch`, read by this critic only; every other critic keeps one
+  weight per row and draws the same random stream as before.
 
 ### Arms
 
@@ -187,7 +199,8 @@ per row: the existing Critic MLP on [row, its output token]  →  one score per 
 | TT | transformer | set transformer | generator and critic |
 
 No arm uses a regularizer. From C to T only the generator changes, and from T to TT only the
-critic changes, so a difference between two arms has one cause. Arm C is my addition: it uses
+critic changes (with the way its gradient penalty mixes rows, see Critic), so a difference
+between two arms has one cause. Arm C is my addition: it uses
 only existing code, and without it a pass by T or TT could be the set critic's doing.
 
 One `training` block for every arm and family. Where the three admitted configs agree we

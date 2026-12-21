@@ -90,6 +90,10 @@ SET_TRANSFORMER_CRITIC = {
     "critic_depth": 3,
     "critic_heads": 4,
     "critic_mlp_dim": 1024,
+    # One mixing weight per batch in the gradient penalty. With one per row
+    # this critic's scores ran away within 300 steps (see SetTransformerCritic);
+    # the owner approved the change on 2026-12-21.
+    "critic_gp_alpha": "batch",
 }
 
 # One block for every arm and family. No regularizer: the alphas are absent

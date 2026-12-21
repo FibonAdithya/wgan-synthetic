@@ -171,9 +171,18 @@ def gradient_penalty(
     With `flags`, the critic is called as `critic(interpolated, flags)`. The
     flags are discrete and are not differentiated; the gradient is taken with
     respect to `interpolated` only.
+
+    Each row is mixed with its own random weight, unless the critic carries
+    `gp_alpha == "batch"` (`SetTransformerCritic` with
+    `model.critic_gp_alpha: batch`), in which case one weight is drawn for
+    the whole batch; that class's docstring says why. Every other critic
+    draws exactly what it always drew.
     """
     batch_size = real.shape[0]
-    alpha = torch.rand(batch_size, 1, device=device)
+    if getattr(critic, "gp_alpha", "row") == "batch":
+        alpha = torch.rand(1, 1, device=device)
+    else:
+        alpha = torch.rand(batch_size, 1, device=device)
     alpha = alpha.expand_as(real)
     interpolated = alpha * real + (1.0 - alpha) * fake
     interpolated.requires_grad_(True)

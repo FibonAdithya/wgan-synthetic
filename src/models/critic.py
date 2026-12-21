@@ -418,6 +418,9 @@ def score_population(
 
 
 EDGE_POOLS = ("max", "mean")
+# How `gradient_penalty` mixes real and generated rows: one weight per row
+# (every critic's behaviour unless it says otherwise) or one for the batch.
+GP_ALPHAS = ("row", "batch")
 
 
 class SetNeighbourhoodCritic(nn.Module):
@@ -523,6 +526,19 @@ class SetTransformerCritic(nn.Module):
     unchanged, and the penalty bounds the gradient of the summed score with
     respect to each row.
 
+    `gp_alpha` says how `gradient_penalty` mixes real and generated rows
+    for this critic: `row` draws one weight per row, as for every other
+    critic, and `batch` draws one weight for the whole batch. With `row`,
+    every mixed batch holds rows at all weights, so all of them have about
+    the same batch-level statistics, and a critic that pools over the batch
+    is never penalised on the path from an all-generated batch to an
+    all-real one. Measured on 2026-12-21 (NYTimes, seed 42, laptop CPU):
+    with `row` the Wasserstein estimate passed 200,000 within 300 steps;
+    with `batch` it stayed below 1 for 400. With `batch` the mixed batch
+    moves along that whole path, so the score gap between the two batches
+    is bounded by the mean distance between their paired rows. The key is
+    required, so a run config records which penalty it trained with.
+
     Requires `training.amp: false`, as the other set critics do.
     """
 
@@ -534,11 +550,17 @@ class SetTransformerCritic(nn.Module):
         depth: int,
         heads: int,
         mlp_dim: int,
+        gp_alpha: str,
         negative_slope: float = 0.2,
     ):
         super().__init__()
         if depth < 1:
             raise ValueError(f"critic_depth must be positive, got {depth}")
+        if gp_alpha not in GP_ALPHAS:
+            raise ValueError(
+                f"critic_gp_alpha must be one of {GP_ALPHAS}, got {gp_alpha!r}"
+            )
+        self.gp_alpha = str(gp_alpha)
         self.embed = nn.Linear(input_dim, width)
         self.blocks = nn.ModuleList(
             TransformerBlock(width, heads, mlp_dim) for _ in range(depth)
@@ -589,6 +611,7 @@ SET_TRANSFORMER_KEYS = (
     "critic_depth",
     "critic_heads",
     "critic_mlp_dim",
+    "critic_gp_alpha",
 )
 
 
@@ -600,6 +623,13 @@ def build_critic(model_cfg: Mapping[str, Any], input_dim: int) -> nn.Module:
     rather than silently training the default.
     """
     kind = str(model_cfg.get("critic_type", "per_vector"))
+    if "critic_gp_alpha" in model_cfg and kind != "set_transformer":
+        # Refused, not ignored: every other critic is penalised with one
+        # weight per row, and a config that sets the key expects otherwise.
+        raise ValueError(
+            "model.critic_gp_alpha is read by critic_type 'set_transformer' only, "
+            f"got critic_type {kind!r}"
+        )
     n_flags = model_cfg.get("n_flags")
     if n_flags is not None:
         if int(n_flags) != 2:
@@ -663,6 +693,7 @@ def build_critic(model_cfg: Mapping[str, Any], input_dim: int) -> nn.Module:
             depth=int(model_cfg["critic_depth"]),
             heads=int(model_cfg["critic_heads"]),
             mlp_dim=int(model_cfg["critic_mlp_dim"]),
+            gp_alpha=str(model_cfg["critic_gp_alpha"]),
             **common,
         )
     raise ValueError(f"Unknown critic_type: {kind!r}; expected one of {CRITIC_TYPES}")

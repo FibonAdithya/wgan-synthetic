@@ -35,6 +35,7 @@ model:
   critic_depth: 3
   critic_heads: 4
   critic_mlp_dim: 1024
+  critic_gp_alpha: batch
 training:
   batch_size: 512
   num_gen_steps: 100000

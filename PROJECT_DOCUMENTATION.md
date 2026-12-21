@@ -438,7 +438,7 @@ batch with no positional information, and the MLP head scores each row
 from the row and its output token. It is handed no neighbours and has to
 learn which rows to read; the trainer can log the entropy of its first
 block's attention, see `training.critic_gap_batches`. Its four size keys
-are required and have no default).
+and `critic_gp_alpha` are required and have no default).
 
 Why: a per-vector critic cannot see local dimension, so a low-rank sheet
 with the right covariance envelope is, to it, the corpus. NYTimes v1
@@ -457,6 +457,7 @@ batch-dependent critic (its docstring says so).
 | `model.critic_edge_dim` | `128` | Width of the edge MLP. |
 | `model.critic_edge_pool` | `max` | max or mean over the k edges. |
 | `model.critic_width`, `model.critic_depth`, `model.critic_heads`, `model.critic_mlp_dim` | required with `critic_type: set_transformer` | Token width, number of blocks, attention heads (must divide the width) and MLP hidden size of the set transformer. |
+| `model.critic_gp_alpha` | required with `critic_type: set_transformer`, refused otherwise | `row` or `batch`: whether `gradient_penalty` mixes real and generated rows with one random weight per row, as it does for every other critic, or with one weight for the whole batch. With `row` every mixed batch has about the same batch-level statistics, so a critic that pools over the batch is not penalised between an all-generated and an all-real batch, and its scores ran away within 300 steps on NYTimes; `configs/generic/` uses `batch`. |
 | `model.transformer_tokens`, `model.transformer_width`, `model.transformer_depth`, `model.transformer_heads`, `model.transformer_mlp_dim` | required with `generator_type: transformer` | Number of noise tokens per row (must divide `latent_dim`), token width, number of blocks, attention heads (must divide the width) and MLP hidden size. |
 | `model.output_nonneg` | required with `generator_type: transformer`, refused otherwise | Whether a ReLU follows the generator's readout. Checked against the training rows: it must be true exactly when no training entry is negative. |
 | `training.critic_gap_batches` | unset | When set, each evaluation also logs the critic's mean score on that many fixed batches of training rows, holdout rows and generated rows (`critic_score_train`, `critic_score_holdout`, `critic_score_fake`), and `critic_gap`, the train-minus-holdout difference as a share of the train-minus-generated difference; a gap that grows says the critic recognises its training rows. For `set_transformer` it also logs `critic_attn_entropy_real`, `critic_attn_entropy_fake` and their maximum `critic_attn_entropy_max` (`log(batch_size)`). The rows and latents are drawn with generators of their own, so the key does not change training. Not supported with `model.n_flags` or `neighbourhood_bank`. |

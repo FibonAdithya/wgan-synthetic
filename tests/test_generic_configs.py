@@ -89,6 +89,7 @@ MODELS = {
         "critic_depth": 3,
         "critic_heads": 4,
         "critic_mlp_dim": 1024,
+        "critic_gp_alpha": "batch",
     },
 }
 GENERATOR_KEYS = {
@@ -112,6 +113,7 @@ CRITIC_KEYS = {
     "model.critic_depth",
     "model.critic_heads",
     "model.critic_mlp_dim",
+    "model.critic_gp_alpha",
 }
 
 

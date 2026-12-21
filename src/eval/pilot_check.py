@@ -19,15 +19,28 @@ nothing, so the pilot has a rule of its own, with four criteria:
 
 Exits 0 when all four hold and 1 otherwise. A value that is missing, None or
 NaN fails its criterion: a pilot must never pass by default.
+
+The verdict also records a fingerprint of the model and training blocks the
+pilot ran with. A long run asks whether a verdict covers it:
+
+    python -m src.eval.pilot_check --require PILOT_JSON --config CONFIG_YAML
+
+which exits 0 only if the verdict is a pass and its fingerprint is that of
+the config. A pilot that passed before a size or a learning rate was changed
+therefore does not let the changed model start.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
+import sys
 from pathlib import Path
 from typing import Any
+
+import yaml
 
 MEMORY_LIMIT_BYTES = 8 * 1024**3
 # torch.cuda.max_memory_reserved counts the allocator's pool, not the CUDA
@@ -139,19 +152,71 @@ def pilot_verdict(
     }
 
 
+def config_fingerprint(config: dict[str, Any]) -> str:
+    """Hash of what a pilot stands for: the model and the training settings.
+
+    Left out are the things a long run may differ in from its pilot without
+    being another model: the run length, the seed, the data and the output
+    directory, and `model.output_nonneg`, which the data fix (the pilot runs
+    on NYTimes, where it is false; on SIFT it is true).
+    """
+    model = {k: v for k, v in config["model"].items() if k != "output_nonneg"}
+    training = {k: v for k, v in config["training"].items() if k != "num_gen_steps"}
+    text = json.dumps({"model": model, "training": training}, sort_keys=True)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def pilot_covers(verdict: Any, config: dict[str, Any]) -> tuple[bool, str]:
+    """Whether a pilot verdict lets a run with `config` start, and why not."""
+    if not isinstance(verdict, dict) or verdict.get("pass") is not True:
+        return False, "the pilot did not pass"
+    if verdict.get("fingerprint") != config_fingerprint(config):
+        return False, (
+            "the pilot ran with other model or training settings than this "
+            "config; run the pilot again"
+        )
+    return True, "the pilot passed with this config's model and training settings"
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--run-dir", type=str, required=True)
-    parser.add_argument("--step", type=int, required=True)
+    parser.add_argument("--run-dir", type=str, default=None)
+    parser.add_argument("--step", type=int, default=None)
     parser.add_argument("--output", type=str, default=None)
-    return parser.parse_args(argv)
+    parser.add_argument("--require", type=str, default=None)
+    parser.add_argument("--config", type=str, default=None)
+    args = parser.parse_args(argv)
+    judge = args.run_dir is not None and args.step is not None
+    check = args.require is not None and args.config is not None
+    mixed = check and (args.run_dir is not None or args.output is not None)
+    if judge == check or mixed:
+        parser.error("give --run-dir and --step, or --require and --config")
+    return args
+
+
+def require(pilot_path: Path, config_path: Path) -> None:
+    """Exit 0 if the verdict at `pilot_path` covers the config, 1 otherwise."""
+    with config_path.open("r", encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+    try:
+        verdict = json.loads(pilot_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        print(f"no readable pilot verdict at {pilot_path}", file=sys.stderr)
+        raise SystemExit(1) from None
+    covered, reason = pilot_covers(verdict, config)
+    print(f"{pilot_path}: {reason}", file=sys.stderr)
+    raise SystemExit(0 if covered else 1)
 
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
-    meta_path = Path(args.run_dir) / "run_metadata.json"
-    run_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if args.require is not None:
+        require(Path(args.require), Path(args.config))
+    run_dir = Path(args.run_dir)
+    run_meta = json.loads((run_dir / "run_metadata.json").read_text(encoding="utf-8"))
     verdict = pilot_verdict(run_meta, args.step)
+    with (run_dir / "run_config.yaml").open("r", encoding="utf-8") as f:
+        verdict["fingerprint"] = config_fingerprint(yaml.safe_load(f))
     text = json.dumps(verdict, indent=2)
     if args.output is not None:
         Path(args.output).write_text(text, encoding="utf-8")

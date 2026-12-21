@@ -14,6 +14,9 @@ from pathlib import Path
 
 import pytest
 import torch
+import yaml
+
+from src.eval.pilot_check import config_fingerprint
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "generic_job.sh"
@@ -24,7 +27,7 @@ HASHES = {
     "nytimes_250k_l2_clean.npy": "edcff7ab374bc345b2340ee5cd3f1186a3c48d6502b69dde59e336c34e354809",
 }
 # Exit codes that mean one of the script's own early checks stopped the run.
-EARLY = {2, 4, 5, 6}
+EARLY = {2, 4, 5, 6, 7}
 
 
 def run(name, tmp_path, allow_cpu=True, **env):
@@ -49,10 +52,16 @@ def run(name, tmp_path, allow_cpu=True, **env):
     )
 
 
+def fingerprint(name):
+    config = yaml.safe_load((ROOT / "configs" / "generic" / f"{name}.yaml").read_text())
+    return config_fingerprint(config)
+
+
 def write_pilot(tmp_path, arm, verdict):
     pilot_dir = tmp_path / "keep" / f"pilot_{arm}_nytimes_s42"
-    pilot_dir.mkdir(parents=True)
-    (pilot_dir / "pilot.json").write_text(json.dumps(verdict))
+    pilot_dir.mkdir(parents=True, exist_ok=True)
+    text = verdict if isinstance(verdict, str) else json.dumps(verdict)
+    (pilot_dir / "pilot.json").write_text(text)
 
 
 def stops_at_the_hash_check(result, file_name):
@@ -95,21 +104,43 @@ def test_transformer_arms_need_a_passed_pilot(tmp_path, name, arm):
     '"pass": true', which a failed verdict contains for each criterion that held."""
     assert run(name, tmp_path).returncode == 4
 
-    write_pilot(tmp_path, arm, {"pass": False, "criteria": [{"pass": True}]})
+    failed = {
+        "pass": False,
+        "criteria": [{"pass": True}],
+        "fingerprint": fingerprint(name),
+    }
+    write_pilot(tmp_path, arm, failed)
     result = run(name, tmp_path)
     assert result.returncode == 4, result.stderr
     assert f"pilot_{arm}_nytimes_s42" in result.stderr
 
 
-@pytest.mark.parametrize(
-    "verdict", ['{"pass": "true"}', '{"pass": 1}', "[]", "not json"]
-)
-def test_a_malformed_pilot_verdict_is_not_a_pass(tmp_path, verdict):
-    """Catches a truthy value, or an unreadable file, read as a pass."""
-    pilot_dir = tmp_path / "keep" / "pilot_t_nytimes_s42"
-    pilot_dir.mkdir(parents=True)
-    (pilot_dir / "pilot.json").write_text(verdict)
+@pytest.mark.parametrize("value", ['"true"', "1", "null"])
+def test_a_truthy_pass_is_not_a_pass(tmp_path, value):
+    """Catches a truthy value read as a pass: only the JSON `true` is one."""
+    fp = fingerprint("t_sift_s42")
+    write_pilot(tmp_path, "t", f'{{"pass": {value}, "fingerprint": "{fp}"}}')
     assert run("t_sift_s42", tmp_path).returncode == 4
+
+
+@pytest.mark.parametrize("text", ["[]", "not json", ""])
+def test_an_unreadable_pilot_verdict_is_not_a_pass(tmp_path, text):
+    write_pilot(tmp_path, "t", text)
+    assert run("t_sift_s42", tmp_path).returncode == 4
+
+
+def test_a_pilot_of_other_settings_is_not_a_pass(tmp_path):
+    """Catches a stale verdict starting a model that was never piloted: a
+    pass counts only with the fingerprint of this config's model and
+    training blocks."""
+    write_pilot(tmp_path, "t", {"pass": True})
+    assert run("t_sift_s42", tmp_path).returncode == 4
+    write_pilot(
+        tmp_path, "t", {"pass": True, "fingerprint": fingerprint("tt_sift_s42")}
+    )
+    result = run("t_sift_s42", tmp_path)
+    assert result.returncode == 4
+    assert "run the pilot again" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -120,11 +151,14 @@ def test_a_passed_pilot_lets_the_run_reach_the_hash_check(
     tmp_path, name, arm, file_name
 ):
     """Catches a pilot check that blocks whatever the verdict says, and one
-    arm's pilot standing in for the other's."""
+    arm's pilot standing in for the other's. The verdict is the pilot
+    config's own, as the pilot job writes it."""
     other = "tt" if arm == "t" else "t"
-    write_pilot(tmp_path, other, {"pass": True})
+    other_pilot = fingerprint(f"pilot_{other}_nytimes_s42")
+    write_pilot(tmp_path, other, {"pass": True, "fingerprint": other_pilot})
     assert run(name, tmp_path).returncode == 4
-    write_pilot(tmp_path, arm, {"pass": True})
+    own_pilot = fingerprint(f"pilot_{arm}_nytimes_s42")
+    write_pilot(tmp_path, arm, {"pass": True, "fingerprint": own_pilot})
     assert stops_at_the_hash_check(run(name, tmp_path), file_name)
 
 
@@ -147,6 +181,33 @@ def test_cpu_is_refused_without_the_override(tmp_path):
     """Catches a 100,000-step run starting on the CPU under device: auto."""
     result = run("c_sift_s42", tmp_path, allow_cpu=False)
     assert result.returncode == 6, result.stderr
+
+
+def test_measure_only_needs_a_finished_run(tmp_path):
+    """Catches measure-only training after all, or measuring nothing: it
+    exits 7 with no run, and for a pilot, which has no measurement."""
+    assert run("tt_sift_s42", tmp_path, GENERIC_MEASURE_ONLY="1").returncode == 7
+    (tmp_path / "keep" / "tt_sift_s42").mkdir(parents=True)
+    assert run("tt_sift_s42", tmp_path, GENERIC_MEASURE_ONLY="1").returncode == 7
+    pilot = tmp_path / "keep" / "pilot_t_nytimes_s42"
+    pilot.mkdir(parents=True)
+    (pilot / "run_config.yaml").write_text("seed: 42\n")
+    assert (
+        run("pilot_t_nytimes_s42", tmp_path, GENERIC_MEASURE_ONLY="1").returncode == 7
+    )
+
+
+def test_measure_only_skips_the_start_checks_and_the_training(tmp_path):
+    """Catches measure-only refusing the very directory it is meant to read
+    (exit 5), asking a finished run for a pilot (exit 4), or training again."""
+    run_dir = tmp_path / "keep" / "tt_sift_s42"
+    run_dir.mkdir(parents=True)
+    (run_dir / "run_config.yaml").write_text("seed: 42\n")
+    result = run("tt_sift_s42", tmp_path, allow_cpu=False, GENERIC_MEASURE_ONLY="1")
+    assert stops_at_the_hash_check(result, "sift_1m.npy")
+    code = SCRIPT.read_text()
+    train = code.index('"$P" -m src.train.train_wgan_gp')
+    assert 'if [ "$MEASURE_ONLY" != 1 ]; then' in code[train - 120 : train]
 
 
 def test_a_wrong_corpus_stops_the_run_before_training(tmp_path):
@@ -175,7 +236,8 @@ def test_script_text():
         line for line in text.splitlines() if not line.lstrip().startswith("#")
     )
     assert "--vram-mb" not in code
-    assert "for label in real best last; do" in code
+    assert 'LABELS="real best last"' in code
+    assert "for label in $LABELS; do" in code
     assert '--stats-name "$label"' in code
     assert "--ann-max-rows 20000 --ann-k 100 --ann-hub-k 10" in code
     assert code.index("sha256sum -c -") < code.index("src.train.train_wgan_gp")

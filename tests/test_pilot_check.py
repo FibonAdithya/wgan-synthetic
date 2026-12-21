@@ -4,10 +4,19 @@ pass by default."""
 
 import copy
 import json
+from pathlib import Path
 
 import pytest
+import yaml
 
-from src.eval.pilot_check import main, pilot_verdict
+from src.eval.pilot_check import (
+    config_fingerprint,
+    main,
+    pilot_covers,
+    pilot_verdict,
+)
+
+GENERIC = Path(__file__).resolve().parent.parent / "configs" / "generic"
 
 STEP = 3000
 GIB = 1024**3
@@ -35,6 +44,10 @@ def record():
             "max_memory_reserved_bytes": 3 * GIB,
         },
     }
+
+
+def load(name):
+    return yaml.safe_load((GENERIC / f"{name}.yaml").read_text())
 
 
 def failed(verdict):
@@ -145,11 +158,15 @@ def test_cli_writes_the_verdict_and_exits_by_it(tmp_path):
     and the grid runs both read it."""
     good = record()
     (tmp_path / "run_metadata.json").write_text(json.dumps(good))
+    config = load("pilot_tt_nytimes_s42")
+    (tmp_path / "run_config.yaml").write_text(yaml.safe_dump(config))
     out = tmp_path / "pilot.json"
     with pytest.raises(SystemExit) as exit_info:
         main(["--run-dir", str(tmp_path), "--step", str(STEP), "--output", str(out)])
     assert exit_info.value.code == 0
-    assert json.loads(out.read_text())["pass"] is True
+    written = json.loads(out.read_text())
+    assert written["pass"] is True
+    assert written["fingerprint"] == config_fingerprint(load("tt_sift_s42"))
 
     bad = copy.deepcopy(good)
     bad["eval"][-1]["gate_fake_lid_median"] = 5.0
@@ -162,3 +179,90 @@ def test_cli_writes_the_verdict_and_exits_by_it(tmp_path):
     verdict = json.loads(out.read_text())
     assert verdict["pass"] is False
     assert failed(verdict) == ["losses_finite", "lid_at_least_a_quarter"]
+
+
+def test_fingerprint_is_shared_by_an_arm_and_separates_the_arms():
+    """Catches a fingerprint that takes in the family, the seed or the run
+    length (no pilot could then cover a grid run), and one that leaves the
+    model out (any pilot would cover any arm)."""
+    pilot_t = config_fingerprint(load("pilot_t_nytimes_s42"))
+    for name in ("t_sift_s42", "t_glove_s1", "t_nytimes_s42"):
+        assert config_fingerprint(load(name)) == pilot_t, name
+    pilot_tt = config_fingerprint(load("pilot_tt_nytimes_s42"))
+    assert config_fingerprint(load("tt_sift_s1")) == pilot_tt
+    assert len({pilot_t, pilot_tt, config_fingerprint(load("c_sift_s42"))}) == 3
+
+
+@pytest.mark.parametrize(
+    "block,key,value",
+    [
+        ("model", "transformer_depth", 3),
+        ("model", "critic_depth", 2),
+        ("model", "critic_hidden_dims", [512, 256]),
+        ("training", "lr_g", 2.0e-4),
+        ("training", "lambda_gp", 10.0),
+        ("training", "batch_size", 256),
+    ],
+)
+def test_fingerprint_changes_with_the_model_and_the_training(block, key, value):
+    """Catches a changed size or learning rate still being covered by the
+    pilot that ran before the change."""
+    config = load("tt_nytimes_s42")
+    before = config_fingerprint(config)
+    assert config[block][key] != value
+    config[block][key] = value
+    assert config_fingerprint(config) != before
+
+
+def test_pilot_covers():
+    """Catches a pass that is not the JSON true, a missing fingerprint and a
+    stale one each being read as cover."""
+    config = load("t_glove_s42")
+    fp = config_fingerprint(config)
+    assert pilot_covers({"pass": True, "fingerprint": fp}, config)[0] is True
+    assert pilot_covers({"pass": False, "fingerprint": fp}, config)[0] is False
+    assert pilot_covers({"pass": "true", "fingerprint": fp}, config)[0] is False
+    assert pilot_covers({"pass": 1, "fingerprint": fp}, config)[0] is False
+    assert pilot_covers({"pass": True}, config)[0] is False
+    assert pilot_covers({"pass": True, "fingerprint": None}, config)[0] is False
+    stale = config_fingerprint(load("tt_glove_s42"))
+    assert pilot_covers({"pass": True, "fingerprint": stale}, config)[0] is False
+    assert pilot_covers([], config)[0] is False
+    assert pilot_covers(None, config)[0] is False
+
+
+def test_require_mode_exits_by_the_cover(tmp_path):
+    """Catches the job script's check passing on an unreadable or stale file."""
+    config_path = str(GENERIC / "t_sift_s42.yaml")
+    verdict_path = tmp_path / "pilot.json"
+
+    def code():
+        with pytest.raises(SystemExit) as exit_info:
+            main(["--require", str(verdict_path), "--config", config_path])
+        return exit_info.value.code
+
+    assert code() == 1  # no file
+    verdict_path.write_text("not json")
+    assert code() == 1
+    fp = config_fingerprint(load("pilot_t_nytimes_s42"))
+    verdict_path.write_text(json.dumps({"pass": True, "fingerprint": fp}))
+    assert code() == 0
+    verdict_path.write_text(json.dumps({"pass": False, "fingerprint": fp}))
+    assert code() == 1
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["--run-dir", "x"],
+        ["--require", "x"],
+        ["--run-dir", "x", "--step", "1", "--require", "y", "--config", "z"],
+        ["--require", "y", "--config", "z", "--output", "o"],
+    ],
+)
+def test_cli_takes_one_mode_at_a_time(argv):
+    """Catches a half-given mode judging or checking with a missing argument."""
+    with pytest.raises(SystemExit) as exit_info:
+        main(argv)
+    assert exit_info.value.code == 2

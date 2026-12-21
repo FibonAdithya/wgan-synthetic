@@ -1,0 +1,313 @@
+# One generator and critic for every corpus: the three-corpus test
+
+Status: approved by the owner on 2026-12-21, with 100,000 steps for every run and
+`tig-gpu-vast` as the box. The owner approved the direction in chat on 2026-12-20: a
+transformer generator and a set critic used unchanged on every corpus, tested first on SIFT,
+GloVe and NYTimes. A builder check read the draft on 2026-12-20; its seven questions are
+answered in the text. Plan: `docs/ai/plans/2026-12-21-generic-generator.md`.
+
+Branch `generic-generator`, from `origin/main` at `0764333`.
+
+## Intent
+
+Each family's admitted rung has its own generator, critic and regularizers:
+
+| family, rung | generator | critic | regularizers |
+|---|---|---|---|
+| SIFT `v4` | `structured_gated` | `per_vector` | distance (0.1), log-ratio LID (0.015) |
+| GloVe `v1` | `mlp` | `per_vector` | spectrum (5.0) |
+| NYTimes `v3` | `spherical` | `neighbourhood_set` | none |
+| scout_kv `v2` | `book_latent` | token critic and window critic | none |
+
+Each of these parts was built after probing one corpus, so a new family (GIST and OpenAI
+have no rung) needs the same work again. The owner wants one design that generalises, so
+that a new corpus does not need a new architecture.
+
+The per-family parts do two jobs. They fix the output's support (exact zeros on SIFT, unit
+norm on the angular families), and they give training a view of a set of rows, which a
+per-vector critic cannot see (the neighbourhood critics and the three regularizers all read
+a batch). We therefore test a design that does both jobs in a general way: a transformer
+generator whose output map follows from two facts about the data, and a critic that scores a
+set of rows.
+
+If the design is admitted by the three gates, the next step is scout_kv, where the same
+generator would take the distilled student's features as context
+(`docs/results/scout-kv/distill/README.md` on branch `scout-kv-distill`). That step is not
+part of this spec.
+
+## Goals
+
+- A generator and a critic defined once, whose configs for SIFT, GloVe and NYTimes differ
+  only in the `data` block, `output_dir` and one output-map key that the trainer checks
+  against the data (`model.output_nonneg`, see Generator).
+- Each arm trained on the three families at seed 42, and at seed 1 where seed 42 passes,
+  measured with the family's gate and reported beside the admitted rung and the MPPCA
+  baseline.
+- A control arm that tells us whether the new generator is needed, or whether the existing
+  set critic with a plain MLP generator is already enough.
+
+## Non-goals
+
+- scout_kv, OpenAI, GIST and DEEP.
+- A context input (the student's features, a cluster code), a paired critic, and a diffusion
+  sampler. The generator's token interface leaves room for a context token; we do not build it.
+- A rung on any family's ladder. The configs are instruments. Whether a result becomes a
+  rung is the owner's decision (`AGENTS.md`, "What requires a human").
+- Beating the admitted rungs. Being admitted by the same bands is the test.
+
+## Anti-goals
+
+- A per-family value in the `model` or `training` block that we choose. That would bring the
+  per-family design back under another name. The one `model` key that differs,
+  `output_nonneg`, is fixed by the data and refused if it contradicts them.
+- Any change to `gates/*.yaml`, to an existing config, or to what an existing
+  `generator_type` or `critic_type` does.
+- Tuning on the canonical gate. If we change a hyperparameter after seeing a gate result, the
+  change applies to all three families and the runs are reported as a new round beside the
+  first.
+- Generated rows that depend on each other. On these corpora the rows have no order, and a
+  generator whose rows attend to each other could arrange one batch to satisfy the set critic.
+  That arrangement would not carry over to a corpus assembled from many batches.
+
+## Constraints
+
+- **The box is `tig-gpu-vast`** (the owner's choice, 2026-12-21): one GTX 1080 with 8 GB,
+  no persistent volume, so results are copied off as each run finishes. On 2026-12-20 no GPU
+  host answered. tig-adi has the corpora and a gpuq project but no GPU.
+- **The design must fit an 8 GB card** (my call). SIFT `v4` at 100,000 steps ran on an
+  RTX 3060 Ti in about 2 h 26 min (`docs/results/sift-v4-x100k-retrain/README.md`).
+- **Corpora.** `sift_1m.npy`, `glove_250k.npy`, `nytimes_250k.npy` and
+  `nytimes_250k_l2_clean.npy` are on the laptop under `~/TIG/wgan-synthetic/data/`. They are
+  staged on the box by tar stream and checked with `sha256sum` before any run.
+- **NYTimes trains and measures on different files.** `v3` trains on `nytimes_250k.npy` with
+  `drop_zero_rows: true`, and the gate measures against `nytimes_250k_l2_clean.npy`
+  (`gates/nytimes.yaml`). We keep both as they are.
+- **`training.amp: false`.** The set critics require it (`PROJECT_DOCUMENTATION.md`,
+  `critic_type`).
+- **One training per card at a time.** The trainer takes a lock on the card, so the runs are
+  queued, not launched in parallel.
+- **k-means differs between machines** (GloVe real IVF Gini 0.6000 on tig-adi and 0.5807 on
+  the laptop, `docs/results/shallow-baselines/README.md` on branch `shallow-baselines`). Each
+  job therefore also measures real on its own machine.
+- **The admitted rungs are compared through committed summaries.** We do not retrain them.
+  No SIFT GAN samples survive (todo 7dcb5a).
+- **`shallow-baselines` and `ranking-transfer` are not merged.** We read their committed
+  results for the comparison and do not depend on their code.
+
+## Approaches
+
+- **A. Transformer generator with independent rows, and a set critic (chosen).** The
+  transformer in the generator works inside one row. The critic is where rows meet.
+- **B. The student's shape with noise as input:** a sequence of random vectors in, a sequence
+  of rows out. Dropped for these corpora, because the rows have no order and the generator
+  could coordinate a batch (see Anti-goals). It stays a candidate for scout_kv, where tokens
+  have positions.
+- **C. One set of weights for all corpora,** told which corpus to imitate by a few real rows
+  given as context. Dropped: the context rows can be copied, and it is a much larger project.
+- **D. A cluster code with a paired critic.** With a code this coarse the real and generated
+  row are independent given the code, so a critic that sees both can do no better than the
+  difference of two single-row scores, which is the WGAN loss. This reduces to a conditional
+  WGAN and can be added later as a context token.
+
+## Design
+
+### What stays as it is
+
+The loop of `src/train/train_wgan_gp.py`, the WGAN-GP loss, `gradient_penalty` (which bounds
+the gradient of the batch's summed score per row for a batch-dependent critic),
+`select_on: gate`, the samplers and `src/eval/check_gate.py`. The two new parts are a
+`generator_type` and a `critic_type`, built by `build_generator` and `build_critic`. Every
+existing type keeps its behaviour.
+
+### Generator (my call, open to correction)
+
+```
+z, 512 per row  →  split into 16 tokens of 32
+each token: Linear 32 → 256, plus a learned embedding of its index
+4 pre-norm transformer blocks, self-attention among the 16 tokens of the same row
+    (4 heads, MLP hidden 1,024, no dropout)
+flatten 16 × 256 = 4,096  →  Linear 4,096 → D
+output map (below)
+```
+
+- **Rows are independent.** Attention runs only among the tokens of one row, so row `i`
+  depends on `z_i` alone.
+- **One linear readout from all tokens to the whole row.** We do not split the row's
+  coordinates into chunks, because the coordinates of GloVe and NYTimes have no order. The
+  distilled student reads out in the same way.
+- **Output map from two data facts.** If the corpus is non-negative (SIFT), the readout is
+  followed by a ReLU inside the generator, which gives exact zeros. If the corpus is
+  unit-norm, the trainer's existing `normalize_l2` follows, as it does today under
+  `model.output_normalize`.
+- **`model.output_nonneg` (name left to the builder) switches the ReLU.** It sits in the
+  `model` block beside `output_normalize`, because `build_generator` receives only that block
+  (`src/models/generator.py:624`, called from the trainer and two samplers) and a checkpoint
+  is rebuilt from `run_config.yaml` (`AGENTS.md`, invariant 4). The samplers therefore need no
+  change. The trainer checks the key against the training rows in both directions: it refuses
+  `true` when a row has a negative entry, and `false` when no row has one. So the value is
+  fixed by the data and is not ours to choose. The key is required with the new generator
+  type and refused with every other, so existing configs are untouched. Arm C's `mlp`
+  therefore has no ReLU on SIFT, as SIFT's dense rungs did not, and on SIFT the step from
+  arm C to arm T includes the ReLU.
+- **Size:** about 4 to 5 million parameters at D up to 256 (ESTIMATE, unverified).
+
+Why this might cover the hand-built variants: each of them lets one quantity derived from
+the noise modulate another. On SIFT a per-vector scalar shifts every gate, on NYTimes the
+trunk shapes the tangent direction, and the linear skip adds a full-rank path from noise to
+output. Attention between noise tokens is a general form of the modulation, and the linear
+readout gives every token a direct path to the output. This is a hypothesis; the test is
+what checks it.
+
+### Critic (my call, open to correction)
+
+```
+a batch of n rows, all real or all generated
+each row: Linear D → 256
+3 pre-norm transformer blocks, self-attention across the n rows
+    (4 heads, MLP hidden 1,024, no dropout, no positional information)
+per row: the existing Critic MLP on [row, its output token]  →  one score per row
+```
+
+- **Same interface as `neighbourhood_set`:** one score per row that depends on the batch, so
+  `score_population` and `gradient_penalty` are used unchanged.
+- **No positional information,** so the scores do not depend on the order of the rows.
+- **Why attention can see neighbourhoods:** for unit-norm rows the inner product is monotone
+  in the distance, so dot-product attention on linear maps of the rows can weight near rows
+  more. The trainer logs the mean attention entropy of the first block, so we can see whether
+  the critic uses it.
+- **The gradient penalty differentiates twice through the critic.** A unit test must show
+  that this runs through the attention implementation chosen.
+
+### Arms
+
+| arm | generator | critic | new code |
+|---|---|---|---|
+| C (control) | `mlp`, latent 128, hidden 512, 1,024, 1,024 | `neighbourhood_set`, k 20, edge 128, max pool | none |
+| T | transformer | `neighbourhood_set`, as in C | generator |
+| TT | transformer | set transformer | generator and critic |
+
+No arm uses a regularizer. From C to T only the generator changes, and from T to TT only the
+critic changes, so a difference between two arms has one cause. Arm C is my addition: it uses
+only existing code, and without it a pass by T or TT could be the set critic's doing.
+
+One `training` block for every arm and family. Where the three admitted configs agree we
+take their value: batch 512, `n_critic` 3, learning rate 1e-4 for both networks, betas
+(0, 0.9), `lambda_gp` 5, `amp: false`, `eval_every` 1,000, holdout fraction 0.05, critic MLP
+1,024, 512, 256. Where they differ we fix one value (my calls): `select_on: gate` (NYTimes
+`v3` uses it) and `ema_decay: 0.999` (SIFT `v4` sets it; GloVe `v1` and NYTimes `v3` do not
+set the key).
+
+Run length is 100,000 generator steps for every run (the owner's decision, 2026-12-21). The
+admitted runs differ here: GloVe `v1` and NYTimes `v3` are 30,000-step runs, but SIFT's bands
+admit `v4` only at 100,000 steps (`gates/sift.yaml`, `configs/sift/v4_sift1m_x100k.yaml`).
+At 30,000 steps we could not tell a SIFT miss from undertraining. A longer run cannot lose a
+good early checkpoint, because `select_on: gate` keeps the best evaluation of the whole run.
+
+Each family's `data` block is copied from its admitted config: `configs/sift/v4_sift1m.yaml`
+with the corpus path changed to `data/sift_1m.npy`, `configs/glove/v1.yaml` and
+`configs/nytimes/v3.yaml`.
+
+Seeds 42 and 1 (my call; scout_kv `v2` used the same pair). We run seed 42 for all nine
+cells (3 arms × 3 families) first. We then run seed 1 only for the cells that passed at seed
+42, because a cell that failed at seed 42 cannot be admitted (see Reading). That is 9 to 18
+runs.
+
+### Pilot, before the grid
+
+Arms T and TT on NYTimes, seed 42, 3,000 steps each. NYTimes is where earlier rungs
+collapsed (`v1` fell to LID 5 against 56 for real). Arm C uses existing code and needs no
+pilot. A pilot run passes if all four hold, read from the training log and not from the
+canonical gate:
+
+1. Every logged loss is finite through step 3,000.
+2. `selection_score` is finite at the step-3,000 evaluation.
+3. `gate_fake_lid_median` at step 3,000 is at least a quarter of `gate_real_lid_median`.
+4. Peak GPU memory is below 8 GB. We also record the steps per second.
+
+The trainer logs `collapse_stats` but compares them with nothing, so these four are the
+pilot's own rule.
+
+If a pilot run fails, we may change the learning rate, `lambda_gp`, the depth or the width.
+A change to the learning rate or `lambda_gp` applies to every arm, so arm C then departs from
+the admitted configs' values, and we say so in the report. A change to the depth or width of
+a part applies to every arm that uses the part. The values are fixed and committed before the
+grid starts.
+
+Time: SIFT `v4` took about 2 h 26 min for 100,000 steps on an 8 GB card. If arm C runs at
+that rate and the transformer arms are 1 to 4 times slower, the nine seed-42 runs take 22 to
+66 GPU-hours, and the seed-1 runs up to as much again (ESTIMATE, unverified). We replace
+this figure with the pilot's before starting.
+
+### Measurement
+
+For each run we measure the gate-selected checkpoint (`best_generator.pt`) and the last
+step, both with the EMA weights. `best_generator.pt` already holds them. The last-step
+checkpoint holds the live weights and the EMA shadow (`ema_params`), and
+`src/sample/generate.py` loads the live ones, so the measurement script loads the shadow
+through the trainer's `load_ema_into_model`. The existing samplers are not changed.
+
+1. Sample and measure at the family's locked conditions (N 20,000, k 100, hub k 10,
+   `nlist` 256), then `python -m src.eval.check_gate --dataset <family> --run-dir <run_dir>`.
+2. Measure real in the same job on the same machine. A verdict counts only if real passes all
+   four bands there. If real fails a band on the training box, we copy the samples off by tar
+   stream, check them with `sha256sum`, and measure on tig-adi, where real passed all three
+   gates on 2026-12-18 (`docs/results/shallow-baselines/README.md`). We do not touch the
+   bands.
+3. Two memorisation readouts (my addition, since copying would pass any gate that compares
+   statistics):
+   - **Generator copy share (decides admission).** For the measured sample, the share of
+     rows that lie within 0.01 of a training row, in L2 between unit-norm rows. 0.01 is the
+     project's constant for an exact copy on that scale (`DEFAULT_DISTANCE_FLOOR` in
+     `src/models/critic.py`). We compute the same share for the holdout rows. A run is
+     flagged if the sample's share is above 1% and above twice the holdout's. The holdout
+     comparison matters on NYTimes, whose training file keeps its exact duplicates, so real
+     holdout rows also sit on training rows.
+   - **Critic gap (reported, decides nothing).** At each evaluation, the critic's mean score
+     over 8 batches of training rows and over 8 batches of holdout rows, and their difference
+     divided by the difference between the real and generated scores. A critic that
+     recognises training rows shows a gap that grows. We plot it and do not threshold it,
+     because its effect on the generator is what the copy share measures.
+
+   The gate's `near_duplicate_fraction` looks for duplicates inside the measured set, so it
+   does not cover either case.
+
+Each job copies its results to a directory outside the job's checkout and writes a
+`SHA256SUMS` file, as the shallow-baseline jobs did.
+
+### Reading, fixed before the runs
+
+- An arm is **admitted on a family** if its gate-selected checkpoint passes all four bands at
+  both seeds. A pass at one seed is reported as seed-dependent.
+- **The design is supported** if arm T or TT is admitted on SIFT, GloVe and NYTimes. GloVe
+  carries little weight on its own, because MPPCA also passes the GloVe bands and the owner
+  decided on 2026-12-19 to claim less for GloVe.
+- **If arm C is admitted wherever T or TT is,** the transformer generator is not what was
+  needed, and the general design is the MLP with the existing set critic.
+- **If no arm is admitted on a family,** we report each statistic against its band, beside
+  the admitted rung (the values in `gates/<family>.yaml`) and the nearest MPPCA cell, and say
+  in which direction each failing statistic misses.
+- A run flagged by the generator copy share is reported as such and does not count as
+  admitted.
+- We claim gate admission only. Todo 7dcb5a records that NYTimes `v3_best` passes its bands
+  and is still easier than real for HNSW (branch `ranking-transfer`, not checked here), so a
+  pass says nothing yet about index cost.
+
+## Decided by the owner, 2026-12-21
+
+- **Run length:** 100,000 steps for every run.
+- **The box:** `tig-gpu-vast`.
+
+## Left to the builder
+
+- The names of the two types and their config keys, and the module layout.
+- Where the instrument configs live (suggested: `configs/generic/<arm>_<family>.yaml`, with a
+  test that the configs of one arm differ only in `data`, `output_dir` and
+  `model.output_nonneg`, as
+  `tests/test_scout_kv_configs.py` does for scout_kv).
+- CPU tests with tiny shapes. At least: the generator's row `i` does not change when `z_j`
+  changes; the critic's scores are permuted when its rows are permuted; the non-negative flag
+  is refused when the data contradict it; the gradient penalty's backward pass runs through
+  the new critic; a checkpoint reloads from `run_config.yaml`.
+- The job script for one family's runs, and how the queue on the chosen box is used.
+- The report: one self-contained HTML file with a README holding the claim table.
+- Updating `PROJECT_DOCUMENTATION.md` (`generator_type`, `critic_type`) when the code lands.

@@ -87,8 +87,9 @@ def test_gradient_penalty_backward_reaches_the_attention():
 
 
 def test_attention_entropy_is_log_n_for_identical_rows():
-    """Catches an entropy taken over the wrong axis or not normalised:
-    identical rows attend uniformly, which is log(n) nats."""
+    """Catches an entropy that is averaged over the attended rows instead of
+    summed, or has the wrong sign: identical rows attend uniformly, which is
+    log(n) nats."""
     critic = _critic()
     same = _unit(9, 1, 5).repeat(6, 1)
     assert critic.attention_entropy(same) == pytest.approx(math.log(6), abs=1e-5)

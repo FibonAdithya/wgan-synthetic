@@ -133,6 +133,28 @@
    "distance_reg": 0.0,
    "lid_reg": 0.0,
    "spectrum_reg": 0.0
+  },
+  {
+   "step": 3000,
+   "g_loss": -1.0053789615631104,
+   "d_loss": 0.0020797007406751313,
+   "gp": 0.002235562657006085,
+   "wasserstein": 0.0090981125831604,
+   "adv_loss": -1.0053789615631104,
+   "distance_reg": 0.0,
+   "lid_reg": 0.0,
+   "spectrum_reg": 0.0
+  },
+  {
+   "step": 3250,
+   "g_loss": -0.9652807116508484,
+   "d_loss": 0.0016139736399054527,
+   "gp": 0.002535676738868157,
+   "wasserstein": 0.011064410209655762,
+   "adv_loss": -0.9652807116508484,
+   "distance_reg": 0.0,
+   "lid_reg": 0.0,
+   "spectrum_reg": 0.0
   }
  ],
  "eval": [
@@ -203,9 +225,43 @@
    "critic_score_fake": 0.9328270107507706,
    "critic_gap": 0.01570097693969075,
    "step": 2000
+  },
+  {
+   "mean_l2": 0.08640624582767487,
+   "var_l2": 0.007798873819410801,
+   "cov_fro": 0.02865752177385056,
+   "zero_fraction_gap": 0.0,
+   "negative_fraction": 0.4804616,
+   "per_dim_zero_rate_l1": 0.0,
+   "nnz_std_gap": 0.0,
+   "fake_std": 0.08975206315517426,
+   "fake_min_pdist": 0.8282690644264221,
+   "fake_mean_pdist": 1.2690536975860596,
+   "gate_fake_lid_median": 40.02169866649603,
+   "gate_fake_relative_contrast_median": 1.3222072737215576,
+   "gate_fake_hubness_skew": 3.8788106857908353,
+   "gate_fake_ivf_gini": 0.6958081250000001,
+   "gate_fake_near_duplicate_fraction": 0.0,
+   "gate_fake_lid_discarded_queries": 0,
+   "gate_fake_zero_rows": 0,
+   "gate_fake_measured_rows": 12500,
+   "gate_real_lid_median": 35.007078623368294,
+   "gate_real_relative_contrast_median": 1.3686614198554432,
+   "gate_real_hubness_skew": 3.943010782506658,
+   "gate_real_ivf_gini": 0.635656875,
+   "gate_real_near_duplicate_fraction": 0.0,
+   "gate_real_lid_discarded_queries": 0,
+   "gate_real_zero_rows": 0,
+   "gate_real_measured_rows": 12500,
+   "selection_score": 0.17718718615894652,
+   "critic_score_train": 1.0195491462945938,
+   "critic_score_holdout": 1.0189871191978455,
+   "critic_score_fake": 1.0095863491296768,
+   "critic_gap": 0.056412580467609545,
+   "step": 3000
   }
  ],
  "name": "t_glove_s42",
- "as_of": "2026-12-23T22:22:47Z",
+ "as_of": "2026-12-23T23:21:28Z",
  "note": "CPU, tig-adi, 4 threads"
 }

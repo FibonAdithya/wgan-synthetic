@@ -1,0 +1,74 @@
+{
+  "nytimes": {
+    "admitted rung v3": {
+      "marker": "D",
+      "values": {
+        "lid_median": 55.6884,
+        "relative_contrast_median": 1.2183,
+        "hubness_skew": 3.392,
+        "ivf_gini": 0.7704
+      },
+      "source": "the spherical generator with the same set critic as arm C, at its gate-selected checkpoint; values from the band comments in gates/nytimes.yaml"
+    },
+    "v0": {
+      "marker": "s",
+      "values": {
+        "lid_median": 26.0,
+        "relative_contrast_median": 1.5984,
+        "hubness_skew": 1.5361,
+        "ivf_gini": 0.2946
+      },
+      "source": "an MLP generator with the per-vector critic, 30,000 steps (configs/nytimes/v0.yaml); values from the band comments in gates/nytimes.yaml"
+    },
+    "MPPCA, 19 cells": {
+      "values": {
+        "lid_median": "68.45 to 78.49",
+        "relative_contrast_median": "1.164 to 1.189",
+        "hubness_skew": "inside at C64, below at C256 and C1024",
+        "ivf_gini": "not stated"
+      },
+      "source": "the shallow baselines, measured 2026-12-18; ranges from docs/results/shallow-baselines/README.md on branch shallow-baselines"
+    }
+  },
+  "sift": {
+    "admitted rung v4": {
+      "marker": "D",
+      "values": {
+        "lid_median": 16.4147,
+        "relative_contrast_median": 2.3231,
+        "hubness_skew": 1.7937,
+        "ivf_gini": 0.2987
+      },
+      "source": "the structured gated generator with two regularizers, at its gate-selected checkpoint of the 100,000-step run; values from the band comments in gates/sift.yaml"
+    },
+    "MPPCA, 19 cells": {
+      "values": {
+        "lid_median": "19.95 to 25.75",
+        "relative_contrast_median": "1.925 to 2.130",
+        "hubness_skew": "2.67 to 3.62",
+        "ivf_gini": "inside only at C1024 r32"
+      },
+      "source": "the shallow baselines, measured 2026-12-18; ranges from docs/results/shallow-baselines/README.md on branch shallow-baselines"
+    }
+  },
+  "glove": {
+    "admitted rung v1, five seeds": {
+      "values": {
+        "lid_median": "36.08 to 38.62",
+        "relative_contrast_median": "1.3572 to 1.3744",
+        "hubness_skew": "3.95 to 4.64",
+        "ivf_gini": "0.5690 to 0.6289"
+      },
+      "source": "the MLP generator with the spectrum regularizer; ranges over its five seeds from the band comments in gates/glove.yaml"
+    },
+    "MPPCA, passing cells": {
+      "values": {
+        "lid_median": "37.38 to 38.42",
+        "relative_contrast_median": "1.3552 to 1.3638",
+        "hubness_skew": "inside",
+        "ivf_gini": "inside"
+      },
+      "source": "the shallow baselines, measured 2026-12-18: 8 of 18 MPPCA cells pass all four GloVe bands; ranges from docs/results/shallow-baselines/README.md on branch shallow-baselines"
+    }
+  }
+}

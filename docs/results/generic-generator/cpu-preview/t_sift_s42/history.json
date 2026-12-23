@@ -1,0 +1,21 @@
+{
+ "train_start": "2026-12-23T15:56:06Z",
+ "train_end": null,
+ "metrics": [
+  {
+   "step": 1,
+   "g_loss": 0.05418041720986366,
+   "d_loss": 4.596367359161377,
+   "gp": 0.9191660682360331,
+   "wasserstein": -0.0005370701352755228,
+   "adv_loss": 0.05418041720986366,
+   "distance_reg": 0.0,
+   "lid_reg": 0.0,
+   "spectrum_reg": 0.0
+  }
+ ],
+ "eval": [],
+ "name": "t_sift_s42",
+ "as_of": "2026-12-23T16:10:06Z",
+ "note": "CPU, tig-adi, 4 threads"
+}

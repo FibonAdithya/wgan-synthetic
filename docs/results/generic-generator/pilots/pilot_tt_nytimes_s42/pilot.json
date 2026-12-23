@@ -1,0 +1,33 @@
+{
+  "pass": true,
+  "step": 3000,
+  "criteria": [
+    {
+      "name": "losses_finite",
+      "pass": true,
+      "detail": "13 log entries up to step 3000, all finite"
+    },
+    {
+      "name": "selection_finite",
+      "pass": true,
+      "detail": "selection_score is 1.1161551334263415"
+    },
+    {
+      "name": "lid_at_least_a_quarter",
+      "pass": true,
+      "detail": "LID median 18.95 against 59.44 for real (needs 14.86)"
+    },
+    {
+      "name": "memory_below_limit",
+      "pass": true,
+      "detail": "peak reserved 834 MiB + 512 MiB context against 8192 MiB"
+    },
+    {
+      "name": "critic_bounded",
+      "pass": true,
+      "detail": "largest |wasserstein| is 0.3261, at step 750 (bound 10)"
+    }
+  ],
+  "steps_per_second": 3.914072236681775,
+  "fingerprint": "0b1783282dfb3bb168b96acc2b3a2eadc7ba76a3f455551a9baee4e907ef4c80"
+}

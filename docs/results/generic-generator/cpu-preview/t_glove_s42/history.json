@@ -1,0 +1,21 @@
+{
+ "train_start": "2026-12-23T15:56:08Z",
+ "train_end": null,
+ "metrics": [
+  {
+   "step": 1,
+   "g_loss": 0.03925681114196777,
+   "d_loss": 4.5798390706380205,
+   "gp": 0.9158439437548319,
+   "wasserstein": -0.0006193282703558604,
+   "adv_loss": 0.03925681114196777,
+   "distance_reg": 0.0,
+   "lid_reg": 0.0,
+   "spectrum_reg": 0.0
+  }
+ ],
+ "eval": [],
+ "name": "t_glove_s42",
+ "as_of": "2026-12-23T16:10:06Z",
+ "note": "CPU, tig-adi, 4 threads"
+}

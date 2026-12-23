@@ -1,0 +1,108 @@
+{
+  "as_of": "Interim report, 23 December 2026. One of the nine runs is measured; the other eight are on a box we cannot reach.",
+  "summary": [
+    "Each family's admitted generator was designed after probing one corpus, so a new corpus needs the same work again. We therefore test whether one generator and one critic, defined once, are admitted by the gates of SIFT, GloVe and NYTimes. We compare three arms on each corpus, all trained for 100,000 steps with one training block: <b>C</b>, the control, is the existing MLP generator with the existing set critic; <b>T</b> replaces the generator with a transformer; <b>TT</b> also replaces the critic with a set transformer.",
+    "<b>This report is interim.</b> We queued the nine seed-42 runs on the GPU box <code>tig-gpu-vast</code> on 21 December and collected the two pilots and the first run that day. On 23 December the box refuses our ssh key, so we cannot read the other eight runs and we do not know whether they finished.",
+    "<b>What we can say.</b> Arm C fails all four NYTimes bands at 100,000 steps, so the existing set critic with a plain MLP generator is not enough on NYTimes. Its LID stopped rising early: the trainer's evaluation read 36.1 at step 5,000 and 38.4 at step 100,000, against 59.4 for real. Arm T's pilot read 46.5 after 3,000 steps, where arm C read 35.2, so the transformer generator moves towards real faster. A 3,000-step pilot is not a verdict, and arm T's hubness did not move in it.",
+    "<b>What we cannot say.</b> Whether arm T or TT is admitted on any corpus. That needs the eight runs on the box, or a rerun of them on a GPU.",
+    "While the box is unreachable we run arm T on SIFT and on GloVe on the CPUs of <code>tig-adi</code>, with the unchanged configs. These runs cannot reach 100,000 steps there, so they show the first few thousand steps and decide nothing.",
+    "Every number in this report is measured unless it is marked as an estimate or as quoted. The last section gives the source of each."
+  ],
+  "grid_intro": [
+    "An arm is admitted on a family if its gate-selected checkpoint passes all four bands at seeds 42 and 1. We run seed 1 only for cells that pass at seed 42."
+  ],
+  "cell_notes": {
+    "t_nytimes_s42": "run started on the GPU box at 18:41 UTC on 21 December; not collected",
+    "tt_nytimes_s42": "queued on the GPU box; not collected",
+    "c_sift_s42": "queued on the GPU box; not collected",
+    "t_sift_s42": "queued on the GPU box; not collected",
+    "tt_sift_s42": "queued on the GPU box; not collected",
+    "c_glove_s42": "queued on the GPU box; not collected",
+    "t_glove_s42": "queued on the GPU box; not collected",
+    "tt_glove_s42": "queued on the GPU box; not collected"
+  },
+  "family_notes": {
+    "nytimes": [
+      "We measured arm C on the GPU box at the gate's conditions (20,000 rows, k 100, hub k 10, 256 IVF cells), with real measured in the same job. Real passes all four bands there, so the verdict counts.",
+      "Arm C misses in the same directions as <code>v0</code>, the MLP generator with the per-vector critic: LID, hubness skew and IVF Gini are below their bands and contrast is above. It is closer to the band than <code>v0</code> on LID, contrast and IVF Gini and further from it on hubness skew. The two differ in the critic, in run length (100,000 against 30,000 steps) and in latent size, so we cannot assign the difference to the set critic alone. LID is 13.6 below the band, hubness skew is 0.84 against a lower bound of 2.01, and IVF Gini is about half of real's. Low LID means that the generated set is easier to search than real, and low Gini that its rows are spread more evenly over the IVF cells."
+    ],
+    "sift": [
+      "We hold no GPU result for SIFT. Arm T is training on the CPUs of <code>tig-adi</code> with the unchanged config. The run cannot reach 100,000 steps there, so it is a preview of the first steps and decides nothing. Its evaluations appear below as they arrive."
+    ],
+    "glove": [
+      "We hold no GPU result for GloVe. Arm T is training on the CPUs of <code>tig-adi</code> with the unchanged config. The run cannot reach 100,000 steps there, so it is a preview of the first steps and decides nothing. Its evaluations appear below as they arrive."
+    ]
+  },
+  "trajectory_notes": {
+    "nytimes": [
+      "Arm C is the full 100,000-step run. Arms T and TT are their 3,000-step pilots, which is all we hold for them. At step 3,000 arm T reads LID 46.5, contrast 1.27 and IVF Gini 0.60, each closer to real than arm C at the same step and than arm C at step 100,000. Its hubness skew stays between 1.1 and 1.25 against 2.3 for real. Arm TT moves away from real between steps 1,000 and 3,000: LID falls from 41.0 to 19.0 and IVF Gini from 0.74 to 0.24."
+    ]
+  },
+  "critic_notes": [
+    "The Wasserstein estimate is the critic's mean score on real rows minus its mean score on generated rows. A critic that leads the generator keeps it positive. In arm C it is negative at three of every four logged steps and never larger than 0.42 in size, and on the fixed evaluation batches the critic scores real rows above generated ones at 19 of the 100 evaluations. Earlier NYTimes runs under the same training block show the same sign pattern (<code>v0</code> and <code>v2c</code>), so we read it as a property of this training block on NYTimes and not as a fault in the new code.",
+    "The critic gap compares the critic's score on training rows with its score on held-out rows, as a share of the difference between real and generated. It is defined only where the critic scores real above generated, so here it is mostly undefined. The direct comparison is clearer: over the run the critic's mean score wanders between -6.2 and 5.5, and at no evaluation do its means on training rows and on held-out rows differ by more than 0.0035. The critic therefore does not tell training rows from held-out rows.",
+    "In the TT pilot the set transformer's attention entropy is 6.21 against a maximum of 6.24, so each row attends almost equally to every row of the batch. For its first 3,000 steps the critic therefore behaves like a mean over the batch."
+  ],
+  "timing_notes": [
+    "The GPU rates include the evaluation every 1,000 steps. The CPU rates are lower bounds, because they divide the last logged step by the time since training started."
+  ],
+  "missing": [
+    "<b>Eight of the nine seed-42 runs.</b> They were queued on <code>tig-gpu-vast</code> behind arm C on NYTimes, in the order T and TT on NYTimes, then C, T and TT on SIFT, then on GloVe. By our estimate from the measured rates the batch would have finished around 13:30 UTC on 23 December. On 23 December the box answers with the host key we know and refuses the key that worked on 21 December. This is an access failure, so it says nothing about the runs. The box has no persistent volume, so if the instance was destroyed the eight runs must be trained again.",
+    "<b>Seed 1.</b> No cell has passed at seed 42, so no seed-1 run is queued.",
+    "<b>The pilots' checkpoints and full metadata.</b> We copied only the pilots' small files, and a reboot of the laptop cleared the folder that held them. The pilot numbers in this report are recovered from the session transcript, which holds the two verdict files and every logged step and evaluation as the box printed them.",
+    "<b>Index cost.</b> We claim gate verdicts only. A pass would not yet say that a generated set costs an index what the real set costs."
+  ],
+  "sources_intro": [
+    "Measured means that a command run for this work produced the number and its output is in the listed file. Quoted means that the number comes from earlier work and was not measured again here."
+  ],
+  "sources": [
+    [
+      "Arm C on NYTimes: gate verdicts, real beside them, copy share",
+      "measured",
+      "<code>finished/c_nytimes_s42/gate/*.json</code>, <code>verdicts.tsv</code>, <code>copy_share.json</code>; GPU job <code>wgan-synthetic-20261221T123622Z-22c044</code> at commit <code>04fc303</code>",
+      "21 December 2026, 18:41 UTC"
+    ],
+    [
+      "Arm C on NYTimes: statistics during training, Wasserstein estimate, critic scores, training rate",
+      "measured",
+      "<code>finished/c_nytimes_s42/run_metadata.json</code>, same job",
+      "21 December 2026"
+    ],
+    [
+      "Pilots of arms T and TT on NYTimes: verdicts, statistics at steps 1,000 to 3,000, attention entropy, training rate",
+      "measured on the box; recovered from the session transcript",
+      "<code>pilots/*/pilot.json</code>, <code>pilots/*/run_metadata.recovered.json</code>; GPU jobs <code>wgan-synthetic-20261221T123618Z-7e28c8</code> and <code>wgan-synthetic-20261221T123620Z-e615e3</code>",
+      "21 December 2026, 15:04 to 15:26 UTC"
+    ],
+    [
+      "Arm T on SIFT and GloVe during training",
+      "measured, on CPU, and not the spec's run length",
+      "<code>cpu-preview/*/history.json</code>, parsed from the job logs; <code>tig-adi</code> jobs <code>wgan-synthetic-20261223T155602Z-d8ff93</code> and <code>wgan-synthetic-20261223T155604Z-0ccd89</code>, 4 threads each",
+      "23 December 2026, from 15:56 UTC"
+    ],
+    [
+      "The bands",
+      "definitions",
+      "<code>gates/nytimes.yaml</code>, as copied into each <code>gate/*.json</code> by <code>check_gate</code>",
+      "set 17 September 2026"
+    ],
+    [
+      "The admitted rung v3 and v0 on NYTimes",
+      "quoted",
+      "the band comments in <code>gates/nytimes.yaml</code>",
+      "not measured here"
+    ],
+    [
+      "MPPCA ranges on NYTimes",
+      "quoted",
+      "<code>docs/results/shallow-baselines/README.md</code> on branch <code>shallow-baselines</code>",
+      "measured there on 18 December 2026"
+    ],
+    [
+      "The batch's expected finish, 13:30 UTC on 23 December",
+      "estimate",
+      "from the measured NYTimes rates of the three arms; the SIFT and GloVe rates were never measured",
+      "made 21 December 2026"
+    ]
+  ]
+}

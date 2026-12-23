@@ -1,0 +1,426 @@
+"""The generic-generator report must say what the result files say.
+
+The report is read in place of the runs, so a wrong cell status or a band
+bound read as exclusive would put a wrong verdict in front of the reader.
+The expected strings and numbers are written out here.
+"""
+
+import base64
+import importlib.util
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location(
+    "generic_report", REPO_ROOT / "scripts" / "generic_report.py"
+)
+report = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(report)
+
+STAT_KEYS = ("lid_median", "relative_contrast_median", "hubness_skew", "ivf_gini")
+
+
+def metric(step: int, w: float) -> dict:
+    return {"step": step, "g_loss": 0.1, "d_loss": 0.2, "gp": 0.01, "wasserstein": w}
+
+
+def evaluation(
+    step: int, lid: float, gap: float | None = None, entropy: bool = False
+) -> dict:
+    e = {
+        "step": step,
+        "selection_score": 0.5,
+        "gate_fake_lid_median": lid,
+        "gate_fake_relative_contrast_median": 1.3,
+        "gate_fake_hubness_skew": 1.0,
+        "gate_fake_ivf_gini": 0.4,
+        "gate_real_lid_median": 59.0,
+        "gate_real_relative_contrast_median": 1.24,
+        "gate_real_hubness_skew": 2.3,
+        "gate_real_ivf_gini": 0.8,
+        "critic_score_train": 0.1,
+        "critic_score_holdout": 0.1,
+        "critic_score_fake": 0.2,
+        "critic_gap": gap,
+    }
+    if entropy:
+        e.update(
+            {
+                "critic_attn_entropy_real": 6.2,
+                "critic_attn_entropy_fake": 6.2,
+                "critic_attn_entropy_max": 6.238,
+            }
+        )
+    return e
+
+
+def gate_report(values: dict[str, float | None], verdict: str | None = None) -> dict:
+    bands = {
+        "lid_median": (53.0, 58.0),
+        "relative_contrast_median": (1.2, 1.33),
+        "hubness_skew": (2.0, 3.5),
+        "ivf_gini": (0.76, 0.84),
+    }
+    stats = []
+    for key in STAT_KEYS:
+        lo, hi = bands[key]
+        v = values[key]
+        ok = v is not None and lo <= v <= hi
+        stats.append(
+            {
+                "statistic": key,
+                "value": v,
+                "band": {"min": lo, "max": hi},
+                "status": "pass" if ok else "fail",
+            }
+        )
+    if verdict is None:
+        verdict = "pass" if all(s["status"] == "pass" for s in stats) else "fail"
+    return {"verdict": verdict, "statistics": stats}
+
+
+INSIDE = {
+    "lid_median": 55.0,
+    "relative_contrast_median": 1.25,
+    "hubness_skew": 2.5,
+    "ivf_gini": 0.8,
+}
+ONE_OUT = dict(INSIDE, lid_median=40.0)
+
+
+def write_run(
+    root: Path, name: str, best: dict, real: dict = INSIDE, flagged: bool = False
+) -> None:
+    d = root / "finished" / name
+    (d / "gate").mkdir(parents=True)
+    meta = {
+        "metrics": [metric(1, 0.001), metric(250, -0.2), metric(500, 0.1)],
+        "eval": [evaluation(1000, 30.0), evaluation(2000, 35.0, gap=0.01)],
+        "timing": {"train_seconds": 100.0, "steps": 2000},
+    }
+    (d / "run_metadata.json").write_text(json.dumps(meta), encoding="utf-8")
+    (d / "gate" / "real.json").write_text(
+        json.dumps(gate_report(real)), encoding="utf-8"
+    )
+    (d / "gate" / "best.json").write_text(
+        json.dumps(gate_report(best)), encoding="utf-8"
+    )
+    (d / "gate" / "last.json").write_text(
+        json.dumps(gate_report(best)), encoding="utf-8"
+    )
+    copy = {
+        "holdout_share": 0.2,
+        "best": {"share": 0.5 if flagged else 0.0, "flagged": flagged, "step": 2000},
+        "last": {"share": 0.0, "flagged": False, "step": 2000},
+    }
+    (d / "copy_share.json").write_text(json.dumps(copy), encoding="utf-8")
+
+
+def write_pilot(root: Path, name: str, passed: bool = True) -> None:
+    d = root / "pilots" / name
+    d.mkdir(parents=True)
+    meta = {
+        "metrics": [metric(250, -0.1)],
+        "eval": [evaluation(1000, 20.0, entropy=True)],
+        "timing": {"train_seconds": 10.0, "steps": 1000},
+    }
+    (d / "run_metadata.recovered.json").write_text(json.dumps(meta), encoding="utf-8")
+    (d / "pilot.json").write_text(
+        json.dumps({"pass": passed, "step": 3000}), encoding="utf-8"
+    )
+
+
+def write_preview(root: Path, name: str, evals: list[dict]) -> None:
+    d = root / "cpu-preview" / name
+    d.mkdir(parents=True)
+    history = {
+        "name": name,
+        "note": "CPU",
+        "as_of": "2026-12-23T17:00:00Z",
+        "train_start": "2026-12-23T16:00:00Z",
+        "train_end": None,
+        "metrics": [metric(250, -0.1), metric(900, -0.2)],
+        "eval": evals,
+    }
+    (d / "history.json").write_text(json.dumps(history), encoding="utf-8")
+
+
+# ------------------------------------------------------------------ parsing
+
+
+def test_parse_log_keeps_steps_and_evaluations_and_skips_the_rest() -> None:
+    log = "\n".join(
+        [
+            "/data/sift_1m.npy: OK",
+            "train start 2026-12-23T15:56:06Z",
+            json.dumps(metric(1, -0.0005)),
+            json.dumps(metric(250, -0.21)),
+            json.dumps({"eval": evaluation(1000, 31.0)}),
+            "UserWarning: something on stderr that reached stdout",
+            json.dumps({"threshold": 0.01, "train_rows": 10}),
+            '{"step": 500, "g_loss": 0.1, "wasser',
+        ]
+    )
+    parsed = report.parse_log(log)
+    assert [m["step"] for m in parsed["metrics"]] == [1, 250]
+    assert [e["step"] for e in parsed["eval"]] == [1000]
+    assert parsed["eval"][0]["gate_fake_lid_median"] == 31.0
+    assert parsed["train_start"] == "2026-12-23T15:56:06Z"
+    assert parsed["train_end"] is None
+
+
+def test_parse_log_reads_the_end_time() -> None:
+    parsed = report.parse_log("train start A\ntrain end B\n")
+    assert (parsed["train_start"], parsed["train_end"]) == ("A", "B")
+
+
+def test_parse_name_splits_arm_family_seed_and_pilot() -> None:
+    assert report.parse_name("tt_nytimes_s42") == {
+        "pilot": False,
+        "arm": "tt",
+        "family": "nytimes",
+        "seed": 42,
+    }
+    assert report.parse_name("pilot_t_nytimes_s1") == {
+        "pilot": True,
+        "arm": "t",
+        "family": "nytimes",
+        "seed": 1,
+    }
+    with pytest.raises(ValueError):
+        report.parse_name("x_nytimes_s42")
+
+
+# ------------------------------------------------------------------ bands
+
+
+@pytest.mark.parametrize(
+    ("value", "lo", "hi", "expected"),
+    [
+        (53.0, 53.0, 58.0, "inside"),
+        (58.0, 53.0, 58.0, "inside"),
+        (52.9999, 53.0, 58.0, "below"),
+        (58.0001, 53.0, 58.0, "above"),
+        (0.0, None, 1.0, "inside"),
+        (2.0, None, 1.0, "above"),
+        (0.0, 1.0, None, "below"),
+        (None, 53.0, 58.0, "not measured"),
+    ],
+)
+def test_miss_direction_treats_bounds_as_inclusive(value, lo, hi, expected) -> None:
+    assert report.miss_direction(value, lo, hi) == expected
+
+
+def test_gate_values_carries_value_band_and_direction() -> None:
+    rows = report.gate_values(gate_report(ONE_OUT))
+    assert rows["lid_median"] == {
+        "value": 40.0,
+        "min": 53.0,
+        "max": 58.0,
+        "status": "fail",
+        "where": "below",
+    }
+    assert rows["ivf_gini"]["where"] == "inside"
+    assert rows["ivf_gini"]["status"] == "pass"
+
+
+# ------------------------------------------------------------------ cells
+
+
+def test_cell_status_says_what_we_hold(tmp_path: Path) -> None:
+    write_run(tmp_path, "c_nytimes_s42", ONE_OUT)
+    write_run(tmp_path, "c_sift_s42", INSIDE)
+    write_run(tmp_path, "c_glove_s42", INSIDE, real=ONE_OUT)
+    write_run(tmp_path, "t_sift_s42", INSIDE, flagged=True)
+    write_pilot(tmp_path, "pilot_t_nytimes_s42")
+    write_pilot(tmp_path, "pilot_tt_nytimes_s42", passed=False)
+    write_preview(
+        tmp_path, "t_glove_s42", [evaluation(1000, 20.0), evaluation(2000, 22.0)]
+    )
+    write_preview(tmp_path, "tt_glove_s42", [])
+    (tmp_path / "text.json").write_text(
+        json.dumps({"cell_notes": {"t_nytimes_s42": "queued"}}), encoding="utf-8"
+    )
+    res = report.load_results(tmp_path)
+
+    assert report.cell_status(res, "c", "nytimes", 42) == "fails: 3 of 4 bands pass"
+    assert report.cell_status(res, "c", "sift", 42) == "passes all 4 bands"
+    assert (
+        report.cell_status(res, "c", "glove", 42)
+        == "measured, but real fails its own gate there, so no verdict"
+    )
+    assert (
+        report.cell_status(res, "t", "sift", 42)
+        == "passes all 4 bands, flagged for copying"
+    )
+    assert (
+        report.cell_status(res, "t", "nytimes", 42)
+        == "pilot passed at step 3,000; queued"
+    )
+    assert (
+        report.cell_status(res, "tt", "nytimes", 42)
+        == "pilot failed at step 3,000; not collected"
+    )
+    assert (
+        report.cell_status(res, "t", "glove", 42)
+        == "CPU preview, evaluated to step 2,000; not collected"
+    )
+    assert (
+        report.cell_status(res, "tt", "glove", 42)
+        == "CPU preview, evaluated to step 0; not collected"
+    )
+    assert report.cell_status(res, "tt", "sift", 42) == "not collected"
+
+
+def test_critic_rows_count_negative_estimates_after_the_first_step(
+    tmp_path: Path,
+) -> None:
+    write_run(tmp_path, "c_nytimes_s42", ONE_OUT)
+    write_pilot(tmp_path, "pilot_tt_nytimes_s42")
+    rows = {
+        r[0] + "/" + r[1]: r for r in report.critic_rows(report.load_results(tmp_path))
+    }
+    # Step 1 is left out: the networks are untrained there. Of steps 250 and
+    # 500 one estimate is negative; one of the two evaluations has a gap.
+    assert rows["c_nytimes_s42/run"][2:] == [
+        "500",
+        "1 of 2",
+        "0.200",
+        "1 of 2",
+        "no attention",
+    ]
+    assert rows["tt_nytimes_s42/pilot"][2:] == [
+        "250",
+        "1 of 1",
+        "0.100",
+        "0 of 1",
+        "6.200 of 6.238",
+    ]
+
+
+def test_timing_rows_give_steps_per_second(tmp_path: Path) -> None:
+    write_run(tmp_path, "c_nytimes_s42", ONE_OUT)
+    write_preview(tmp_path, "t_glove_s42", [evaluation(1000, 20.0)])
+    rows = {r[0]: r for r in report.timing_rows(report.load_results(tmp_path))}
+    assert rows["c_nytimes_s42"][2:] == ["2,000", "0.03 h", "20.00"]
+    # 900 steps logged, one hour after training started.
+    assert rows["t_glove_s42"][2:] == ["900 so far", "1.00 h so far", "at least 0.25"]
+
+
+# ------------------------------------------------------------------ figures
+
+
+def test_spread_labels_separates_labels_that_end_together() -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3), dpi=100)
+    ax.set_xlim(0, 10)
+    ax.set_ylim(0, 10)
+    fig.canvas.draw()
+    together = report.spread_labels(
+        ax, [(5.0, 5.0, "a"), (5.0, 5.0, "b"), (5.0, 5.01, "c")], min_gap=10.0
+    )
+    placed = sorted(
+        o + ax.transData.transform((5.0, y))[1] * 72.0 / fig.dpi
+        for o, y in zip(together, (5.0, 5.0, 5.01))
+    )
+    assert placed[1] - placed[0] >= 10.0 - 1e-6
+    assert placed[2] - placed[1] >= 10.0 - 1e-6
+    apart = report.spread_labels(ax, [(1.0, 5.0, "a"), (9.0, 5.0, "b")], min_gap=10.0)
+    assert apart == [0.0, 0.0]
+    far_in_y = report.spread_labels(
+        ax, [(5.0, 1.0, "a"), (5.0, 9.0, "b")], min_gap=10.0
+    )
+    assert far_in_y == [0.0, 0.0]
+    plt.close(fig)
+
+
+def test_render_writes_one_page_with_its_figures_inline(tmp_path: Path) -> None:
+    write_run(tmp_path, "c_nytimes_s42", ONE_OUT)
+    write_pilot(tmp_path, "pilot_t_nytimes_s42")
+    write_preview(
+        tmp_path, "t_sift_s42", [evaluation(1000, 12.0), evaluation(2000, 14.0)]
+    )
+    (tmp_path / "text.json").write_text(
+        json.dumps(
+            {
+                "as_of": "Interim",
+                "summary": ["First <b>paragraph</b>."],
+                "missing": ["Eight runs."],
+            }
+        ),
+        encoding="utf-8",
+    )
+    refs = {
+        "nytimes": {
+            "admitted rung": {
+                "values": dict(INSIDE, ivf_gini="not stated"),
+                "source": "gates",
+            }
+        }
+    }
+    (tmp_path / "references.json").write_text(json.dumps(refs), encoding="utf-8")
+    out = tmp_path / "report.html"
+
+    report.main(["render", "--results", str(tmp_path), "--out", str(out)])
+    page = out.read_text(encoding="utf-8")
+
+    assert "fails: 3 of 4 bands pass" in page
+    assert "First <b>paragraph</b>." in page
+    assert '40.00 <span class="fail">&#10007; below the band</span>' in page
+    assert '1.2500 <span class="pass">&#10003; inside</span>' in page
+    assert "not stated" in page
+    assert "<h2>SIFT</h2>" in page and "<h2>GloVe</h2>" not in page
+    images = re.findall(r'src="data:image/png;base64,([^"]+)"', page)
+    # NYTimes band figure and training figure, SIFT training figure, critic figure.
+    assert len(images) == 4
+    for b64 in images:
+        assert base64.b64decode(b64)[:8] == b"\x89PNG\r\n\x1a\n"
+    assert "http://" not in page and "https://" not in page
+
+
+def test_history_command_writes_the_parsed_log(tmp_path: Path) -> None:
+    log = tmp_path / "job.out"
+    log.write_text(
+        "train start T0\n"
+        + json.dumps(metric(250, -0.2))
+        + "\n"
+        + json.dumps({"eval": evaluation(1000, 30.0)})
+        + "\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "cpu-preview" / "t_sift_s42" / "history.json"
+    report.main(
+        [
+            "history",
+            "--log",
+            str(log),
+            "--name",
+            "t_sift_s42",
+            "--as-of",
+            "T1",
+            "--note",
+            "CPU",
+            "--out",
+            str(out),
+        ]
+    )
+    history = json.loads(out.read_text(encoding="utf-8"))
+    assert (
+        history["name"] == "t_sift_s42"
+        and history["as_of"] == "T1"
+        and history["note"] == "CPU"
+    )
+    assert history["train_start"] == "T0"
+    assert [m["step"] for m in history["metrics"]] == [250]
+    assert [e["step"] for e in history["eval"]] == [1000]
+    with pytest.raises(ValueError):
+        report.main(
+            ["history", "--log", str(log), "--name", "bogus", "--out", str(out)]
+        )

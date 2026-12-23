@@ -23,10 +23,32 @@
    "distance_reg": 0.0,
    "lid_reg": 0.0,
    "spectrum_reg": 0.0
+  },
+  {
+   "step": 500,
+   "g_loss": -1.1441408395767212,
+   "d_loss": 0.021356903637448948,
+   "gp": 0.0049716161253551645,
+   "wasserstein": 0.0035011768341064453,
+   "adv_loss": -1.1441408395767212,
+   "distance_reg": 0.0,
+   "lid_reg": 0.0,
+   "spectrum_reg": 0.0
+  },
+  {
+   "step": 750,
+   "g_loss": -1.2714457511901855,
+   "d_loss": -0.0031484661934276423,
+   "gp": 0.001487479661591351,
+   "wasserstein": 0.010585864384969076,
+   "adv_loss": -1.2714457511901855,
+   "distance_reg": 0.0,
+   "lid_reg": 0.0,
+   "spectrum_reg": 0.0
   }
  ],
  "eval": [],
  "name": "t_glove_s42",
- "as_of": "2026-12-23T16:59:27Z",
+ "as_of": "2026-12-23T17:33:54Z",
  "note": "CPU, tig-adi, 4 threads"
 }

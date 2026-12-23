@@ -25,7 +25,9 @@ Layout of --results:
                          (run_metadata.json, gate/*.json, copy_share.json)
     pilots/<name>/       pilot.json, and the run's metrics and eval entries in
                          run_metadata.json or run_metadata.recovered.json
-    cpu-preview/<name>/  history.json, from the `history` step
+    cpu-preview/<name>/  history.json, from the `history` step, and
+                         gate_checks.json: the run's selected checkpoint,
+                         measured at the gate's conditions at several steps
     spectrum/<family>.json  from the `spectrum` step
     text.json            the prose that depends on the day: as_of, summary,
                          cell_notes, missing, sources
@@ -257,7 +259,12 @@ def load_results(root: Path) -> dict[str, Any]:
         else []
     ):
         if (d / "history.json").exists():
-            res["previews"][d.name] = {"meta": _load_json(d / "history.json")}
+            res["previews"][d.name] = {
+                "meta": _load_json(d / "history.json"),
+                "checks": _load_json(d / "gate_checks.json")
+                if (d / "gate_checks.json").exists()
+                else [],
+            }
     res["spectrum"] = {
         f.stem: _load_json(f) for f in sorted((root / "spectrum").glob("*.json"))
     }
@@ -735,6 +742,50 @@ def extra_table(runs: dict[str, dict[str, Any]]) -> str:
     return _table(header, rows) if rows else ""
 
 
+def preview_gate_table(res: dict[str, Any], family: str) -> str:
+    """A CPU run's selected checkpoint at the gate's conditions, one row per step measured."""
+    blocks = []
+    for name, item in res["previews"].items():
+        info = parse_name(name)
+        checks = item.get("checks") or []
+        if info["family"] != family or not checks:
+            continue
+        real = {s["statistic"]: s for s in checks[-1]["real"]["statistics"]}
+        header = ["arm " + info["arm"].upper() + ", step"] + [t for _k, t, _f in STATS]
+        header += ["bands passed", "effective rank"]
+        rows = [
+            ["band"]
+            + [
+                f"{_fmt(real[k]['band'].get('min'), f)} to {_fmt(real[k]['band'].get('max'), f)}"
+                for k, _t, f in STATS
+            ]
+            + ["", ""],
+            ["real"]
+            + [_fmt(real[k]["value"], f) for k, _t, f in STATS]
+            + [
+                "passes" if checks[-1]["real"]["verdict"] == "pass" else "fails",
+                _fmt(checks[-1]["real"].get("effective_rank"), ".1f"),
+            ],
+        ]
+        for check in checks:
+            best = gate_values(check["best"])
+            passed = sum(1 for r in best.values() if r["status"] == "pass")
+            row = [f"{check['step']:,}"]
+            for k, _t, f in STATS:
+                mark = "&#10003;" if best[k]["status"] == "pass" else "&#10007;"
+                cls = "pass" if best[k]["status"] == "pass" else "fail"
+                row.append(
+                    f'{_fmt(best[k]["value"], f)} <span class="{cls}">{mark}</span>'
+                )
+            row += [
+                f"{passed} of {len(best)}",
+                _fmt(check["best"].get("effective_rank"), ".1f"),
+            ]
+            rows.append(row)
+        blocks.append(_table(header, rows))
+    return "".join(blocks)
+
+
 def copy_table(runs: dict[str, dict[str, Any]]) -> str:
     rows = []
     for name, run in runs.items():
@@ -949,6 +1000,15 @@ def render(res: dict[str, Any]) -> str:
                 '<p class="cap">The trainer\'s own evaluation every 1,000 steps, on EMA weights, against held-out real rows. '
                 "These are not the gate's conditions, so the bands do not apply to this figure.</p>"
             )
+        checks = preview_gate_table(res, family)
+        if checks:
+            parts.append(
+                "<h3>The CPU run's selected checkpoint at the gate's conditions</h3>"
+            )
+            parts += [
+                f"<p>{p}</p>" for p in text.get("check_notes", {}).get(family, [])
+            ]
+            parts.append(checks)
 
     rows = critic_rows(res)
     if rows:

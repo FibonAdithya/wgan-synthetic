@@ -527,3 +527,42 @@ def test_spectrum_command_subsamples_and_render_draws_it(tmp_path: Path) -> None
     assert "variance held by the first principal directions" in page
     # Band figure, spectrum, training figure, critic figure.
     assert len(re.findall(r'src="data:image/png;base64,', page)) == 4
+
+
+# ------------------------------------------------------------------ gate checks of a CPU run
+
+
+def test_preview_gate_table_lists_each_measured_step(tmp_path: Path) -> None:
+    write_preview(tmp_path, "t_nytimes_s42", [evaluation(1000, 30.0)])
+    checks = [
+        {
+            "step": 1000,
+            "real": dict(gate_report(INSIDE), effective_rank=247.42),
+            "best": dict(gate_report(ONE_OUT), effective_rank=71.9),
+        },
+        {
+            "step": 5000,
+            "real": dict(gate_report(INSIDE), effective_rank=247.42),
+            "best": dict(gate_report(INSIDE), effective_rank=200.0),
+        },
+    ]
+    (tmp_path / "cpu-preview" / "t_nytimes_s42" / "gate_checks.json").write_text(
+        json.dumps(checks), encoding="utf-8"
+    )
+    write_preview(tmp_path, "t_sift_s42", [evaluation(1000, 12.0)])
+    res = report.load_results(tmp_path)
+
+    table = report.preview_gate_table(res, "nytimes")
+    assert "<th>arm T, step</th>" in table
+    assert "<td>band</td><td>53.00 to 58.00</td>" in table
+    assert (
+        "<td>real</td><td>55.00</td>" in table
+        and "<td>passes</td><td>247.4</td>" in table
+    )
+    assert '<td>1,000</td><td>40.00 <span class="fail">&#10007;</span></td>' in table
+    assert "<td>3 of 4</td><td>71.9</td>" in table
+    assert '<td>5,000</td><td>55.00 <span class="pass">&#10003;</span></td>' in table
+    assert "<td>4 of 4</td><td>200.0</td>" in table
+    # A run with no check, and a family with no run, give no table.
+    assert report.preview_gate_table(res, "sift") == ""
+    assert report.preview_gate_table(res, "glove") == ""

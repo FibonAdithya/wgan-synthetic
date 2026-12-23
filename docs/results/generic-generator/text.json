@@ -82,6 +82,12 @@
       "21 December 2026, 15:04 to 15:26 UTC"
     ],
     [
+      "The CPU runs' selected checkpoints at the gate's conditions; arm C's checkpoint measured again on the laptop",
+      "measured, on the laptop",
+      "<code>cpu-preview/*/gate_checks.json</code>: <code>eda_report</code> and <code>check_gate</code> on 50,000 rows sampled with seed 42 from a copy of <code>best_generator.pt</code>. Arm C's laptop numbers: the same commands on the copied checkpoint (main checkout, <code>runs/generic/laptop-measure/</code>, not committed)",
+      "23 December 2026, from 17:22 UTC"
+    ],
+    [
       "Arm T on NYTimes during training, on the laptop's CPU",
       "measured, on CPU, and not the spec's run length",
       "<code>cpu-preview/t_nytimes_s42/history.json</code>, parsed from the run's log; the working tree at <code>7becb87</code>, whose training code is that of <code>04fc303</code>; 8 threads",
@@ -126,6 +132,18 @@
   "spectrum_notes": {
     "nytimes": [
       "The share of the variance that the first k principal directions hold, on 50,000 rows each. Real needs 221 directions to hold nine tenths of its variance and arm C needs 77. Arm C's curve bends near 90 directions, and its latent has 128 dimensions. Real is drawn from the cleaned corpus; arm C's sample is regenerated on the laptop from the copied checkpoint, and its effective rank (100.98) agrees with the sample the box measured (101.04)."
+    ]
+  },
+  "check_notes": {
+    "nytimes": [
+      "The trainer's evaluation is not at the gate's conditions. We therefore also take the CPU run's selected checkpoint at intervals, sample 50,000 rows from it with seed 42, and measure them on the laptop at the gate's conditions, with real measured beside them. This is a partial run measured early, so it is a progress reading and not the spec's verdict, which is defined on the selected checkpoint of the 100,000-step run.",
+      "The laptop's measurement agrees with the GPU box's: real reads the same four numbers on both (55.97, 1.2705, 2.53, 0.7767), and arm C's checkpoint, sampled again here, reads LID 39.56, contrast 1.3358, hubness skew 0.79 and IVF Gini 0.4024 against 39.58, 1.3355, 0.84 and 0.3968 on the box. The two samples of arm C use different latents."
+    ],
+    "sift": [
+      "The trainer's evaluation is not at the gate's conditions. We therefore also take the CPU run's selected checkpoint at intervals, sample 50,000 rows from it with seed 42, and measure them on the laptop at the gate's conditions, with real measured beside them. This is a partial run measured early, so it is a progress reading and not the spec's verdict, which is defined on the selected checkpoint of the 100,000-step run."
+    ],
+    "glove": [
+      "The trainer's evaluation is not at the gate's conditions. We therefore also take the CPU run's selected checkpoint at intervals, sample 50,000 rows from it with seed 42, and measure them on the laptop at the gate's conditions, with real measured beside them. This is a partial run measured early, so it is a progress reading and not the spec's verdict, which is defined on the selected checkpoint of the 100,000-step run."
     ]
   }
 }

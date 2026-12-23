@@ -476,5 +476,99 @@
    "conditions_match": true,
    "effective_rank": 160.50181579589844
   }
+ },
+ {
+  "step": 6000,
+  "measured_at": "2026-12-23T20:24:28Z",
+  "machine": "laptop",
+  "rows": 50000,
+  "seed": 42,
+  "real": {
+   "verdict": "pass",
+   "statistics": [
+    {
+     "statistic": "lid_median",
+     "value": 55.97422906108723,
+     "band": {
+      "min": 53.2123,
+      "max": 58.8137
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "relative_contrast_median",
+     "value": 1.2705325931542948,
+     "band": {
+      "min": 1.206,
+      "max": 1.333
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "hubness_skew",
+     "value": 2.5287887763407393,
+     "band": {
+      "min": 2.0057,
+      "max": 3.5101
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "ivf_gini",
+     "value": 0.7767078125,
+     "band": {
+      "min": 0.7602,
+      "max": 0.8403
+     },
+     "status": "pass"
+    }
+   ],
+   "conditions_match": true,
+   "effective_rank": 247.4195556640625
+  },
+  "best": {
+   "verdict": "fail",
+   "statistics": [
+    {
+     "statistic": "lid_median",
+     "value": 58.13387985879178,
+     "band": {
+      "min": 53.2123,
+      "max": 58.8137
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "relative_contrast_median",
+     "value": 1.222087992698333,
+     "band": {
+      "min": 1.206,
+      "max": 1.333
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "hubness_skew",
+     "value": 3.1228868413712796,
+     "band": {
+      "min": 2.0057,
+      "max": 3.5101
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "ivf_gini",
+     "value": 0.676967578125,
+     "band": {
+      "min": 0.7602,
+      "max": 0.8403
+     },
+     "status": "fail",
+     "reason": "0.676967578125 is below the band minimum 0.7602"
+    }
+   ],
+   "conditions_match": true,
+   "effective_rank": 183.33421325683594
+  }
  }
 ]

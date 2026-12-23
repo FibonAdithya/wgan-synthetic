@@ -104,5 +104,10 @@
       "from the measured NYTimes rates of the three arms; the SIFT and GloVe rates were never measured",
       "made 21 December 2026"
     ]
-  ]
+  ],
+  "extra_notes": {
+    "nytimes": [
+      "The same measurement records statistics that carry no band. Arm C's sample has real's median pairwise distance (1.400 against 1.404) and less than half its effective rank (101 against 247), and its nearest neighbours are closer (1.09 against 1.20). The generator therefore places rows at the right overall spread but in too few directions, which agrees with its low LID."
+    ]
+  }
 }

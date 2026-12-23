@@ -117,6 +117,14 @@ def write_run(
         "last": {"share": 0.0, "flagged": False, "step": 2000},
     }
     (d / "copy_share.json").write_text(json.dumps(copy), encoding="utf-8")
+    (d / "eda").mkdir()
+    stats = [
+        {"name": "real", "effective_rank": 247.42, "median_5nn_distance": 1.2049},
+        {"name": "best", "effective_rank": 101.04, "median_5nn_distance": 1.0907},
+    ]
+    (d / "eda" / "summary.json").write_text(
+        json.dumps({"stats": stats}), encoding="utf-8"
+    )
 
 
 def write_pilot(root: Path, name: str, passed: bool = True) -> None:
@@ -376,6 +384,11 @@ def test_render_writes_one_page_with_its_figures_inline(tmp_path: Path) -> None:
     assert '40.00 <span class="fail">&#10007; below the band</span>' in page
     assert '1.2500 <span class="pass">&#10003; inside</span>' in page
     assert "not stated" in page
+    # Statistics without a band, real beside the arm; a key the summary lacks
+    # (the pairwise distance here) gets no row.
+    assert "<td>Effective rank</td><td>247.4</td><td>101.0</td>" in page
+    assert "<td>1.2049</td><td>1.0907</td>" in page
+    assert "Median pairwise distance" not in page
     assert "<h2>SIFT</h2>" in page and "<h2>GloVe</h2>" not in page
     images = re.findall(r'src="data:image/png;base64,([^"]+)"', page)
     # NYTimes band figure and training figure, SIFT training figure, critic figure.

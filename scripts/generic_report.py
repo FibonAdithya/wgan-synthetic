@@ -60,6 +60,12 @@ STATS = (
     ("hubness_skew", "Hubness skew", ".2f"),
     ("ivf_gini", "IVF Gini", ".4f"),
 )
+# Written by eda_report beside the four gate statistics; they have no band.
+EXTRA_STATS = (
+    ("effective_rank", "Effective rank", ".1f"),
+    ("median_5nn_distance", "Median distance to the 5 nearest neighbours", ".4f"),
+    ("median_pairwise_distance", "Median pairwise distance", ".4f"),
+)
 INK = "#191919"
 INK_2 = "#666666"
 GRID = "#e7e7e7"
@@ -159,6 +165,7 @@ def load_results(root: Path) -> dict[str, Any]:
             "gate": {},
             "copy": None,
             "provenance": {},
+            "eda": {},
         }
         for g in sorted((d / "gate").glob("*.json")):
             run["gate"][g.stem] = _load_json(g)
@@ -166,6 +173,9 @@ def load_results(root: Path) -> dict[str, Any]:
             run["copy"] = _load_json(d / "copy_share.json")
         if (d / "provenance.json").exists():
             run["provenance"] = _load_json(d / "provenance.json")
+        if (d / "eda" / "summary.json").exists():
+            rows = _load_json(d / "eda" / "summary.json").get("stats", [])
+            run["eda"] = {row["name"]: row for row in rows if "name" in row}
         res["runs"][d.name] = run
     for d in sorted((root / "pilots").glob("*/")) if (root / "pilots").is_dir() else []:
         meta = None
@@ -591,6 +601,28 @@ def last_step_note(runs: dict[str, dict[str, Any]]) -> str:
     return "<p>" + " ".join(html.escape(n) for n in notes) + "</p>"
 
 
+def extra_table(runs: dict[str, dict[str, Any]]) -> str:
+    """Statistics of the same measurement that carry no band, real beside each arm."""
+    with_eda = {
+        n: r for n, r in runs.items() if "real" in r["eda"] and "best" in r["eda"]
+    }
+    if not with_eda:
+        return ""
+    real = next(iter(with_eda.values()))["eda"]["real"]
+    header = ["statistic", "real"] + [
+        f"arm {parse_name(n)['arm'].upper()}, selected" for n in with_eda
+    ]
+    rows = []
+    for key, title, fmt in EXTRA_STATS:
+        if key not in real:
+            continue
+        rows.append(
+            [title, _fmt(real[key], fmt)]
+            + [_fmt(r["eda"]["best"].get(key), fmt) for r in with_eda.values()]
+        )
+    return _table(header, rows) if rows else ""
+
+
 def copy_table(runs: dict[str, dict[str, Any]]) -> str:
     rows = []
     for name, run in runs.items():
@@ -768,6 +800,13 @@ def render(res: dict[str, Any]) -> str:
             parts.append(
                 '<p class="cap">Each statistic on its own scale. The shaded span is the band.</p>'
             )
+            extra = extra_table(runs)
+            if extra:
+                parts.append("<h3>Other statistics of the same samples</h3>")
+                parts += [
+                    f"<p>{p}</p>" for p in text.get("extra_notes", {}).get(family, [])
+                ]
+                parts.append(extra)
             copy = copy_table(runs)
             if copy:
                 parts.append("<h3>Copy share</h3>")

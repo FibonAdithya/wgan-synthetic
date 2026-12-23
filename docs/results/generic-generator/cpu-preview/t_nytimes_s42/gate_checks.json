@@ -761,5 +761,101 @@
    "conditions_match": true,
    "effective_rank": 189.58560180664062
   }
+ },
+ {
+  "step": 10000,
+  "measured_at": "2026-12-23T22:26:00Z",
+  "machine": "laptop",
+  "rows": 50000,
+  "seed": 42,
+  "selected": false,
+  "real": {
+   "verdict": "pass",
+   "statistics": [
+    {
+     "statistic": "lid_median",
+     "value": 55.97422906108723,
+     "band": {
+      "min": 53.2123,
+      "max": 58.8137
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "relative_contrast_median",
+     "value": 1.2705325931542948,
+     "band": {
+      "min": 1.206,
+      "max": 1.333
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "hubness_skew",
+     "value": 2.5287887763407393,
+     "band": {
+      "min": 2.0057,
+      "max": 3.5101
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "ivf_gini",
+     "value": 0.7767078125,
+     "band": {
+      "min": 0.7602,
+      "max": 0.8403
+     },
+     "status": "pass"
+    }
+   ],
+   "conditions_match": true,
+   "effective_rank": 247.4195556640625
+  },
+  "best": {
+   "verdict": "fail",
+   "statistics": [
+    {
+     "statistic": "lid_median",
+     "value": 58.22748862911294,
+     "band": {
+      "min": 53.2123,
+      "max": 58.8137
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "relative_contrast_median",
+     "value": 1.2172028336897869,
+     "band": {
+      "min": 1.206,
+      "max": 1.333
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "hubness_skew",
+     "value": 1.5706973217994076,
+     "band": {
+      "min": 2.0057,
+      "max": 3.5101
+     },
+     "status": "fail",
+     "reason": "1.5706973217994076 is below the band minimum 2.0057"
+    },
+    {
+     "statistic": "ivf_gini",
+     "value": 0.7102082031250001,
+     "band": {
+      "min": 0.7602,
+      "max": 0.8403
+     },
+     "status": "fail",
+     "reason": "0.7102082031250001 is below the band minimum 0.7602"
+    }
+   ],
+   "conditions_match": true,
+   "effective_rank": 194.21322631835938
+  }
  }
 ]

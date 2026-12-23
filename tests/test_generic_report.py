@@ -546,6 +546,12 @@ def test_preview_gate_table_lists_each_measured_step(tmp_path: Path) -> None:
             "best": dict(gate_report(INSIDE), effective_rank=200.0),
             "copy": {"share": 0.015, "holdout_share": 0.002, "flagged": True},
         },
+        {
+            "step": 10000,
+            "selected": False,
+            "real": dict(gate_report(INSIDE), effective_rank=247.42),
+            "best": dict(gate_report(ONE_OUT), effective_rank=150.0),
+        },
     ]
     (tmp_path / "cpu-preview" / "t_nytimes_s42" / "gate_checks.json").write_text(
         json.dumps(checks), encoding="utf-8"
@@ -567,6 +573,9 @@ def test_preview_gate_table_lists_each_measured_step(tmp_path: Path) -> None:
         "<td>4 of 4</td><td>200.0</td><td>1.50% (held-out real 0.20%), flagged</td>"
         in table
     )
+    # A checkpoint saved on the fixed interval that the trainer did not select.
+    assert "<td>10,000 (not selected)</td><td>40.00 " in table
+    assert "<td>1,000</td>" in table and "<td>1,000 (not selected)</td>" not in table
     clean = {"share": 0.0, "holdout_share": 0.0, "flagged": False}
     assert report.copy_cell(clean) == "0.00% (held-out real 0.00%)"
     # A run with no check, and a family with no run, give no table.

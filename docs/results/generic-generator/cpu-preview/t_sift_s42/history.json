@@ -122,6 +122,17 @@
    "distance_reg": 0.0,
    "lid_reg": 0.0,
    "spectrum_reg": 0.0
+  },
+  {
+   "step": 2750,
+   "g_loss": -0.46893423795700073,
+   "d_loss": 0.0068118188840647536,
+   "gp": 0.0008959693950600922,
+   "wasserstein": -0.002331972122192383,
+   "adv_loss": -0.46893423795700073,
+   "distance_reg": 0.0,
+   "lid_reg": 0.0,
+   "spectrum_reg": 0.0
   }
  ],
  "eval": [
@@ -195,6 +206,6 @@
   }
  ],
  "name": "t_sift_s42",
- "as_of": "2026-12-23T21:51:34Z",
+ "as_of": "2026-12-23T22:22:47Z",
  "note": "CPU, tig-adi, 4 threads"
 }

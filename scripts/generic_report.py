@@ -753,7 +753,12 @@ def copy_cell(copy: dict[str, Any] | None) -> str:
 
 
 def preview_gate_table(res: dict[str, Any], family: str) -> str:
-    """A CPU run's selected checkpoint at the gate's conditions, one row per step measured."""
+    """A CPU run's checkpoints at the gate's conditions, one row per step measured.
+
+    Most rows are the checkpoint the trainer had selected at that step. A row
+    marked "not selected" is a checkpoint saved on the fixed interval, measured
+    with its EMA weights, at a step whose evaluation the trainer did not select.
+    """
     blocks = []
     for name, item in res["previews"].items():
         info = parse_name(name)
@@ -781,7 +786,10 @@ def preview_gate_table(res: dict[str, Any], family: str) -> str:
         for check in checks:
             best = gate_values(check["best"])
             passed = sum(1 for r in best.values() if r["status"] == "pass")
-            row = [f"{check['step']:,}"]
+            row = [
+                f"{check['step']:,}"
+                + ("" if check.get("selected", True) else " (not selected)")
+            ]
             for k, _t, f in STATS:
                 mark = "&#10003;" if best[k]["status"] == "pass" else "&#10007;"
                 cls = "pass" if best[k]["status"] == "pass" else "fail"

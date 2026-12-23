@@ -419,6 +419,50 @@
    "distance_reg": 0.0,
    "lid_reg": 0.0,
    "spectrum_reg": 0.0
+  },
+  {
+   "step": 9500,
+   "g_loss": -1.5846145153045654,
+   "d_loss": 0.007839930088569721,
+   "gp": 0.0008064850117079914,
+   "wasserstein": -0.003807504971822103,
+   "adv_loss": -1.5846145153045654,
+   "distance_reg": 0.0,
+   "lid_reg": 0.0,
+   "spectrum_reg": 0.0
+  },
+  {
+   "step": 9750,
+   "g_loss": -1.4117233753204346,
+   "d_loss": 0.00981292345871528,
+   "gp": 0.0019851073157042265,
+   "wasserstein": 0.00011261304219563802,
+   "adv_loss": -1.4117233753204346,
+   "distance_reg": 0.0,
+   "lid_reg": 0.0,
+   "spectrum_reg": 0.0
+  },
+  {
+   "step": 10000,
+   "g_loss": -1.4780211448669434,
+   "d_loss": 0.00556018374239405,
+   "gp": 0.0010838874926169713,
+   "wasserstein": -0.0001407464345296224,
+   "adv_loss": -1.4780211448669434,
+   "distance_reg": 0.0,
+   "lid_reg": 0.0,
+   "spectrum_reg": 0.0
+  },
+  {
+   "step": 10250,
+   "g_loss": -1.389704942703247,
+   "d_loss": 0.0050353955787916975,
+   "gp": 0.0009152243922774991,
+   "wasserstein": -0.0004592736562093099,
+   "adv_loss": -1.389704942703247,
+   "distance_reg": 0.0,
+   "lid_reg": 0.0,
+   "spectrum_reg": 0.0
   }
  ],
  "eval": [
@@ -727,9 +771,43 @@
    "critic_score_fake": 1.5657693147659302,
    "critic_gap": null,
    "step": 9000
+  },
+  {
+   "mean_l2": 0.05130903795361519,
+   "var_l2": 0.003691863501444459,
+   "cov_fro": 0.03957305402402047,
+   "zero_fraction_gap": 0.0,
+   "negative_fraction": 0.4989873148518815,
+   "per_dim_zero_rate_l1": 0.0,
+   "nnz_std_gap": 0.0,
+   "fake_std": 0.061510659754276276,
+   "fake_min_pdist": 0.7579969763755798,
+   "fake_mean_pdist": 1.3936131000518799,
+   "gate_fake_lid_median": 56.80399001697538,
+   "gate_fake_relative_contrast_median": 1.2085850449026645,
+   "gate_fake_hubness_skew": 1.6370578828838622,
+   "gate_fake_ivf_gini": 0.7489472828262611,
+   "gate_fake_near_duplicate_fraction": 0.0,
+   "gate_fake_lid_discarded_queries": 0,
+   "gate_fake_zero_rows": 0,
+   "gate_fake_measured_rows": 12490,
+   "gate_real_lid_median": 59.44050950386318,
+   "gate_real_relative_contrast_median": 1.239657700098404,
+   "gate_real_hubness_skew": 2.301186775673347,
+   "gate_real_ivf_gini": 0.8160916232986388,
+   "gate_real_near_duplicate_fraction": 0.022017614091273018,
+   "gate_real_lid_discarded_queries": 8,
+   "gate_real_zero_rows": 0,
+   "gate_real_measured_rows": 12490,
+   "selection_score": 0.06942111258800977,
+   "critic_score_train": 1.4843376278877258,
+   "critic_score_holdout": 1.484299585223198,
+   "critic_score_fake": 1.4870850294828415,
+   "critic_gap": null,
+   "step": 10000
   }
  ],
  "name": "t_nytimes_s42",
- "as_of": "2026-12-23T21:51:34Z",
+ "as_of": "2026-12-23T22:22:47Z",
  "note": "CPU, laptop, 8 threads"
 }

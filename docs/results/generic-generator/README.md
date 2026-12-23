@@ -28,7 +28,7 @@ While the box is unreachable, arm T trains on CPUs with the unchanged configs: o
 the laptop (8 threads) and on SIFT and GloVe on `tig-adi` (4 threads each). These runs cannot
 reach 100,000 steps on a CPU. At intervals we measure each run's selected checkpoint on the
 laptop at the gate's conditions, where real passes all three gates. These are progress
-readings of partial runs at one seed, not verdicts. As of 21:52 UTC on 2026-12-23:
+readings of partial runs at one seed, not verdicts. As of 22:32 UTC on 2026-12-23:
 
 - **GloVe, step 1,000:** passes all four bands, with no generated row on a training row. MPPCA also passes the GloVe bands, so this carries little weight alone.
 - **SIFT, step 1,000:** passes LID and contrast and is below the hubness skew and IVF Gini bands.

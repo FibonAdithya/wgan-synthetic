@@ -28,13 +28,13 @@ While the box is unreachable, arm T trains on CPUs with the unchanged configs: o
 the laptop (8 threads) and on SIFT and GloVe on `tig-adi` (4 threads each). These runs cannot
 reach 100,000 steps on a CPU. At intervals we measure each run's selected checkpoint on the
 laptop at the gate's conditions, where real passes all three gates. These are progress
-readings of partial runs at one seed, not verdicts. As of 20:56 UTC on 2026-12-23:
+readings of partial runs at one seed, not verdicts. As of 21:52 UTC on 2026-12-23:
 
 - **GloVe, step 1,000:** passes all four bands, with no generated row on a training row. MPPCA also passes the GloVe bands, so this carries little weight alone.
 - **SIFT, step 1,000:** passes LID and contrast and is below the hubness skew and IVF Gini bands.
-- **NYTimes, step 7,000:** passes contrast and hubness skew and is below the IVF Gini band and above the LID band.
+- **NYTimes, step 8,000:** passes contrast and is below the hubness skew and IVF Gini bands and above the LID band.
 
-On NYTimes arm T at step 7,000 is closer to every band than arm C after 100,000 steps (LID 59.7 against 39.6, where real reads 56.0). Its hubness skew swings between evaluations, from 1.34 to 3.12 over steps 2,000 to 7,000, so one reading of it says little.
+On NYTimes arm T at step 8,000 is closer to every band than arm C after 100,000 steps (LID 59.8 against 39.6, where real reads 56.0). Its hubness skew swings between evaluations, from 1.34 to 3.12 over steps 2,000 to 8,000, so one reading of it says little.
 
 Later steps are in `cpu-preview/*/gate_checks.json` and in the report.
 
@@ -61,7 +61,7 @@ directory. Times are UTC.
 | Arm C's checkpoint sampled and measured again on the laptop: the four statistics | 39.56, 1.3358, 0.79, 0.4024 (0 of 4 bands) | MEASURED | `eda_report` and `check_gate` on 50,000 rows from the copied `best_generator.pt`; main checkout `runs/generic/laptop-measure/c_nytimes_s42/`, not committed | 2026-12-23 17:22 |
 | Arm T, GloVe, CPU run, selected checkpoint at steps 1,000: bands passed of 4; the four statistics at the last of them | 4; 38.27, 1.3779, 4.01, 0.5507; copy share 0.00% against 0.00% for held-out real | MEASURED, a partial run at one seed | `cpu-preview/t_glove_s42/gate_checks.json` | 2026-12-23 18:30 to 18:30 |
 | Arm T, SIFT, CPU run, selected checkpoint at steps 1,000: bands passed of 4; the four statistics at the last of them | 2; 16.55, 2.3488, 1.36, 0.2309 | MEASURED, a partial run at one seed | `cpu-preview/t_sift_s42/gate_checks.json` | 2026-12-23 18:27 to 18:27 |
-| Arm T, NYTimes, CPU run, selected checkpoint at steps 1,000, 2,000, 3,000, 4,000, 5,000, 6,000, 7,000: bands passed of 4; the four statistics at the last of them | 0, 2, 1, 2, 2, 3, 2; 59.68, 1.2153, 2.07, 0.6980 | MEASURED, a partial run at one seed | `cpu-preview/t_nytimes_s42/gate_checks.json` | 2026-12-23 17:26 to 20:54 |
+| Arm T, NYTimes, CPU run, selected checkpoint at steps 1,000, 2,000, 3,000, 4,000, 5,000, 6,000, 7,000, 8,000: bands passed of 4; the four statistics at the last of them | 0, 2, 1, 2, 2, 3, 2, 1; 59.82, 1.2147, 1.54, 0.6940 | MEASURED, a partial run at one seed | `cpu-preview/t_nytimes_s42/gate_checks.json` | 2026-12-23 17:26 to 21:24 |
 | Arm T on NYTimes during training, on the laptop's CPU | see the report | MEASURED, not the spec's run length | `cpu-preview/t_nytimes_s42/history.json`; working tree at `7becb87` (training code of `04fc303`), 8 threads | 2026-12-23, from 16:18 |
 | Arm T on SIFT and GloVe during training, on CPU | see the report | MEASURED, not the spec's run length | `cpu-preview/*/history.json`; `tig-adi` jobs `wgan-synthetic-20261223T155602Z-d8ff93`, `wgan-synthetic-20261223T155604Z-0ccd89` | 2026-12-23, from 15:56 |
 | `tig-gpu-vast` refuses our key | `Permission denied (publickey)` on every attempt | MEASURED | `ssh -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/tig_id tig-gpu-vast 'date -u'` | 2026-12-23 15:42 to 16:04 |

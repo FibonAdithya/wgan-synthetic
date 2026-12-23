@@ -665,5 +665,101 @@
    "conditions_match": true,
    "effective_rank": 190.1222381591797
   }
+ },
+ {
+  "step": 8000,
+  "measured_at": "2026-12-23T21:24:21Z",
+  "machine": "laptop",
+  "rows": 50000,
+  "seed": 42,
+  "real": {
+   "verdict": "pass",
+   "statistics": [
+    {
+     "statistic": "lid_median",
+     "value": 55.97422906108723,
+     "band": {
+      "min": 53.2123,
+      "max": 58.8137
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "relative_contrast_median",
+     "value": 1.2705325931542948,
+     "band": {
+      "min": 1.206,
+      "max": 1.333
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "hubness_skew",
+     "value": 2.5287887763407393,
+     "band": {
+      "min": 2.0057,
+      "max": 3.5101
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "ivf_gini",
+     "value": 0.7767078125,
+     "band": {
+      "min": 0.7602,
+      "max": 0.8403
+     },
+     "status": "pass"
+    }
+   ],
+   "conditions_match": true,
+   "effective_rank": 247.4195556640625
+  },
+  "best": {
+   "verdict": "fail",
+   "statistics": [
+    {
+     "statistic": "lid_median",
+     "value": 59.82035413645159,
+     "band": {
+      "min": 53.2123,
+      "max": 58.8137
+     },
+     "status": "fail",
+     "reason": "59.82035413645159 is above the band maximum 58.8137"
+    },
+    {
+     "statistic": "relative_contrast_median",
+     "value": 1.2147012982850744,
+     "band": {
+      "min": 1.206,
+      "max": 1.333
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "hubness_skew",
+     "value": 1.5363730040962464,
+     "band": {
+      "min": 2.0057,
+      "max": 3.5101
+     },
+     "status": "fail",
+     "reason": "1.5363730040962464 is below the band minimum 2.0057"
+    },
+    {
+     "statistic": "ivf_gini",
+     "value": 0.693973046875,
+     "band": {
+      "min": 0.7602,
+      "max": 0.8403
+     },
+     "status": "fail",
+     "reason": "0.693973046875 is below the band minimum 0.7602"
+    }
+   ],
+   "conditions_match": true,
+   "effective_rank": 189.58560180664062
+  }
  }
 ]

@@ -570,5 +570,100 @@
    "conditions_match": true,
    "effective_rank": 183.33421325683594
   }
+ },
+ {
+  "step": 7000,
+  "measured_at": "2026-12-23T20:54:26Z",
+  "machine": "laptop",
+  "rows": 50000,
+  "seed": 42,
+  "real": {
+   "verdict": "pass",
+   "statistics": [
+    {
+     "statistic": "lid_median",
+     "value": 55.97422906108723,
+     "band": {
+      "min": 53.2123,
+      "max": 58.8137
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "relative_contrast_median",
+     "value": 1.2705325931542948,
+     "band": {
+      "min": 1.206,
+      "max": 1.333
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "hubness_skew",
+     "value": 2.5287887763407393,
+     "band": {
+      "min": 2.0057,
+      "max": 3.5101
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "ivf_gini",
+     "value": 0.7767078125,
+     "band": {
+      "min": 0.7602,
+      "max": 0.8403
+     },
+     "status": "pass"
+    }
+   ],
+   "conditions_match": true,
+   "effective_rank": 247.4195556640625
+  },
+  "best": {
+   "verdict": "fail",
+   "statistics": [
+    {
+     "statistic": "lid_median",
+     "value": 59.67793986211202,
+     "band": {
+      "min": 53.2123,
+      "max": 58.8137
+     },
+     "status": "fail",
+     "reason": "59.67793986211202 is above the band maximum 58.8137"
+    },
+    {
+     "statistic": "relative_contrast_median",
+     "value": 1.2152944458053212,
+     "band": {
+      "min": 1.206,
+      "max": 1.333
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "hubness_skew",
+     "value": 2.068536309449642,
+     "band": {
+      "min": 2.0057,
+      "max": 3.5101
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "ivf_gini",
+     "value": 0.697996484375,
+     "band": {
+      "min": 0.7602,
+      "max": 0.8403
+     },
+     "status": "fail",
+     "reason": "0.697996484375 is below the band minimum 0.7602"
+    }
+   ],
+   "conditions_match": true,
+   "effective_rank": 190.1222381591797
+  }
  }
 ]

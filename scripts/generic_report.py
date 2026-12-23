@@ -742,6 +742,16 @@ def extra_table(runs: dict[str, dict[str, Any]]) -> str:
     return _table(header, rows) if rows else ""
 
 
+def copy_cell(copy: dict[str, Any] | None) -> str:
+    """The copy share of one measured sample, with the held-out share it is judged against."""
+    if copy is None:
+        return "not measured"
+    text = (
+        f"{100 * copy['share']:.2f}% (held-out real {100 * copy['holdout_share']:.2f}%)"
+    )
+    return text + (", flagged" if copy["flagged"] else "")
+
+
 def preview_gate_table(res: dict[str, Any], family: str) -> str:
     """A CPU run's selected checkpoint at the gate's conditions, one row per step measured."""
     blocks = []
@@ -752,19 +762,20 @@ def preview_gate_table(res: dict[str, Any], family: str) -> str:
             continue
         real = {s["statistic"]: s for s in checks[-1]["real"]["statistics"]}
         header = ["arm " + info["arm"].upper() + ", step"] + [t for _k, t, _f in STATS]
-        header += ["bands passed", "effective rank"]
+        header += ["bands passed", "effective rank", "rows on a training row"]
         rows = [
             ["band"]
             + [
                 f"{_fmt(real[k]['band'].get('min'), f)} to {_fmt(real[k]['band'].get('max'), f)}"
                 for k, _t, f in STATS
             ]
-            + ["", ""],
+            + ["", "", ""],
             ["real"]
             + [_fmt(real[k]["value"], f) for k, _t, f in STATS]
             + [
                 "passes" if checks[-1]["real"]["verdict"] == "pass" else "fails",
                 _fmt(checks[-1]["real"].get("effective_rank"), ".1f"),
+                "",
             ],
         ]
         for check in checks:
@@ -780,6 +791,7 @@ def preview_gate_table(res: dict[str, Any], family: str) -> str:
             row += [
                 f"{passed} of {len(best)}",
                 _fmt(check["best"].get("effective_rank"), ".1f"),
+                copy_cell(check.get("copy")),
             ]
             rows.append(row)
         blocks.append(_table(header, rows))

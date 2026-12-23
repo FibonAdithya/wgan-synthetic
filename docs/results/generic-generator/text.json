@@ -1,11 +1,11 @@
 {
-  "as_of": "Interim report, 23 December 2026. One of the nine runs is measured; the other eight are on a box we cannot reach.",
+  "as_of": "Interim report, 23 December 2026, 18:35 UTC. One of the nine GPU runs is measured; the other eight are on a box we cannot reach. Three CPU runs of arm T are in progress.",
   "summary": [
     "Each family's admitted generator was designed after probing one corpus, so a new corpus needs the same work again. We therefore test whether one generator and one critic, defined once, are admitted by the gates of SIFT, GloVe and NYTimes. We compare three arms on each corpus, all trained for 100,000 steps with one training block: <b>C</b>, the control, is the existing MLP generator with the existing set critic; <b>T</b> replaces the generator with a transformer; <b>TT</b> also replaces the critic with a set transformer.",
     "<b>This report is interim.</b> We queued the nine seed-42 runs on the GPU box <code>tig-gpu-vast</code> on 21 December and collected the two pilots and the first run that day. On 23 December the box refuses our ssh key, so we cannot read the other eight runs and we do not know whether they finished.",
-    "<b>What we can say.</b> Arm C fails all four NYTimes bands at 100,000 steps, so the existing set critic with a plain MLP generator is not enough on NYTimes. Its LID stopped rising early: the trainer's evaluation read 36.1 at step 5,000 and 38.4 at step 100,000, against 59.4 for real. Arm T's pilot read 46.5 after 3,000 steps, where arm C read 35.2, so the transformer generator moves towards real faster. A 3,000-step pilot is not a verdict, and arm T's hubness did not move in it.",
-    "<b>What we cannot say.</b> Whether arm T or TT is admitted on any corpus. That needs the eight runs on the box, or a rerun of them on a GPU.",
-    "While the box is unreachable we train arm T on CPUs with the unchanged configs: on NYTimes on the laptop (8 threads) and on SIFT and GloVe on <code>tig-adi</code> (4 threads each). These runs cannot reach 100,000 steps on a CPU, so they show the first steps and decide nothing.",
+    "<b>The control fails on NYTimes.</b> Arm C fails all four NYTimes bands at 100,000 steps, so the existing set critic with a plain MLP generator is not enough there. Its LID stopped rising early: the trainer's evaluation read 36.1 at step 5,000 and 38.4 at step 100,000, against 59.4 for real. Its sample spans too few directions: effective rank 101 against 247 for real.",
+    "<b>Arm T, early readings from CPU runs.</b> While the box is unreachable we train arm T on CPUs with the unchanged configs (NYTimes on the laptop, SIFT and GloVe on <code>tig-adi</code>), and at intervals we measure each run's selected checkpoint at the gate's conditions on the laptop, where real passes all three gates. So far: on GloVe the checkpoint at step 1,000 passes all four bands, with no generated row on a training row; on SIFT at step 1,000 it passes LID and contrast and is below the hubness and IVF Gini bands; on NYTimes it passes contrast and hubness at step 2,000 and contrast alone at step 3,000, with LID at 47.2 against a lower bound of 53.2. On NYTimes arm T after 2,000 steps is closer to every band than arm C after 100,000.",
+    "<b>What these readings are not.</b> They are early checkpoints of partial runs at one seed. The spec's verdict is defined on the selected checkpoint of the 100,000-step run at seeds 42 and 1, so no arm is admitted on any corpus yet. The CPU runs cannot reach 100,000 steps. GloVe also carries little weight alone, because the MPPCA baseline passes its bands too. Arm TT has only its NYTimes pilot, in which it moved away from real.",
     "Every number in this report is measured unless it is marked as an estimate or as quoted. The last section gives the source of each."
   ],
   "grid_intro": [
@@ -28,15 +28,15 @@
       "Arm T is also training on the laptop's CPU, from step 0, because the pilot's checkpoint is on the box. The figure under \"During training\" draws it beside the GPU pilot. The two are separate trainings of the same config and seed."
     ],
     "sift": [
-      "We hold no GPU result for SIFT. Arm T is training on the CPUs of <code>tig-adi</code> with the unchanged config. The run cannot reach 100,000 steps there, so it is a preview of the first steps and decides nothing. Its evaluations appear below as they arrive."
+      "We hold no GPU result for SIFT. Arm T is training on the CPUs of <code>tig-adi</code> with the unchanged config. The run cannot reach 100,000 steps there, so it is a preview of the first steps."
     ],
     "glove": [
-      "We hold no GPU result for GloVe. Arm T is training on the CPUs of <code>tig-adi</code> with the unchanged config. The run cannot reach 100,000 steps there, so it is a preview of the first steps and decides nothing. Its evaluations appear below as they arrive."
+      "We hold no GPU result for GloVe. Arm T is training on the CPUs of <code>tig-adi</code> with the unchanged config. The run cannot reach 100,000 steps there, so it is a preview of the first steps."
     ]
   },
   "trajectory_notes": {
     "nytimes": [
-      "Arm C is the full 100,000-step run. Arms T and TT are their 3,000-step pilots, which is all we hold for them. At step 3,000 arm T reads LID 46.5, contrast 1.27 and IVF Gini 0.60, each closer to real than arm C at the same step and than arm C at step 100,000. Its hubness skew stays between 1.1 and 1.25 against 2.3 for real. Arm TT moves away from real between steps 1,000 and 3,000: LID falls from 41.0 to 19.0 and IVF Gini from 0.74 to 0.24."
+      "Arm C is the full 100,000-step run. For arm T we hold two separate trainings of the same config and seed: the 3,000-step GPU pilot and the CPU run from step 0. They agree at step 1,000 and differ at step 2,000 (hubness skew 2.42 in the CPU run against 1.23 in the pilot), so early steps vary between trainings of one config. Both read closer to real than arm C on LID, contrast and IVF Gini. Arm TT has its pilot alone, and it moves away from real between steps 1,000 and 3,000: LID falls from 41.0 to 19.0 and IVF Gini from 0.74 to 0.24."
     ]
   },
   "critic_notes": [
@@ -131,7 +131,8 @@
   },
   "spectrum_notes": {
     "nytimes": [
-      "The share of the variance that the first k principal directions hold, on 50,000 rows each. Real needs 221 directions to hold nine tenths of its variance and arm C needs 77. Arm C's curve bends near 90 directions, and its latent has 128 dimensions. Real is drawn from the cleaned corpus; arm C's sample is regenerated on the laptop from the copied checkpoint, and its effective rank (100.98) agrees with the sample the box measured (101.04)."
+      "The share of the variance that the first k principal directions hold, on 50,000 rows each. Real needs 221 directions to hold nine tenths of its variance and arm C needs 77. Arm C's curve bends near 90 directions, and its latent has 128 dimensions. Real is drawn from the cleaned corpus; arm C's sample is regenerated on the laptop from the copied checkpoint, and its effective rank (100.98) agrees with the sample the box measured (101.04).",
+      "The third curve is arm T's CPU run, sampled from its selected checkpoint at the step named in the legend. It is a partial run, so the curve shows where the run stands and not where it ends."
     ]
   },
   "check_notes": {
@@ -143,7 +144,8 @@
       "The trainer's evaluation is not at the gate's conditions. We therefore also take the CPU run's selected checkpoint at intervals, sample 50,000 rows from it with seed 42, and measure them on the laptop at the gate's conditions, with real measured beside them. This is a partial run measured early, so it is a progress reading and not the spec's verdict, which is defined on the selected checkpoint of the 100,000-step run."
     ],
     "glove": [
-      "The trainer's evaluation is not at the gate's conditions. We therefore also take the CPU run's selected checkpoint at intervals, sample 50,000 rows from it with seed 42, and measure them on the laptop at the gate's conditions, with real measured beside them. This is a partial run measured early, so it is a progress reading and not the spec's verdict, which is defined on the selected checkpoint of the 100,000-step run."
+      "The trainer's evaluation is not at the gate's conditions. We therefore also take the CPU run's selected checkpoint at intervals, sample 50,000 rows from it with seed 42, and measure them on the laptop at the gate's conditions, with real measured beside them. This is a partial run measured early, so it is a progress reading and not the spec's verdict, which is defined on the selected checkpoint of the 100,000-step run.",
+      "A pass here says less than on the other two corpora: 8 of the 18 MPPCA cells of the shallow baselines pass the same four bands. LID sits 0.36 below the band's upper bound at step 1,000."
     ]
   }
 }

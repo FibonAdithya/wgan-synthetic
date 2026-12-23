@@ -1,0 +1,97 @@
+[
+ {
+  "step": 1000,
+  "measured_at": "2026-12-23T18:27:15Z",
+  "machine": "laptop (checkpoint from tig-adi)",
+  "rows": 50000,
+  "seed": 42,
+  "real": {
+   "verdict": "pass",
+   "statistics": [
+    {
+     "statistic": "lid_median",
+     "value": 17.738288203443098,
+     "band": {
+      "min": 16.0988,
+      "max": 18.5757
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "relative_contrast_median",
+     "value": 2.267281670673283,
+     "band": {
+      "min": 2.1469,
+      "max": 2.373
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "hubness_skew",
+     "value": 1.8839015220354034,
+     "band": {
+      "min": 1.7503,
+      "max": 2.0549
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "ivf_gini",
+     "value": 0.30403671874999993,
+     "band": {
+      "min": 0.2796,
+      "max": 0.3283
+     },
+     "status": "pass"
+    }
+   ],
+   "conditions_match": true,
+   "effective_rank": 27.99394989013672
+  },
+  "best": {
+   "verdict": "fail",
+   "statistics": [
+    {
+     "statistic": "lid_median",
+     "value": 16.54517893793843,
+     "band": {
+      "min": 16.0988,
+      "max": 18.5757
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "relative_contrast_median",
+     "value": 2.3488057892232743,
+     "band": {
+      "min": 2.1469,
+      "max": 2.373
+     },
+     "status": "pass"
+    },
+    {
+     "statistic": "hubness_skew",
+     "value": 1.3615215826480733,
+     "band": {
+      "min": 1.7503,
+      "max": 2.0549
+     },
+     "status": "fail",
+     "reason": "1.3615215826480733 is below the band minimum 1.7503"
+    },
+    {
+     "statistic": "ivf_gini",
+     "value": 0.23090898437500007,
+     "band": {
+      "min": 0.2796,
+      "max": 0.3283
+     },
+     "status": "fail",
+     "reason": "0.23090898437500007 is below the band minimum 0.2796"
+    }
+   ],
+   "conditions_match": true,
+   "effective_rank": 19.723386764526367
+  }
+ }
+]

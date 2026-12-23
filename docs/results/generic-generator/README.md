@@ -21,11 +21,23 @@ What the data in hand say:
   46.5 where arm C reads 35.2. Its hubness skew does not move. A pilot is not a verdict.
 - **Arm TT's pilot passes its five criteria and moves away from real** between steps 1,000
   and 3,000 (LID 41.0 to 19.0). Its critic's attention is almost uniform over the batch.
-- **We cannot yet say whether T or TT is admitted on any corpus.**
+- **No arm is admitted on any corpus yet.** The spec's verdict is defined on the selected
+  checkpoint of the 100,000-step run at seeds 42 and 1.
 
 While the box is unreachable, arm T trains on CPUs with the unchanged configs: on NYTimes on
 the laptop (8 threads) and on SIFT and GloVe on `tig-adi` (4 threads each). These runs cannot
-reach 100,000 steps on a CPU. They are previews and decide nothing.
+reach 100,000 steps on a CPU. At intervals we measure each run's selected checkpoint on the
+laptop at the gate's conditions, where real passes all three gates. These are progress
+readings of partial runs at one seed, not verdicts. As of 18:35 UTC on 2026-12-23:
+
+- **GloVe, step 1,000:** passes all four bands, with no generated row on a training row.
+  MPPCA also passes the GloVe bands, so this carries little weight alone.
+- **SIFT, step 1,000:** passes LID and contrast; below the hubness and IVF Gini bands.
+- **NYTimes, steps 2,000 and 3,000:** passes contrast and hubness at step 2,000 and contrast
+  alone at step 3,000; LID is 47.2 against a lower bound of 53.2. After 2,000 steps arm T is
+  closer to every NYTimes band than arm C after 100,000.
+
+Later steps are in `cpu-preview/*/gate_checks.json` and in the report.
 
 ## Claim table
 
@@ -46,6 +58,11 @@ directory. Times are UTC.
 | Pilot T, NYTimes: verdict; LID at steps 1,000, 2,000, 3,000; rate; peak reserved memory | passes 5 of 5; 29.56, 37.83, 46.49; 5.66 steps/s; 798 MiB | MEASURED on the box, recovered from the session transcript | `pilots/pilot_t_nytimes_s42/`; job `wgan-synthetic-20261221T123618Z-7e28c8` | 2026-12-21 15:13 |
 | Pilot TT, NYTimes: verdict; LID at the same steps (criterion needs 14.86); rate; peak reserved memory | passes 5 of 5; 41.03, 19.01, 18.95; 3.91 steps/s; 834 MiB | MEASURED on the box, recovered from the session transcript | `pilots/pilot_tt_nytimes_s42/`; job `wgan-synthetic-20261221T123620Z-e615e3` | 2026-12-21 15:26 |
 | Pilot TT: critic attention entropy at step 3,000, and its maximum | 6.212, 6.238 | MEASURED on the box, recovered from the session transcript | `pilots/pilot_tt_nytimes_s42/run_metadata.recovered.json` | 2026-12-21 15:26 |
+| Real on the laptop at the gate's conditions: NYTimes; SIFT; GloVe (each passes all four bands) | 55.97, 1.2705, 2.53, 0.7767; 17.74, 2.2673, 1.88, 0.3040; 35.08, 1.3894, 5.64, 0.5807 | MEASURED | `cpu-preview/*/gate_checks.json` (`real`); `eda_report` and `check_gate` on the laptop | 2026-12-23 17:26 to 18:30 |
+| Arm C's checkpoint sampled and measured again on the laptop: the four statistics | 39.56, 1.3358, 0.79, 0.4024 (0 of 4 bands) | MEASURED | `eda_report` and `check_gate` on 50,000 rows from the copied `best_generator.pt`; main checkout `runs/generic/laptop-measure/c_nytimes_s42/`, not committed | 2026-12-23 17:22 |
+| Arm T, GloVe, CPU run, selected checkpoint at step 1,000: the four statistics; copy share | 38.27, 1.3779, 4.01, 0.5507 (4 of 4 bands); 0.00% against 0.00% for held-out real | MEASURED, a partial run at one seed | `cpu-preview/t_glove_s42/gate_checks.json` | 2026-12-23 18:30 |
+| Arm T, SIFT, CPU run, selected checkpoint at step 1,000 | 16.55, 2.3488, 1.36, 0.2309 (2 of 4 bands) | MEASURED, a partial run at one seed | `cpu-preview/t_sift_s42/gate_checks.json` | 2026-12-23 18:27 |
+| Arm T, NYTimes, CPU run, selected checkpoint at steps 1,000, 2,000, 3,000: bands passed; LID | 0, 2, 1 of 4; 30.84, 45.49, 47.20 | MEASURED, a partial run at one seed | `cpu-preview/t_nytimes_s42/gate_checks.json` | 2026-12-23 17:26 to 18:24 |
 | Arm T on NYTimes during training, on the laptop's CPU | see the report | MEASURED, not the spec's run length | `cpu-preview/t_nytimes_s42/history.json`; working tree at `7becb87` (training code of `04fc303`), 8 threads | 2026-12-23, from 16:18 |
 | Arm T on SIFT and GloVe during training, on CPU | see the report | MEASURED, not the spec's run length | `cpu-preview/*/history.json`; `tig-adi` jobs `wgan-synthetic-20261223T155602Z-d8ff93`, `wgan-synthetic-20261223T155604Z-0ccd89` | 2026-12-23, from 15:56 |
 | `tig-gpu-vast` refuses our key | `Permission denied (publickey)` on every attempt | MEASURED | `ssh -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/tig_id tig-gpu-vast 'date -u'` | 2026-12-23 15:42 to 16:04 |
@@ -62,7 +79,8 @@ directory. Times are UTC.
   checkout under `runs/generic/c_nytimes_s42/`, which git ignores).
 - `pilots/`: the two pilot verdicts and the logged steps and evaluations of each pilot,
   recovered from the session transcript (see `pilots/README.md`).
-- `cpu-preview/`: `history.json` per CPU run, parsed from the job's log.
+- `cpu-preview/`: per CPU run, `history.json` (parsed from the job's log) and
+  `gate_checks.json` (the run's selected checkpoint measured at the gate's conditions).
 - `spectrum/`: the variance spectrum of real and of each measured sample, from the
   `spectrum` step of the report script.
 - `text.json`, `references.json`: the report's prose and the values quoted from other work.

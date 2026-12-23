@@ -70,6 +70,12 @@
       "21 December 2026"
     ],
     [
+      "Variance spectrum of real and of arm C on NYTimes; directions that hold nine tenths of the variance",
+      "measured, on the laptop",
+      "<code>spectrum/nytimes.json</code>, from <code>scripts/generic_report.py spectrum</code> on 50,000 rows of <code>nytimes_250k_l2_clean.npy</code> (seed 42) and 50,000 rows sampled from the copied <code>best_generator.pt</code> (seed 42)",
+      "23 December 2026"
+    ],
+    [
       "Pilots of arms T and TT on NYTimes: verdicts, statistics at steps 1,000 to 3,000, attention entropy, training rate",
       "measured on the box; recovered from the session transcript",
       "<code>pilots/*/pilot.json</code>, <code>pilots/*/run_metadata.recovered.json</code>; GPU jobs <code>wgan-synthetic-20261221T123618Z-7e28c8</code> and <code>wgan-synthetic-20261221T123620Z-e615e3</code>",
@@ -115,6 +121,11 @@
   "extra_notes": {
     "nytimes": [
       "The same measurement records statistics that carry no band. Arm C's sample has real's median pairwise distance (1.400 against 1.404) and less than half its effective rank (101 against 247), and its nearest neighbours are closer (1.09 against 1.20). The generator therefore places rows at the right overall spread but in too few directions, which agrees with its low LID."
+    ]
+  },
+  "spectrum_notes": {
+    "nytimes": [
+      "The share of the variance that the first k principal directions hold, on 50,000 rows each. Real needs 221 directions to hold nine tenths of its variance and arm C needs 77. Arm C's curve bends near 90 directions, and its latent has 128 dimensions. Real is drawn from the cleaned corpus; arm C's sample is regenerated on the laptop from the copied checkpoint, and its effective rank (100.98) agrees with the sample the box measured (101.04)."
     ]
   }
 }

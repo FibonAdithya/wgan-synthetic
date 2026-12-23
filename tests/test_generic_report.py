@@ -457,3 +457,73 @@ def test_history_command_writes_the_parsed_log(tmp_path: Path) -> None:
         report.main(
             ["history", "--log", str(log), "--name", "bogus", "--out", str(out)]
         )
+
+
+# ------------------------------------------------------------------ spectrum
+
+
+def test_variance_spectrum_counts_the_directions_that_carry_variance() -> None:
+    import numpy as np
+
+    rng = np.random.default_rng(0)
+    even = rng.standard_normal((4000, 8))
+    ratio, rank = report.variance_spectrum(even)
+    assert len(ratio) == 8
+    assert ratio == sorted(ratio, reverse=True)
+    assert sum(ratio) == pytest.approx(1.0)
+    assert rank == pytest.approx(8.0, abs=0.05)
+    # Two directions carry everything, and the rows sit far from the origin:
+    # the mean must be removed, or it would count as a third direction.
+    flat = np.zeros((4000, 8))
+    flat[:, :2] = rng.standard_normal((4000, 2))
+    _ratio, rank = report.variance_spectrum(flat + 100.0)
+    assert rank == pytest.approx(2.0, abs=0.01)
+    # One direction with nine times the variance of the other: entropy of
+    # (0.9, 0.1), which is exp(0.3251) = 1.384.
+    skew = np.zeros((20000, 2))
+    skew[:, 0] = 3.0 * rng.standard_normal(20000)
+    skew[:, 1] = rng.standard_normal(20000)
+    _ratio, rank = report.variance_spectrum(skew)
+    assert rank == pytest.approx(1.384, abs=0.02)
+
+
+def test_spectrum_command_subsamples_and_render_draws_it(tmp_path: Path) -> None:
+    import numpy as np
+
+    rng = np.random.default_rng(1)
+    np.save(tmp_path / "real.npy", rng.standard_normal((3000, 6)).astype(np.float32))
+    low = np.zeros((500, 6), dtype=np.float32)
+    low[:, :2] = rng.standard_normal((500, 2))
+    np.save(tmp_path / "c.npy", low)
+    out = tmp_path / "res" / "spectrum" / "nytimes.json"
+    report.main([
+        "spectrum", "--family", "nytimes", "--set", f"real={tmp_path / 'real.npy'}",
+        "--set", f"c@step 5={tmp_path / 'c.npy'}", "--max-rows", "1000", "--out", str(out),
+    ])  # fmt: skip
+    spectrum = json.loads(out.read_text(encoding="utf-8"))
+    real, arm = spectrum["sets"]
+    assert (real["key"], real["rows"], real["note"]) == ("real", 1000, "")
+    assert (arm["key"], arm["rows"], arm["note"]) == ("c", 500, "step 5")
+    assert real["effective_rank"] == pytest.approx(6.0, abs=0.1)
+    assert arm["effective_rank"] == pytest.approx(2.0, abs=0.05)
+    assert report.spectrum_label(arm) == "arm C, step 5 (effective rank 2)"
+    with pytest.raises(ValueError):
+        report.main(
+            [
+                "spectrum",
+                "--family",
+                "nytimes",
+                "--set",
+                f"x={tmp_path / 'c.npy'}",
+                "--out",
+                str(out),
+            ]
+        )
+
+    write_run(tmp_path / "res", "c_nytimes_s42", ONE_OUT)
+    page_out = tmp_path / "report.html"
+    report.main(["render", "--results", str(tmp_path / "res"), "--out", str(page_out)])
+    page = page_out.read_text(encoding="utf-8")
+    assert "variance held by the first principal directions" in page
+    # Band figure, spectrum, training figure, critic figure.
+    assert len(re.findall(r'src="data:image/png;base64,', page)) == 4

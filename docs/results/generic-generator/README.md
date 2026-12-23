@@ -41,6 +41,7 @@ directory. Times are UTC.
 | Arm C: LID on the trainer's evaluation at steps 3,000, 5,000 and 100,000; real | 35.18, 36.11, 38.43; 59.44 | MEASURED | `finished/c_nytimes_s42/run_metadata.json` | 2026-12-21 |
 | Arm C: logged steps with a negative Wasserstein estimate; largest size | 300 of 400; 0.415 | MEASURED | `finished/c_nytimes_s42/run_metadata.json` | 2026-12-21 |
 | Arm C: evaluations where the critic scores real above generated; largest difference between its means on training and held-out rows | 19 of 100; 0.0035 | MEASURED | `finished/c_nytimes_s42/run_metadata.json` | 2026-12-21 |
+| Arm C's sample against real: effective rank; principal directions that hold nine tenths of the variance | 101.0 against 247.4; 77 against 221 | MEASURED | `finished/c_nytimes_s42/eda/summary.json` (box); `spectrum/nytimes.json` (laptop, sample regenerated from the copied checkpoint, effective rank 100.98) | 2026-12-21; 2026-12-23 |
 | Arm C: training rate and time on the GTX 1080 | 8.62 steps/s, 3.22 h | MEASURED | `finished/c_nytimes_s42/run_metadata.json` (`timing`) | 2026-12-21 |
 | Pilot T, NYTimes: verdict; LID at steps 1,000, 2,000, 3,000; rate; peak reserved memory | passes 5 of 5; 29.56, 37.83, 46.49; 5.66 steps/s; 798 MiB | MEASURED on the box, recovered from the session transcript | `pilots/pilot_t_nytimes_s42/`; job `wgan-synthetic-20261221T123618Z-7e28c8` | 2026-12-21 15:13 |
 | Pilot TT, NYTimes: verdict; LID at the same steps (criterion needs 14.86); rate; peak reserved memory | passes 5 of 5; 41.03, 19.01, 18.95; 3.91 steps/s; 834 MiB | MEASURED on the box, recovered from the session transcript | `pilots/pilot_tt_nytimes_s42/`; job `wgan-synthetic-20261221T123620Z-e615e3` | 2026-12-21 15:26 |
@@ -62,6 +63,8 @@ directory. Times are UTC.
 - `pilots/`: the two pilot verdicts and the logged steps and evaluations of each pilot,
   recovered from the session transcript (see `pilots/README.md`).
 - `cpu-preview/`: `history.json` per CPU run, parsed from the job's log.
+- `spectrum/`: the variance spectrum of real and of each measured sample, from the
+  `spectrum` step of the report script.
 - `text.json`, `references.json`: the report's prose and the values quoted from other work.
 
 ## Regenerating the report

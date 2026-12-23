@@ -8,6 +8,12 @@ Two steps, so the committed report regenerates without the boxes:
         --as-of 2026-12-23T18:00:00Z --note "CPU preview on tig-adi" \
         --out docs/results/generic-generator/cpu-preview/t_sift_s42/history.json
 
+    # the variance spectrum of real and of each arm's sample (needs the .npy
+    # files, which are not committed)
+    python scripts/generic_report.py spectrum --family nytimes \
+        --set real=data/nytimes_250k_l2_clean.npy --set c=synthetic_best.npy \
+        --out docs/results/generic-generator/spectrum/nytimes.json
+
     # from the committed results
     python scripts/generic_report.py render \
         --results docs/results/generic-generator \
@@ -20,6 +26,7 @@ Layout of --results:
     pilots/<name>/       pilot.json, and the run's metrics and eval entries in
                          run_metadata.json or run_metadata.recovered.json
     cpu-preview/<name>/  history.json, from the `history` step
+    spectrum/<family>.json  from the `spectrum` step
     text.json            the prose that depends on the day: as_of, summary,
                          cell_notes, missing, sources
     references.json      per family and statistic, values quoted from other
@@ -149,6 +156,60 @@ def gate_values(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return rows
 
 
+def variance_spectrum(x) -> tuple[list[float], float]:
+    """Explained-variance ratios, largest first, and the effective rank.
+
+    The effective rank is exp(Shannon entropy of the ratios), the definition
+    of `src.eval.eda.metrics.effective_rank`, computed here from the singular
+    values of the centred rows so that this script needs no project import.
+    """
+    import numpy as np
+
+    x = np.asarray(x, dtype=np.float64)
+    singular = np.linalg.svd(x - x.mean(axis=0), compute_uv=False)
+    ratio = singular**2 / np.sum(singular**2)
+    rank = float(np.exp(-np.sum(ratio * np.log(ratio + 1.0e-12))))
+    return [float(v) for v in ratio], rank
+
+
+def spectrum_of_files(
+    family: str, sets: list[tuple[str, Path]], max_rows: int, seed: int
+) -> dict[str, Any]:
+    """The spectrum of each .npy file, on at most max_rows rows drawn with seed."""
+    import numpy as np
+
+    out: dict[str, Any] = {
+        "family": family,
+        "max_rows": max_rows,
+        "seed": seed,
+        "sets": [],
+    }
+    for key, path in sets:
+        base, _, note = key.partition("@")
+        if base != "real" and base not in ARMS:
+            raise ValueError(
+                f"{key!r}: a set is real or an arm (c, t, tt), with an optional @note"
+            )
+        x = np.load(path, mmap_mode="r")
+        if x.shape[0] > max_rows:
+            rows = np.sort(
+                np.random.default_rng(seed).choice(x.shape[0], max_rows, replace=False)
+            )
+            x = x[rows]
+        ratio, rank = variance_spectrum(x)
+        out["sets"].append(
+            {
+                "key": base,
+                "note": note,
+                "file": path.name,
+                "rows": int(x.shape[0]),
+                "effective_rank": rank,
+                "ratio": ratio,
+            }
+        )
+    return out
+
+
 def _load_json(path: Path) -> Any:
     with path.open(encoding="utf-8") as f:
         return json.load(f)
@@ -197,6 +258,9 @@ def load_results(root: Path) -> dict[str, Any]:
     ):
         if (d / "history.json").exists():
             res["previews"][d.name] = {"meta": _load_json(d / "history.json")}
+    res["spectrum"] = {
+        f.stem: _load_json(f) for f in sorted((root / "spectrum").glob("*.json"))
+    }
     res["text"] = (
         _load_json(root / "text.json") if (root / "text.json").exists() else {}
     )
@@ -482,6 +546,46 @@ def band_figure(
         fontsize=9,
     )
     fig.tight_layout(rect=(0, 0, 1, 0.93))
+    return _png(fig)
+
+
+def spectrum_label(entry: dict[str, Any]) -> str:
+    name = "real" if entry["key"] == "real" else f"arm {entry['key'].upper()}"
+    if entry.get("note"):
+        name += f", {entry['note']}"
+    return f"{name} (effective rank {entry['effective_rank']:.0f})"
+
+
+def spectrum_figure(spectrum: dict[str, Any]) -> str:
+    """Share of the variance held by the first k principal directions, per set."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(7.2, 4.2))
+    _style(ax)
+    seen: dict[str, int] = {}
+    for entry in spectrum["sets"]:
+        total, cumulative = 0.0, []
+        for r in entry["ratio"]:
+            total += r
+            cumulative.append(total)
+        nth = seen.get(entry["key"], 0)
+        seen[entry["key"]] = nth + 1
+        ax.plot(
+            range(1, len(cumulative) + 1),
+            cumulative,
+            color=INK if entry["key"] == "real" else ARM_COLOR[entry["key"]],
+            linewidth=2,
+            linestyle="-" if nth == 0 else (0, (5, 2)),
+            label=spectrum_label(entry),
+        )
+    ax.set_ylim(0, 1.02)
+    ax.set_xlabel("number of principal directions", fontsize=9, color=INK_2)
+    ax.set_ylabel("share of the variance they hold", fontsize=9, color=INK_2)
+    ax.legend(loc="lower right", frameon=False, fontsize=9)
+    fig.tight_layout()
     return _png(fig)
 
 
@@ -815,6 +919,17 @@ def render(res: dict[str, Any]) -> str:
                     f"<p>{p}</p>" for p in text.get("extra_notes", {}).get(family, [])
                 ]
                 parts.append(extra)
+            if family in res["spectrum"]:
+                parts.append(
+                    _img(
+                        spectrum_figure(res["spectrum"][family]),
+                        f"{FAMILY_TITLE[family]}: variance held by the first principal directions",
+                    )
+                )
+                parts += [
+                    f'<p class="cap">{p}</p>'
+                    for p in text.get("spectrum_notes", {}).get(family, [])
+                ]
             copy = copy_table(runs)
             if copy:
                 parts.append("<h3>Copy share</h3>")
@@ -907,11 +1022,37 @@ def main(argv: list[str] | None = None) -> None:
     )
     h.add_argument("--note", default=None)
     h.add_argument("--out", type=Path, required=True)
+    sp = sub.add_parser("spectrum", help="variance spectrum of real and of samples")
+    sp.add_argument("--family", choices=FAMILIES, required=True)
+    sp.add_argument(
+        "--set",
+        dest="sets",
+        action="append",
+        required=True,
+        metavar="KEY=PATH",
+        help="real, c, t or tt, with an optional @note, and a .npy file of rows",
+    )
+    sp.add_argument("--max-rows", type=int, default=50000)
+    sp.add_argument("--seed", type=int, default=42)
+    sp.add_argument("--out", type=Path, required=True)
     r = sub.add_parser("render", help="write the report")
     r.add_argument("--results", type=Path, required=True)
     r.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
 
+    if args.command == "spectrum":
+        sets = []
+        for item in args.sets:
+            key, sep, path = item.partition("=")
+            if not sep:
+                raise ValueError(f"{item!r} is not KEY=PATH")
+            sets.append((key, Path(path)))
+        spectrum = spectrum_of_files(args.family, sets, args.max_rows, args.seed)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(spectrum) + "\n", encoding="utf-8")
+        for entry in spectrum["sets"]:
+            print(f"{spectrum_label(entry)}: {entry['rows']} rows of {entry['file']}")
+        return
     if args.command == "history":
         parse_name(args.name)
         history = parse_log(args.log.read_text(encoding="utf-8", errors="replace"))

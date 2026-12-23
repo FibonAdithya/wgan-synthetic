@@ -66,6 +66,8 @@ EXTRA_STATS = (
     ("median_5nn_distance", "Median distance to the 5 nearest neighbours", ".4f"),
     ("median_pairwise_distance", "Median pairwise distance", ".4f"),
 )
+# A finished run is a solid line; the two partial kinds are told apart by dash.
+LINE_STYLE = {"run": "-", "preview": (0, (5, 2)), "pilot": (0, (1, 2))}
 INK = "#191919"
 INK_2 = "#666666"
 GRID = "#e7e7e7"
@@ -272,7 +274,12 @@ def _style(ax) -> None:
 def family_series(
     res: dict[str, Any], family: str, seed: int = 42
 ) -> list[dict[str, Any]]:
-    """The evaluation histories we hold for one family, one entry per line drawn."""
+    """The evaluation histories we hold for one family, one entry per line drawn.
+
+    A finished run stands for its arm alone. Without one we draw what we have:
+    the CPU preview, the GPU pilot, or both, since they are separate trainings
+    of the same config.
+    """
     series = []
     for arm in ARMS:
         name = f"{arm}_{family}_s{seed}"
@@ -285,7 +292,8 @@ def family_series(
                     "eval": res["runs"][name]["meta"]["eval"],
                 }
             )
-        elif name in res["previews"] and res["previews"][name]["meta"]["eval"]:
+            continue
+        if name in res["previews"] and res["previews"][name]["meta"]["eval"]:
             series.append(
                 {
                     "arm": arm,
@@ -294,7 +302,7 @@ def family_series(
                     "eval": res["previews"][name]["meta"]["eval"],
                 }
             )
-        elif f"pilot_{name}" in res["pilots"]:
+        if f"pilot_{name}" in res["pilots"]:
             series.append(
                 {
                     "arm": arm,
@@ -340,7 +348,7 @@ def trajectory_figure(family: str, series: list[dict[str, Any]]) -> str:
                 values,
                 color=ARM_COLOR[s["arm"]],
                 linewidth=2,
-                linestyle="-" if s["kind"] == "run" else (0, (5, 2)),
+                linestyle=LINE_STYLE[s["kind"]],
                 marker="o" if len(steps) <= 12 else None,
                 markersize=5,
                 label=s["label"],

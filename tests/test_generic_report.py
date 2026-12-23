@@ -283,6 +283,26 @@ def test_cell_status_says_what_we_hold(tmp_path: Path) -> None:
     assert report.cell_status(res, "tt", "sift", 42) == "not collected"
 
 
+def test_family_series_draws_a_run_alone_and_otherwise_what_we_hold(
+    tmp_path: Path,
+) -> None:
+    write_run(tmp_path, "c_nytimes_s42", ONE_OUT)
+    write_preview(tmp_path, "c_nytimes_s42", [evaluation(1000, 20.0)])
+    write_pilot(tmp_path, "pilot_t_nytimes_s42")
+    write_preview(tmp_path, "t_nytimes_s42", [evaluation(1000, 21.0)])
+    write_pilot(tmp_path, "pilot_tt_nytimes_s42")
+    write_preview(tmp_path, "tt_nytimes_s42", [])
+    series = report.family_series(report.load_results(tmp_path), "nytimes")
+    assert [(s["arm"], s["kind"]) for s in series] == [
+        ("c", "run"),
+        ("t", "preview"),
+        ("t", "pilot"),
+        ("tt", "pilot"),
+    ]
+    assert series[1]["eval"][0]["gate_fake_lid_median"] == 21.0
+    assert report.family_series(report.load_results(tmp_path), "sift") == []
+
+
 def test_critic_rows_count_negative_estimates_after_the_first_step(
     tmp_path: Path,
 ) -> None:

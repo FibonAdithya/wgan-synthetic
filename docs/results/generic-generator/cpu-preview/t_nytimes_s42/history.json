@@ -1,0 +1,21 @@
+{
+ "train_start": "2026-12-23T16:18:58Z",
+ "train_end": null,
+ "metrics": [
+  {
+   "step": 1,
+   "g_loss": -0.04060021787881851,
+   "d_loss": 4.647204240163167,
+   "gp": 0.9294586380322775,
+   "wasserstein": 8.90021522839864e-05,
+   "adv_loss": -0.04060021787881851,
+   "distance_reg": 0.0,
+   "lid_reg": 0.0,
+   "spectrum_reg": 0.0
+  }
+ ],
+ "eval": [],
+ "name": "t_nytimes_s42",
+ "as_of": "2026-12-23T16:20:37Z",
+ "note": "CPU, laptop, 8 threads"
+}

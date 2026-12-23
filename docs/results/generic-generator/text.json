@@ -5,7 +5,7 @@
     "<b>This report is interim.</b> We queued the nine seed-42 runs on the GPU box <code>tig-gpu-vast</code> on 21 December and collected the two pilots and the first run that day. On 23 December the box refuses our ssh key, so we cannot read the other eight runs and we do not know whether they finished.",
     "<b>What we can say.</b> Arm C fails all four NYTimes bands at 100,000 steps, so the existing set critic with a plain MLP generator is not enough on NYTimes. Its LID stopped rising early: the trainer's evaluation read 36.1 at step 5,000 and 38.4 at step 100,000, against 59.4 for real. Arm T's pilot read 46.5 after 3,000 steps, where arm C read 35.2, so the transformer generator moves towards real faster. A 3,000-step pilot is not a verdict, and arm T's hubness did not move in it.",
     "<b>What we cannot say.</b> Whether arm T or TT is admitted on any corpus. That needs the eight runs on the box, or a rerun of them on a GPU.",
-    "While the box is unreachable we run arm T on SIFT and on GloVe on the CPUs of <code>tig-adi</code>, with the unchanged configs. These runs cannot reach 100,000 steps there, so they show the first few thousand steps and decide nothing.",
+    "While the box is unreachable we train arm T on CPUs with the unchanged configs: on NYTimes on the laptop (8 threads) and on SIFT and GloVe on <code>tig-adi</code> (4 threads each). These runs cannot reach 100,000 steps on a CPU, so they show the first steps and decide nothing.",
     "Every number in this report is measured unless it is marked as an estimate or as quoted. The last section gives the source of each."
   ],
   "grid_intro": [
@@ -24,7 +24,8 @@
   "family_notes": {
     "nytimes": [
       "We measured arm C on the GPU box at the gate's conditions (20,000 rows, k 100, hub k 10, 256 IVF cells), with real measured in the same job. Real passes all four bands there, so the verdict counts.",
-      "Arm C misses in the same directions as <code>v0</code>, the MLP generator with the per-vector critic: LID, hubness skew and IVF Gini are below their bands and contrast is above. It is closer to the band than <code>v0</code> on LID, contrast and IVF Gini and further from it on hubness skew. The two differ in the critic, in run length (100,000 against 30,000 steps) and in latent size, so we cannot assign the difference to the set critic alone. LID is 13.6 below the band, hubness skew is 0.84 against a lower bound of 2.01, and IVF Gini is about half of real's. Low LID means that the generated set is easier to search than real, and low Gini that its rows are spread more evenly over the IVF cells."
+      "Arm C misses in the same directions as <code>v0</code>, the MLP generator with the per-vector critic: LID, hubness skew and IVF Gini are below their bands and contrast is above. It is closer to the band than <code>v0</code> on LID, contrast and IVF Gini and further from it on hubness skew. The two differ in the critic, in run length (100,000 against 30,000 steps) and in latent size, so we cannot assign the difference to the set critic alone. LID is 13.6 below the band, hubness skew is 0.84 against a lower bound of 2.01, and IVF Gini is about half of real's. Low LID means that the generated set is easier to search than real, and low Gini that its rows are spread more evenly over the IVF cells.",
+      "Arm T is also training on the laptop's CPU, from step 0, because the pilot's checkpoint is on the box. The figure under \"During training\" draws it beside the GPU pilot. The two are separate trainings of the same config and seed."
     ],
     "sift": [
       "We hold no GPU result for SIFT. Arm T is training on the CPUs of <code>tig-adi</code> with the unchanged config. The run cannot reach 100,000 steps there, so it is a preview of the first steps and decides nothing. Its evaluations appear below as they arrive."
@@ -73,6 +74,12 @@
       "measured on the box; recovered from the session transcript",
       "<code>pilots/*/pilot.json</code>, <code>pilots/*/run_metadata.recovered.json</code>; GPU jobs <code>wgan-synthetic-20261221T123618Z-7e28c8</code> and <code>wgan-synthetic-20261221T123620Z-e615e3</code>",
       "21 December 2026, 15:04 to 15:26 UTC"
+    ],
+    [
+      "Arm T on NYTimes during training, on the laptop's CPU",
+      "measured, on CPU, and not the spec's run length",
+      "<code>cpu-preview/t_nytimes_s42/history.json</code>, parsed from the run's log; the working tree at <code>7becb87</code>, whose training code is that of <code>04fc303</code>; 8 threads",
+      "23 December 2026, from 16:18 UTC"
     ],
     [
       "Arm T on SIFT and GloVe during training",

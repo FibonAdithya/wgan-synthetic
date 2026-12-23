@@ -23,9 +23,9 @@ What the data in hand say:
   and 3,000 (LID 41.0 to 19.0). Its critic's attention is almost uniform over the batch.
 - **We cannot yet say whether T or TT is admitted on any corpus.**
 
-While the box is unreachable, arm T trains on SIFT and on GloVe on the CPUs of `tig-adi`
-with the unchanged configs. These runs cannot reach 100,000 steps there. They are previews
-and decide nothing.
+While the box is unreachable, arm T trains on CPUs with the unchanged configs: on NYTimes on
+the laptop (8 threads) and on SIFT and GloVe on `tig-adi` (4 threads each). These runs cannot
+reach 100,000 steps on a CPU. They are previews and decide nothing.
 
 ## Claim table
 
@@ -45,6 +45,7 @@ directory. Times are UTC.
 | Pilot T, NYTimes: verdict; LID at steps 1,000, 2,000, 3,000; rate; peak reserved memory | passes 5 of 5; 29.56, 37.83, 46.49; 5.66 steps/s; 798 MiB | MEASURED on the box, recovered from the session transcript | `pilots/pilot_t_nytimes_s42/`; job `wgan-synthetic-20261221T123618Z-7e28c8` | 2026-12-21 15:13 |
 | Pilot TT, NYTimes: verdict; LID at the same steps (criterion needs 14.86); rate; peak reserved memory | passes 5 of 5; 41.03, 19.01, 18.95; 3.91 steps/s; 834 MiB | MEASURED on the box, recovered from the session transcript | `pilots/pilot_tt_nytimes_s42/`; job `wgan-synthetic-20261221T123620Z-e615e3` | 2026-12-21 15:26 |
 | Pilot TT: critic attention entropy at step 3,000, and its maximum | 6.212, 6.238 | MEASURED on the box, recovered from the session transcript | `pilots/pilot_tt_nytimes_s42/run_metadata.recovered.json` | 2026-12-21 15:26 |
+| Arm T on NYTimes during training, on the laptop's CPU | see the report | MEASURED, not the spec's run length | `cpu-preview/t_nytimes_s42/history.json`; working tree at `7becb87` (training code of `04fc303`), 8 threads | 2026-12-23, from 16:18 |
 | Arm T on SIFT and GloVe during training, on CPU | see the report | MEASURED, not the spec's run length | `cpu-preview/*/history.json`; `tig-adi` jobs `wgan-synthetic-20261223T155602Z-d8ff93`, `wgan-synthetic-20261223T155604Z-0ccd89` | 2026-12-23, from 15:56 |
 | `tig-gpu-vast` refuses our key | `Permission denied (publickey)` on every attempt | MEASURED | `ssh -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/tig_id tig-gpu-vast 'date -u'` | 2026-12-23 15:42 to 16:04 |
 | The batch's expected finish | 13:30 on 2026-12-23 | ESTIMATE (unverified) | from the measured NYTimes rates; the SIFT and GloVe rates were never measured | made 2026-12-21 |

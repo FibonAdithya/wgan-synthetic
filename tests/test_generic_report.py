@@ -692,8 +692,10 @@ def test_round_2_is_shown_beside_round_1(tmp_path: Path) -> None:
     assert page.index("Round two note.") < page.index("<h3>Round 2: Gate verdicts</h3>")
     assert "Measured at the gate&#x27;s conditions." in page
     assert "admitted rung" in page.split("<h3>Round 2: Gate verdicts</h3>")[1]
-    # Once in the critic table and once in the timing table.
-    assert page.count("<td>round 2: t_nytimes_s42</td>") == 2
+    # Round 2's run and pilot in the critic table, and its run in the timing table.
+    assert page.count("<td>round 2: t_nytimes_s42</td><td>run</td>") == 1
+    assert page.count("<td>round 2: t_nytimes_s42</td><td>pilot</td>") == 1
+    assert page.count("<td>round 2: t_nytimes_s42</td><td>GPU run</td>") == 1
     # Per round: band figure, training figure, critic figure.
     assert len(re.findall(r'src="data:image/png;base64,', page)) == 6
 

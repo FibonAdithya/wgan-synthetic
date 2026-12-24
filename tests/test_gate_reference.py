@@ -208,3 +208,29 @@ def test_a_file_with_zero_rows_is_refused(tmp_path, small_gate):
     cfg["training"]["gate_reference_path"] = str(path)
     with pytest.raises(ValueError, match="exact-zero rows"):
         train(cfg)
+
+
+def test_the_fake_side_is_measured_with_the_gates_seed(
+    tmp_path, small_gate, monkeypatch
+):
+    """The gate measures every sample with seed 42, whatever the run's seed,
+    and the seed sets the contrast pairs and the k-means start. Catches: the
+    run's seed (5 here) used for the generated rows when the key is set, and
+    the gate's seed leaking into a run without the key."""
+    seen = []
+    real_half = trainer.half_gate_stats
+
+    def spy(fake, real_gate, **kwargs):
+        seen.append((fake.shape[0], kwargs["seed"]))
+        return real_half(fake, real_gate, **kwargs)
+
+    monkeypatch.setattr(trainer, "half_gate_stats", spy)
+    path, _ = reference_file(tmp_path)
+    keyed = make_config(tmp_path, "keyed", steps=2)
+    keyed["training"]["gate_reference_path"] = str(path)
+    train(keyed)
+    assert seen == [(ROWS, 42)]
+
+    seen.clear()
+    train(make_config(tmp_path, "plain", steps=2))
+    assert seen == [(120, 5)]

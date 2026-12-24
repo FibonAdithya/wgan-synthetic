@@ -41,7 +41,7 @@
   },
   "spectrum_notes": {
     "nytimes": [
-      "The share of the variance that the first k principal directions hold, on 50,000 rows each. Real needs 221 directions to hold nine tenths of its variance and arm C needs 77. Arm C's curve bends near 90 directions, and its latent has 128 dimensions. Real is drawn from the cleaned corpus. Each arm's sample is regenerated on the laptop from the copied checkpoint of its selected step; arm C's effective rank there (100.98) agrees with the sample the box measured (101.04)."
+      "The share of the variance that the first k principal directions hold, on 50,000 rows each. Real needs 221 directions to hold nine tenths of its variance, arm C needs 77, arm T 155 and arm TT 185. Arm C's curve bends near 90 directions, and its latent has 128 dimensions. Real is drawn from the cleaned corpus. Each arm's sample is regenerated on the laptop from the copied checkpoint of its selected step, and the effective ranks there (101.0, 179.1, 214.4) agree with the samples the box measured (101.0, 179.0, 214.5)."
     ]
   },
   "trajectory_notes": {
@@ -86,15 +86,65 @@
     "Measured means that a command run for this work produced the number and its output is in the listed file. Quoted means that the number comes from earlier work and was not measured again here."
   ],
   "sources": [
-    ["The nine seed-42 runs: gate verdicts with real beside them, copy shares, effective rank and neighbour distances", "measured", "<code>finished/&lt;run&gt;/gate/*.json</code>, <code>verdicts.tsv</code>, <code>copy_share.json</code>, <code>eda/summary.json</code>; GPU jobs on <code>tig-gpu-vast</code> at commit <code>04fc303</code>, named in each <code>provenance.json</code>", "21 to 23 December 2026"],
-    ["The nine runs: statistics during training, Wasserstein estimate, critic scores, attention entropy, training rate", "measured", "<code>finished/&lt;run&gt;/run_metadata.json</code>, same jobs", "21 to 23 December 2026"],
-    ["Pilots of arms T and TT on NYTimes", "measured", "<code>pilots/*/pilot.json</code>, <code>pilots/*/run_metadata.json</code>; GPU jobs <code>wgan-synthetic-20261221T123618Z-7e28c8</code> and <code>wgan-synthetic-20261221T123620Z-e615e3</code>", "21 December 2026"],
-    ["Variance spectrum of real and of each arm's selected sample on NYTimes", "measured, on the laptop", "<code>spectrum/nytimes.json</code>, from <code>scripts/generic_report.py spectrum</code> on 50,000 rows of <code>nytimes_250k_l2_clean.npy</code> (seed 42) and 50,000 rows sampled from each copied <code>best_generator.pt</code> (seed 42)", "23 and 24 December 2026"],
-    ["The CPU stand-in runs of arm T: statistics during training, and their checkpoints at the gate's conditions", "measured, on CPU; partial runs, superseded by the GPU runs", "<code>cpu-preview/*/history.json</code> and <code>cpu-preview/*/gate_checks.json</code>; NYTimes on the laptop (8 threads), SIFT and GloVe on <code>tig-adi</code> (jobs <code>wgan-synthetic-20261223T155602Z-d8ff93</code> and <code>wgan-synthetic-20261223T155604Z-0ccd89</code>); measured on the laptop with <code>eda_report</code> and <code>check_gate</code>", "23 and 24 December 2026"],
-    ["Arm C's checkpoint measured again on the laptop", "measured, on the laptop", "the same commands on the copied <code>best_generator.pt</code>; main checkout, <code>runs/generic/laptop-measure/c_nytimes_s42/</code>, not committed", "23 December 2026"],
-    ["The bands", "definitions", "<code>gates/nytimes.yaml</code>, <code>gates/sift.yaml</code>, <code>gates/glove.yaml</code>, as copied into each <code>gate/*.json</code> by <code>check_gate</code>", "set 17 September 2026"],
-    ["The admitted rungs and v0: the four statistics", "quoted", "the band comments in the three gate files", "not measured here"],
-    ["The admitted rung v3's evaluations during training (the grey line)", "quoted", "<code>reference_runs.json</code>, copied unchanged from <code>docs/results/nytimes-v3/run_metadata.json</code> and <code>docs/results/nytimes-v3-seed42-100k/run_metadata.json</code>", "runs of September 2026; not measured here"],
-    ["MPPCA ranges and the count of passing GloVe cells", "quoted", "<code>docs/results/shallow-baselines/README.md</code> on branch <code>shallow-baselines</code>", "measured there on 18 December 2026"]
+    [
+      "The nine seed-42 runs: gate verdicts with real beside them, copy shares, effective rank and neighbour distances",
+      "measured",
+      "<code>finished/&lt;run&gt;/gate/*.json</code>, <code>verdicts.tsv</code>, <code>copy_share.json</code>, <code>eda/summary.json</code>; GPU jobs on <code>tig-gpu-vast</code> at commit <code>04fc303</code>, named in each <code>provenance.json</code>",
+      "21 to 23 December 2026"
+    ],
+    [
+      "The nine runs: statistics during training, Wasserstein estimate, critic scores, attention entropy, training rate",
+      "measured",
+      "<code>finished/&lt;run&gt;/run_metadata.json</code>, same jobs",
+      "21 to 23 December 2026"
+    ],
+    [
+      "Pilots of arms T and TT on NYTimes",
+      "measured",
+      "<code>pilots/*/pilot.json</code>, <code>pilots/*/run_metadata.json</code>; GPU jobs <code>wgan-synthetic-20261221T123618Z-7e28c8</code> and <code>wgan-synthetic-20261221T123620Z-e615e3</code>",
+      "21 December 2026"
+    ],
+    [
+      "Variance spectrum of real and of each arm's selected sample on NYTimes",
+      "measured, on the laptop",
+      "<code>spectrum/nytimes.json</code>, from <code>scripts/generic_report.py spectrum</code> on 50,000 rows of <code>nytimes_250k_l2_clean.npy</code> (seed 42) and 50,000 rows sampled from each copied <code>best_generator.pt</code> (seed 42)",
+      "23 and 24 December 2026"
+    ],
+    [
+      "The CPU stand-in runs of arm T: statistics during training, and their checkpoints at the gate's conditions",
+      "measured, on CPU; partial runs, superseded by the GPU runs",
+      "<code>cpu-preview/*/history.json</code> and <code>cpu-preview/*/gate_checks.json</code>; NYTimes on the laptop (8 threads), SIFT and GloVe on <code>tig-adi</code> (jobs <code>wgan-synthetic-20261223T155602Z-d8ff93</code> and <code>wgan-synthetic-20261223T155604Z-0ccd89</code>); measured on the laptop with <code>eda_report</code> and <code>check_gate</code>",
+      "23 and 24 December 2026"
+    ],
+    [
+      "Arm C's checkpoint measured again on the laptop",
+      "measured, on the laptop",
+      "the same commands on the copied <code>best_generator.pt</code>; main checkout, <code>runs/generic/laptop-measure/c_nytimes_s42/</code>, not committed",
+      "23 December 2026"
+    ],
+    [
+      "The bands",
+      "definitions",
+      "<code>gates/nytimes.yaml</code>, <code>gates/sift.yaml</code>, <code>gates/glove.yaml</code>, as copied into each <code>gate/*.json</code> by <code>check_gate</code>",
+      "set 17 September 2026"
+    ],
+    [
+      "The admitted rungs and v0: the four statistics",
+      "quoted",
+      "the band comments in the three gate files",
+      "not measured here"
+    ],
+    [
+      "The admitted rung v3's evaluations during training (the grey line)",
+      "quoted",
+      "<code>reference_runs.json</code>, copied unchanged from <code>docs/results/nytimes-v3/run_metadata.json</code> and <code>docs/results/nytimes-v3-seed42-100k/run_metadata.json</code>",
+      "runs of September 2026; not measured here"
+    ],
+    [
+      "MPPCA ranges and the count of passing GloVe cells",
+      "quoted",
+      "<code>docs/results/shallow-baselines/README.md</code> on branch <code>shallow-baselines</code>",
+      "measured there on 18 December 2026"
+    ]
   ]
 }

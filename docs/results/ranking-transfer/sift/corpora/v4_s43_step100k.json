@@ -1,0 +1,7 @@
+{
+  "label": "v4_s43_step100k",
+  "input": "/home/adi/data/wgan-synthetic/samples/sift/v4_s43_step100k.npy",
+  "input_sha256": "a05db0f484e06ee86b06f800a977fa63688eb4b2ee3e453a31867316440d9e43",
+  "input_rows": 50000,
+  "draw_seed": 1977841184
+}

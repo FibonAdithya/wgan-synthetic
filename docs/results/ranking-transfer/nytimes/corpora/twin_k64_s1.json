@@ -1,0 +1,7 @@
+{
+  "label": "twin_k64_s1",
+  "input": "runs/ranking-transfer/nytimes/fits/twin_k64_s1.npy",
+  "input_sha256": "3b43b59b17e0c93f05dc6eeaebc2105a989d74aee0addb0ef98d1a374553ca3c",
+  "input_rows": 21000,
+  "draw_seed": 1026792365
+}

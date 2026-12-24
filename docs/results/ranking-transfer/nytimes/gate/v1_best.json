@@ -3,7 +3,7 @@
   "exit_code": 1,
   "dataset": "nytimes",
   "run_dir": "runs/ranking-transfer/nytimes/eda",
-  "gate_file": "/home/adi/gpuq/queue/work/wgan-synthetic-20261220T113329Z-17236d/gates/nytimes.yaml",
+  "gate_file": "/home/adi/gpuq/queue/work/wgan-synthetic-20261224T042031Z-ca2754/gates/nytimes.yaml",
   "stats_name": "v1_best",
   "allow_unset": false,
   "allow_condition_mismatch": false,

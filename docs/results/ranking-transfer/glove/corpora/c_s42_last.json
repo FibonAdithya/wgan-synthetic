@@ -1,0 +1,7 @@
+{
+  "label": "c_s42_last",
+  "input": "/home/adi/data/wgan-synthetic/samples/glove/c_s42_last.npy",
+  "input_sha256": "2e7bb9bf88bfebd26405362e6ff40216d01dfb9d4124a55a6dc3f7cecf04de03",
+  "input_rows": 50000,
+  "draw_seed": 1487577826
+}

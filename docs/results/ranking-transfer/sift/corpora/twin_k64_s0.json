@@ -1,0 +1,7 @@
+{
+  "label": "twin_k64_s0",
+  "input": "runs/ranking-transfer/sift/fits/twin_k64_s0.npy",
+  "input_sha256": "a94c96117e8ca101b75e3fa2658d093c397b95a2dd4f45f64d79b70939665d18",
+  "input_rows": 21000,
+  "draw_seed": 171417373
+}

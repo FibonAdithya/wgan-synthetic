@@ -1,0 +1,17 @@
+{
+ "model": "twin",
+ "clusters": 64,
+ "clusters_nonempty": 64,
+ "rank": null,
+ "fit_seed": 2,
+ "ridge_frac": 0.05,
+ "sample_seed": 42,
+ "num_samples": 21000,
+ "preprocess": "l2",
+ "input": "data/glove_250k.npy",
+ "input_sha256": "98aa691a5b6df501ffa9e07b72ccc97e59db8cfe436c345347bb1604894c19d4",
+ "fit_rows": 250000,
+ "dim": 100,
+ "fit_seconds": 3.18,
+ "sample_seconds": 0.28
+}

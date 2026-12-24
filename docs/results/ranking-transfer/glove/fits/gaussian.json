@@ -4,6 +4,7 @@
  "clusters_nonempty": null,
  "rank": null,
  "fit_seed": null,
+ "ridge_frac": null,
  "sample_seed": 42,
  "num_samples": 21000,
  "preprocess": "l2",
@@ -11,6 +12,6 @@
  "input_sha256": "98aa691a5b6df501ffa9e07b72ccc97e59db8cfe436c345347bb1604894c19d4",
  "fit_rows": 250000,
  "dim": 100,
- "fit_seconds": 0.57,
- "sample_seconds": 0.09
+ "fit_seconds": 0.28,
+ "sample_seconds": 0.04
 }

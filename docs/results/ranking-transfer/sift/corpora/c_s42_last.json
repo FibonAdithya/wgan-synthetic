@@ -1,0 +1,7 @@
+{
+  "label": "c_s42_last",
+  "input": "/home/adi/data/wgan-synthetic/samples/sift/c_s42_last.npy",
+  "input_sha256": "9b9435d277d7f7e8faa13b6899fd118e759cc08ad02e65424ca9d888bb53bb5f",
+  "input_rows": 50000,
+  "draw_seed": 1487577826
+}

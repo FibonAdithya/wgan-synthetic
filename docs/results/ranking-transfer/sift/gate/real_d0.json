@@ -3,7 +3,7 @@
   "exit_code": 1,
   "dataset": "sift",
   "run_dir": "runs/ranking-transfer/sift/eda",
-  "gate_file": "/home/adi/gpuq/queue/work/wgan-synthetic-20261220T113327Z-566e3f/gates/sift.yaml",
+  "gate_file": "/home/adi/gpuq/queue/work/wgan-synthetic-20261224T033915Z-3abd41/gates/sift.yaml",
   "stats_name": "real_d0",
   "allow_unset": false,
   "allow_condition_mismatch": false,

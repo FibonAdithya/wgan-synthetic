@@ -1,0 +1,81 @@
+{
+  "verdict": "fail",
+  "exit_code": 1,
+  "dataset": "nytimes",
+  "run_dir": "runs/ranking-transfer/nytimes/eda",
+  "gate_file": "/home/adi/gpuq/queue/work/wgan-synthetic-20261224T042031Z-ca2754/gates/nytimes.yaml",
+  "stats_name": "twin_k64_s2",
+  "allow_unset": false,
+  "allow_condition_mismatch": false,
+  "statistics": [
+    {
+      "statistic": "lid_median",
+      "value": 76.83285385211343,
+      "band": {
+        "min": 53.2123,
+        "max": 58.8137
+      },
+      "status": "fail",
+      "reason": "76.83285385211343 is above the band maximum 58.8137"
+    },
+    {
+      "statistic": "relative_contrast_median",
+      "value": 1.1670615315071888,
+      "band": {
+        "min": 1.206,
+        "max": 1.333
+      },
+      "status": "fail",
+      "reason": "1.1670615315071888 is below the band minimum 1.206"
+    },
+    {
+      "statistic": "hubness_skew",
+      "value": 2.296922336105341,
+      "band": {
+        "min": 2.0057,
+        "max": 3.5101
+      },
+      "status": "pass"
+    },
+    {
+      "statistic": "ivf_gini",
+      "value": 0.82009921875,
+      "band": {
+        "min": 0.7602,
+        "max": 0.8403
+      },
+      "status": "pass"
+    }
+  ],
+  "conditions": {
+    "match": true,
+    "mismatched": [],
+    "checks": [
+      {
+        "condition": "n",
+        "summary_key": "ann_measured_rows",
+        "expected": 20000,
+        "actual": 20000,
+        "match": true
+      },
+      {
+        "condition": "k",
+        "summary_key": "ann_measured_k",
+        "expected": 100,
+        "actual": 100,
+        "match": true
+      },
+      {
+        "condition": "nlist",
+        "summary_key": "ann_measured_nlist",
+        "expected": 256,
+        "actual": 256,
+        "match": true
+      }
+    ],
+    "note": "k_hub is not checked: eda_report records no post-clamp actual for the hubness neighbour depth."
+  },
+  "reasons": [
+    "outside band or unusable: lid_median, relative_contrast_median"
+  ]
+}

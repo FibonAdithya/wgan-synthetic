@@ -53,7 +53,7 @@ GROUP_STYLE = {
     "v3": ("#c0392b", "^", "GAN v3"),
     "gaussian": ("#00b894", "P", "Gaussian"),
     "mppca": ("#257de0", "o", "MPPCA"),
-    "v4": ("#16a085", "v", "GAN v4"),
+    "v4": ("#c0392b", "v", "GAN v4"),  # v3 hue: no family has both
     "twin": ("#e1a100", "X", "tier-2 twin"),
     "c": ("#d63384", "*", "generic arm C"),
 }

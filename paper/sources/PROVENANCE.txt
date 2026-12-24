@@ -11,12 +11,12 @@ glove-v1-design@1bfa52e9982e docs/datasets/glove_hub_stability_provenance.json s
 glove-v1-design@1bfa52e9982e docs/datasets/glove.md sha256:d41c0855c53507b4
 HEAD@ba6725c20a37 (worktree, origin/main) for every other docs/ path
 nytimes-v3@61dcacdf0d90 src/models/generator.py sha256:ed1606caed17c264
-ranking-transfer@65ab169af18b docs/results/ranking-transfer/sift/analysis.json sha256:aeae9cc0375d3d47
-ranking-transfer@65ab169af18b docs/results/ranking-transfer/sift/summary.json sha256:e80069784e9bcd81
-ranking-transfer@65ab169af18b docs/results/ranking-transfer/sift/COMMIT sha256:9e8b450b1907a39d
-ranking-transfer@65ab169af18b docs/results/ranking-transfer/glove/analysis.json sha256:e29eda238a3ee40f
-ranking-transfer@65ab169af18b docs/results/ranking-transfer/glove/summary.json sha256:039f34988157a3da
-ranking-transfer@65ab169af18b docs/results/ranking-transfer/glove/COMMIT sha256:9e8b450b1907a39d
-ranking-transfer@65ab169af18b docs/results/ranking-transfer/nytimes/analysis.json sha256:b6e828d68bfaa74e
-ranking-transfer@65ab169af18b docs/results/ranking-transfer/nytimes/summary.json sha256:709c2148911e9fb6
-ranking-transfer@65ab169af18b docs/results/ranking-transfer/nytimes/COMMIT sha256:9e8b450b1907a39d
+ranking-transfer@73ebe775843b docs/results/ranking-transfer/sift/analysis.json sha256:38195a3d5ab0c97a
+ranking-transfer@73ebe775843b docs/results/ranking-transfer/sift/summary.json sha256:53a73fd078cddf98
+ranking-transfer@73ebe775843b docs/results/ranking-transfer/sift/COMMIT sha256:90f4d507c412dc5e
+ranking-transfer@73ebe775843b docs/results/ranking-transfer/glove/analysis.json sha256:2a6e19bb807eee20
+ranking-transfer@73ebe775843b docs/results/ranking-transfer/glove/summary.json sha256:532763595399e726
+ranking-transfer@73ebe775843b docs/results/ranking-transfer/glove/COMMIT sha256:90f4d507c412dc5e
+ranking-transfer@73ebe775843b docs/results/ranking-transfer/nytimes/analysis.json sha256:b6e828d68bfaa74e
+ranking-transfer@73ebe775843b docs/results/ranking-transfer/nytimes/summary.json sha256:709c2148911e9fb6
+ranking-transfer@73ebe775843b docs/results/ranking-transfer/nytimes/COMMIT sha256:90f4d507c412dc5e

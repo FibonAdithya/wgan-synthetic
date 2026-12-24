@@ -82,7 +82,11 @@ RETRAIN_MACRO = {
     "v4_step100k": "VfourLast",
     "v0_step30k": "VzeroThirty",
     "v0_step100k": "VzeroHundred",
+    "c_best": "ArmcBest",
+    "c_last": "ArmcLast",
 }
+# How the floors table names a retrain group whose key is not readable as is.
+RETRAIN_TEX = {"c_best": "arm C best", "c_last": "arm C last"}
 GROUP_TEX = {
     "real": "Real draws",
     "gaussian": "Full Gaussian",
@@ -103,10 +107,14 @@ RETRAIN_GROUPS: dict[str, dict[str, list[str]]] = {
     "glove": {
         "v0": [f"v0_s{s}" for s in range(42, 47)],
         "v1": [f"v1_s{s}" for s in range(42, 47)],
+        "c_best": ["c_s42_best", "c_s1_best"],
+        "c_last": ["c_s42_last", "c_s1_last"],
     },
     "sift": {
         "v4_best": ["v4_s42_best", "v4_s43_best"],
         "v4_step100k": ["v4_s42_step100k", "v4_s43_step100k"],
+        "c_best": ["c_s42_best", "c_s1_best"],
+        "c_last": ["c_s42_last", "c_s1_last"],
     },
     "nytimes": {
         "v0_step30k": ["v0_step30k", "v0r_step30k"],
@@ -228,7 +236,7 @@ def _g(x: float | None, nd: int = 3) -> str:
 
 def floors_table(rows_by_family: dict[str, list[dict]]) -> str:
     out = [
-        "\\begin{tabular}{llrrl}",
+        "\\begin{tabular}{llrrp{0.42\\textwidth}}",
         "\\toprule",
         "Family & Statistic & Band width & Redraw range & Retrain range \\\\",
         "\\midrule",
@@ -237,7 +245,8 @@ def floors_table(rows_by_family: dict[str, list[dict]]) -> str:
         for i, r in enumerate(rows):
             width = "one-sided" if r["band_width"] is None else _g(r["band_width"])
             retrain = ", ".join(
-                f"{g.replace('_', ' ')} {_g(v)}" for g, v in r["retrain_range"].items()
+                f"{RETRAIN_TEX.get(g, g.replace('_', ' '))} {_g(v)}"
+                for g, v in r["retrain_range"].items()
             )
             name = FAMILY_TEX.get(family, family) if i == 0 else ""
             out.append(
@@ -299,15 +308,18 @@ def _pct(value: float, ref: float) -> float:
 
 
 def group_cost_range(
-    analysis: dict, group: str, cost: str
+    analysis: dict, group: str, cost: str, verdict: str | None = None
 ) -> tuple[float, float] | None:
-    """Min and max of a group's cost, in percent from the real mean; None if
-    the group has no corpus that reached the target."""
+    """Min and max of a group's cost, in percent from the real mean, over the
+    group's corpora with the given gate verdict (all of them if None); None if
+    no such corpus reached the target."""
     ref = analysis["real_floor"][cost]["mean"]
     vals = [
         _pct(c["costs"][cost], ref)
         for c in analysis["corpora"]
-        if c["group"] == group and c["costs"][cost] is not None
+        if c["group"] == group
+        and c["costs"][cost] is not None
+        and (verdict is None or c["verdict"] == verdict)
     ]
     return (min(vals), max(vals)) if vals else None
 
@@ -625,6 +637,12 @@ def add_numbers(nums: Numbers, analyses: dict[str, dict], run_commit: str) -> No
                     s = f"{src} corpora[group={g}].costs.{k} / real_floor"
                     nums.add(f"pct{F}{G}Min{K}", r[0], s, "{:+.0f}")
                     nums.add(f"pct{F}{G}Max{K}", r[1], s, "{:+.0f}")
+                r = group_cost_range(a, g, k, verdict="pass")
+                if r is not None:
+                    K = COST_MACRO[k]
+                    s = f"{src} corpora[group={g},verdict=pass].costs.{k} / real_floor"
+                    nums.add(f"pct{F}{G}PassMin{K}", r[0], s, "{:+.0f}")
+                    nums.add(f"pct{F}{G}PassMax{K}", r[1], s, "{:+.0f}")
         lid = a["real_floor"]["lid_median"]
         nums.add(f"lid{F}RealMin", lid["min"], f"{src} real_floor.lid_median", "{:.1f}")
         nums.add(f"lid{F}RealMax", lid["max"], f"{src} real_floor.lid_median", "{:.1f}")

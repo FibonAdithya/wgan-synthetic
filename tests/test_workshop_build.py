@@ -64,6 +64,22 @@ def test_one_sided_band_has_no_width():
     assert "one-sided" in tex
 
 
+def test_floors_table_names_the_arm_c_retrain_groups():
+    # Catches: the group key printed as is ("c best"), which names nothing.
+    from paper.workshop.build import floors_table
+
+    row = {
+        "stat": "hubness_skew",
+        "band_width": 0.3,
+        "redraw_range": 0.16,
+        "retrain_range": {"c_best": 0.35, "v4_best": 0.09},
+    }
+    tex = floors_table({"sift": [row]})
+    assert "arm C best 0.35" in tex
+    assert "v4 best 0.09" in tex
+    assert "c best" not in tex.replace("arm C best", "")
+
+
 def _line(sha: str, path: str) -> str:
     return f"ranking-transfer@{sha} paper/sources/ranking-transfer/{path} sha256:0123456789abcdef"
 
@@ -157,6 +173,35 @@ def test_group_cost_range_is_percent_from_the_real_mean():
     }
     assert group_cost_range(a, "twin", "hnsw_ndis@0.90") == pytest.approx((20.0, 50.0))
     assert group_cost_range(a, "c", "hnsw_ndis@0.90") is None
+
+
+def test_group_cost_range_can_keep_only_gate_passes():
+    # Catches: the verdict filter ignored (range over every arm C corpus), or
+    # applied with the wrong sense (range over the failures).
+    from paper.workshop.build import group_cost_range
+
+    def corpus(label, cost, verdict):
+        return {
+            "label": label,
+            "group": "c",
+            "verdict": verdict,
+            "costs": {"hnsw_ndis@0.90": cost},
+        }
+
+    a = {
+        "real_floor": {"hnsw_ndis@0.90": {"mean": 100.0}},
+        "corpora": [
+            corpus("c_s42_best", 101.0, "pass"),
+            corpus("c_s42_last", 102.0, "pass"),
+            corpus("c_s1_best", 104.0, "fail"),
+            corpus("c_s1_last", 90.0, "fail"),
+        ],
+    }
+    got = group_cost_range(a, "c", "hnsw_ndis@0.90", verdict="pass")
+    assert got == pytest.approx((1.0, 2.0))
+    assert group_cost_range(a, "c", "hnsw_ndis@0.90") == pytest.approx((-10.0, 4.0))
+    a["corpora"] = a["corpora"][2:]
+    assert group_cost_range(a, "c", "hnsw_ndis@0.90", verdict="pass") is None
 
 
 def test_check_source_hashes_refuses_a_file_that_differs_from_provenance(tmp_path):

@@ -124,3 +124,36 @@ def test_check_final_run_refuses_sift_without_v4():
     analyses["sift"] = _analysis(["real", "twin"])
     with pytest.raises(ValueError, match="sift"):
         check_final_run(analyses, commits)
+
+
+def test_group_cost_range_is_percent_from_the_real_mean():
+    # Catches: a range taken over every corpus, or not relative to the real mean.
+    from paper.workshop.build import group_cost_range
+
+    a = {
+        "real_floor": {"hnsw_ndis@0.90": {"mean": 100.0}},
+        "corpora": [
+            {
+                "label": "twin_k64_s0",
+                "group": "twin",
+                "costs": {"hnsw_ndis@0.90": 120.0},
+            },
+            {
+                "label": "twin_k64_s1",
+                "group": "twin",
+                "costs": {"hnsw_ndis@0.90": 150.0},
+            },
+            {
+                "label": "gaussian",
+                "group": "gaussian",
+                "costs": {"hnsw_ndis@0.90": 300.0},
+            },
+            {
+                "label": "twin_k64_s2",
+                "group": "twin",
+                "costs": {"hnsw_ndis@0.90": None},
+            },
+        ],
+    }
+    assert group_cost_range(a, "twin", "hnsw_ndis@0.90") == pytest.approx((20.0, 50.0))
+    assert group_cost_range(a, "c", "hnsw_ndis@0.90") is None

@@ -63,6 +63,25 @@ CELL_MACRO = {
     "fail_in": "FailIn",
     "fail_out": "FailOut",
 }
+GROUP_MACRO = {
+    "gaussian": "Gauss",
+    "mppca": "Mppca",
+    "twin": "Twin",
+    "c": "Armc",
+    "v0": "Vzero",
+    "v0r": "Vzeror",
+    "v1": "Vone",
+    "v3": "Vthree",
+    "v4": "Vfour",
+}
+RETRAIN_MACRO = {
+    "v0": "Vzero",
+    "v1": "Vone",
+    "v4_best": "VfourBest",
+    "v4_step100k": "VfourLast",
+    "v0_step30k": "VzeroThirty",
+    "v0_step100k": "VzeroHundred",
+}
 GROUP_TEX = {
     "real": "Real draws",
     "gaussian": "Full Gaussian",
@@ -219,7 +238,10 @@ class Numbers:
         if any(m == macro for m, _, _ in self.claims):
             raise ValueError(f"macro {macro} defined twice")
         text = value if isinstance(value, str) else fmt.format(value)
-        self.macros.append(f"\\newcommand{{\\{macro}}}{{{text}}} % {source}")
+        # A true minus sign, in text or math mode, so "-0.66" never breaks
+        # after its hyphen.
+        tex = "\\ensuremath{-}" + text[1:] if text.startswith("-") else text
+        self.macros.append(f"\\newcommand{{\\{macro}}}{{{tex}}} % {source}")
         self.claims.append((macro, text, source))
         return text
 
@@ -248,6 +270,26 @@ def _pct(value: float, ref: float) -> float:
     return 100.0 * (value / ref - 1.0)
 
 
+def group_cost_range(
+    analysis: dict, group: str, cost: str
+) -> tuple[float, float] | None:
+    """Min and max of a group's cost, in percent from the real mean; None if
+    the group has no corpus that reached the target."""
+    ref = analysis["real_floor"][cost]["mean"]
+    vals = [
+        _pct(c["costs"][cost], ref)
+        for c in analysis["corpora"]
+        if c["group"] == group and c["costs"][cost] is not None
+    ]
+    return (min(vals), max(vals)) if vals else None
+
+
+def _f2(x: float | None) -> str:
+    if x is None:
+        return "--"
+    return f"$-${-x:.2f}" if x < 0 else f"{x:.2f}"
+
+
 def spearman_table(analyses: dict[str, dict], costs: tuple[str, str]) -> str:
     cols = "".join("rr" for _ in analyses)
     out = [f"\\begin{{tabular}}{{l{cols}}}", "\\toprule"]
@@ -263,7 +305,7 @@ def spearman_table(analyses: dict[str, dict], costs: tuple[str, str]) -> str:
     )
     out.append("\\midrule")
     for s in STATS:
-        vals = [_g(analyses[f]["spearman"][s][k], 2) for f in analyses for k in costs]
+        vals = [_f2(analyses[f]["spearman"][s][k]) for f in analyses for k in costs]
         out.append(f"{STAT_TEX[s]} & " + " & ".join(vals) + " \\\\")
     out += ["\\bottomrule", "\\end{tabular}"]
     return "\n".join(out) + "\n"
@@ -298,7 +340,7 @@ def tau_table(analyses: dict[str, dict], costs: tuple[str, str]) -> str:
             r = analyses[f]["tau_ablation"][i]
             if r["stats"] != row["stats"]:
                 raise ValueError(f"{f}: tau_ablation rows are in a different order")
-            vals += [_g(r["tau"][k], 2) for k in costs]
+            vals += [_f2(r["tau"][k]) for k in costs]
         out.append(f"{_subset_name(row['stats'])} & " + " & ".join(vals) + " \\\\")
     out += ["\\bottomrule", "\\end{tabular}"]
     return "\n".join(out) + "\n"
@@ -522,6 +564,54 @@ def add_numbers(nums: Numbers, analyses: dict[str, dict], run_commit: str) -> No
                     f"{src} corpora[pass].costs.{k} / real_floor",
                     "{:.0f}",
                 )
+    # Per-group cost ranges, in percent from the real mean, for the groups the
+    # prose discusses.
+    for f, a in analyses.items():
+        F = FAMILY_MACRO[f]
+        src = f"paper/sources/ranking-transfer/{f}/analysis.json"
+        for g in sorted({c["group"] for c in a["corpora"]} - {"real"}):
+            G = GROUP_MACRO[g]
+            cs = [c for c in a["corpora"] if c["group"] == g]
+            nums.add(f"n{F}{G}", len(cs), f"{src} corpora[group={g}]", "{:d}")
+            nums.add(
+                f"n{F}{G}Pass",
+                sum(c["verdict"] == "pass" for c in cs),
+                f"{src} corpora[group={g}].verdict",
+                "{:d}",
+            )
+            lid = [c["stats"]["lid_median"] for c in cs]
+            nums.add(
+                f"lid{F}{G}Min", min(lid), f"{src} corpora[group={g}].stats", "{:.1f}"
+            )
+            nums.add(
+                f"lid{F}{G}Max", max(lid), f"{src} corpora[group={g}].stats", "{:.1f}"
+            )
+            for k in ("ivf_scan@0.90", "hnsw_ndis@0.90"):
+                r = group_cost_range(a, g, k)
+                if r is not None:
+                    K = COST_MACRO[k]
+                    s = f"{src} corpora[group={g}].costs.{k} / real_floor"
+                    nums.add(f"pct{F}{G}Min{K}", r[0], s, "{:+.0f}")
+                    nums.add(f"pct{F}{G}Max{K}", r[1], s, "{:+.0f}")
+        lid = a["real_floor"]["lid_median"]
+        nums.add(f"lid{F}RealMin", lid["min"], f"{src} real_floor.lid_median", "{:.1f}")
+        nums.add(f"lid{F}RealMax", lid["max"], f"{src} real_floor.lid_median", "{:.1f}")
+        # tau with statistics left out
+        for r in a["tau_ablation"]:
+            used = r["stats"]
+            if len(used) == len(STATS):
+                continue
+            if len(used) == len(STATS) - 1:
+                name = "Without" + STAT_MACRO[next(s for s in STATS if s not in used)]
+            else:
+                name = "Only" + "".join(STAT_MACRO[s] for s in used)
+            for k in ("ivf_scan@0.90", "hnsw_ndis@0.90"):
+                nums.add(
+                    f"tau{F}{name}{COST_MACRO[k]}",
+                    _f2(r["tau"][k]),
+                    f"{src} tau_ablation[{'+'.join(used)}].{k}",
+                )
+
     # NYTimes v3_best, the rung the owner pinned as clearing the gate's bar.
     ny = analyses["nytimes"]
     v3 = next((c for c in ny["corpora"] if c["label"] == "v3_best"), None)
@@ -554,6 +644,11 @@ def main() -> None:
             nums.add(f"redraw{F}{S}", r["redraw_range"], src)
             if r["band_width"] is not None:
                 nums.add(f"band{F}{S}", r["band_width"], src)
+                nums.add(
+                    f"ratio{F}{S}", r["band_width"] / r["redraw_range"], src, "{:.1f}"
+                )
+            for g, v in r["retrain_range"].items():
+                nums.add(f"retrain{F}{S}{RETRAIN_MACRO[g]}", v, src)
     ninety = ("ivf_scan@0.90", "hnsw_ndis@0.90")
     ninety_five = ("ivf_scan@0.95", "hnsw_ndis@0.95")
     write_table("spearman", spearman_table(analyses, ninety), srcs)

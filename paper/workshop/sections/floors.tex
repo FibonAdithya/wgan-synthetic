@@ -1,0 +1,16 @@
+A band on a statistic can only separate corpora if the statistic varies less between draws of the same corpus than the band is wide. There are two such sources of variation. The redraw floor is the spread of a statistic over our ten 20,000-row draws of the real corpus. The retrain floor is the spread over generators trained with the same configuration and different seeds, which we have for GloVe v0 and v1 (five seeds each), SIFT v4 (two seeds) and NYTimes v0 (two runs). Table~\ref{tab:floors} gives the width of each band next to both ranges.
+
+\begin{table*}[t]
+\centering\small
+\input{generated/tables/floors}
+\caption{Width of each gate band (max $-$ min), and the range (max $-$ min) of the statistic over the ten real draws and over each retrain group. SIFT v4 is taken at its gate-selected checkpoint (best) and at step 100k; NYTimes v0 at steps 30k and 100k.}
+\label{tab:floors}
+\end{table*}
+
+\paragraph{Most bands are much wider than the redraw floor.} On LID the band is \ratioSiftLid, \ratioGloveLid{} and \ratioNytLid{} times the redraw range on SIFT, GloVe and NYTimes, and on contrast \ratioSiftRc, \ratioGloveRc{} and \ratioNytRc{} times. A band built from the redraw floor alone would therefore admit no trained generator. On GloVe, for example, the five v1 seeds span \retrainGloveLidVone{} in LID against a redraw range of \redrawGloveLid. We therefore set the bands by hand as tolerances around the real mean, and they should be read as a choice of how close is close enough, not as a measured noise floor.
+
+\paragraph{One band is narrower than real's own spread.} On SIFT the IVF Gini band is \ratioSiftGini{} times the redraw range, so it is no wider than the spread of real draws, and \nSiftRealDrawsFail{} of the ten real draws fail it. The SIFT band was set at the real mean $\pm$8\% from a different set of draws, which shows that a band set from one draw set need not hold for another.
+
+\paragraph{The retrain floor depends on the generator and the checkpoint.} The retrain range is not a fixed multiple of the redraw range. On SIFT the two v4 seeds differ in LID by \retrainSiftLidVfourBest{} at the selected checkpoint, about the redraw range (\redrawSiftLid). On GloVe the v1 seeds differ by \retrainGloveLidVone, several times the redraw range. On NYTimes the two v0 runs differ by \retrainNytLidVzeroThirty{} at step 30k and by \retrainNytLidVzeroHundred{} at step 100k, so the same pair of runs can be far apart early and close at the end. A claim that one generator beats another on a statistic therefore needs the retrain floor of both, at the checkpoint the claim is about.
+
+\paragraph{Hubness skew and IVF Gini are noise-dominated on some families.} On GloVe the real draws alone span \redrawGloveHub{} in hubness skew, so the GloVe hubness band can only reject corpora far from real. IVF Gini has a band only \ratioNytGini{} and \ratioGloveGini{} times its redraw range on NYTimes and GloVe. IVF Gini also depends on the k-means implementation: the same real GloVe rows give different values on two of our machines, which is why we measure every corpus on one machine. Finally, two training runs with the same seed already diverge in their loss curves because of CUDA nondeterminism, so even a single-seed result carries a variation we have not measured on the gate statistics.

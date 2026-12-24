@@ -1,0 +1,30 @@
+If the statistics measure search difficulty, corpora with a statistic further from real should also cost further from real. We test this in two ways. First, we compute Spearman's rank correlation between each statistic and each cost over all corpora of a family, real draws included (Table~\ref{tab:spearman}). Second, we compute Kendall's $\tau_b$ between each synthetic corpus's distance from real on the statistics ($D_\mathrm{gate}$, the sum over statistics of the absolute offset from the real mean divided by the band width) and its distance from real on cost ($D_\mathrm{cost}$, the absolute log ratio to the real mean), with each statistic left out in turn (Table~\ref{tab:tau}). Spearman tests whether a statistic orders corpora by cost, and $\tau$ tests whether distance from real on the gate orders them by distance from real on cost, which is what a gate needs.
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{generated/tables/spearman}}
+\caption{Spearman's $\rho$ between each statistic and the work to recall 0.90, over all corpora of a family.}
+\label{tab:spearman}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{generated/tables/tau}}
+\caption{Kendall's $\tau_b$ between $D_\mathrm{gate}$ and $D_\mathrm{cost}$ at recall 0.90 over the synthetic corpora, with $D_\mathrm{gate}$ built from all four statistics or a subset.}
+\label{tab:tau}
+\end{table}
+
+\paragraph{On GloVe and NYTimes, LID and contrast order corpora by cost.} Spearman's $\rho$ between LID and HNSW work is \spGloveLidHnswNinety{} on GloVe and \spNytLidHnswNinety{} on NYTimes, and contrast gives \spGloveRcHnswNinety{} and \spNytRcHnswNinety, with the signs the hardness literature predicts. Figure~\ref{fig:rank} shows why: the corpora span from GAN rungs far easier than real to shallow models harder than real, and both LID and HNSW work follow that order. Distance from real on the gate orders the synthetic corpora by distance from real on HNSW work with $\tau =$ \tauGloveHnswNinety{} on GloVe and \tauNytHnswNinety{} on NYTimes. LID carries most of this ordering on NYTimes, where leaving it out lowers $\tau$ to \tauNytWithoutLidHnswNinety.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_rank_transfer.pdf}
+\caption{Median LID against HNSW distance computations per query to reach recall 0.90, one point per corpus. The grey band is the real cost floor (the range over ten real draws).}
+\label{fig:rank}
+\end{figure*}
+
+\paragraph{Hubness skew does not rise or fall with cost.} Its $\rho$ against HNSW work is \spGloveHubHnswNinety{} on GloVe and \spNytHubHnswNinety{} on NYTimes. However, leaving it out of $D_\mathrm{gate}$ lowers $\tau$ on NYTimes from \tauNytHnswNinety{} to \tauNytWithoutHubHnswNinety, because NYTimes corpora far from real hubness, in either direction, are also far from real cost. The gate uses distance from real, not a monotone relation, so hubness skew can help a gate on one family while carrying no rank information. On GloVe and SIFT leaving it out raises $\tau$, to \tauGloveWithoutHubHnswNinety{} and \tauSiftWithoutHubHnswNinety.
+
+\paragraph{On SIFT the statistics order IVF work and hardly order HNSW work.} Distance from real on the gate orders SIFT corpora by IVF work with $\tau =$ \tauSiftIvfNinety, but by HNSW work only with $\tau =$ \tauSiftHnswNinety. LID and IVF work even move in opposite directions across SIFT corpora ($\rho =$ \spSiftLidIvfNinety): the MPPCA cells have a higher LID than real, which predicts a harder search, but IVF needs less work on them.
+
+\paragraph{The cuVS objection.} The cuVS developers report that a large LID gap coexisted with matching DiskANN curves on one corpus, and an exact LID match with a mismatched build on another, and conclude that neither LID nor hubness decides whether a synthetic set matches~\citep{cuvs2225}. Their test is a match between one pair of corpora on one index, and ours is a ranking over many corpora. The two results are compatible. Our SIFT result partly agrees with theirs, because on SIFT the statistics hardly order HNSW work. Our GloVe and NYTimes results show that across a wide range of corpora LID does order cost. We therefore conclude that matching median LID is not sufficient for matching search work, and that the statistics are useful as an ordering to be checked against index work, not as a guarantee.

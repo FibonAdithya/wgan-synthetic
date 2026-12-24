@@ -1,0 +1,9 @@
+\paragraph{Recommendations.} We draw four recommendations for anyone who validates a synthetic stand-in for a vector corpus.
+\begin{enumerate}
+\item \emph{Report both floors.} A band on a statistic means something only next to the spread of that statistic across redraws of the real rows and across generator training seeds. Section~\ref{sec:floors} shows that the two can differ by much more than the band, in either direction, so neither floor alone tells the reader how tight a band is.
+\item \emph{Compare corpora at one size.} Dataset LID grows with the number of rows~\citep{maghrebi2026powerlaw}, and contrast and hubness also drift with sample count, so a stand-in must be measured at the size of the real sample it is compared with.
+\item \emph{Use the statistics to rank candidates.} Where the statistics rank corpora as index work does (Section~\ref{sec:ranking}), they are a cheap way to decide which candidate stand-ins are worth measuring.
+\item \emph{Accept a stand-in on measured index cost.} A band on the statistics does not place a corpus inside the real cost floor (Section~\ref{sec:gatecost}), so the acceptance test should be the work an index spends, measured on the indexes the benchmark will run, against the real cost floor.
+\end{enumerate}
+
+\paragraph{Limits.} We measure three families, one index library (faiss IVF-Flat and HNSW-Flat) at one corpus size, and shallow and GAN generators only. The retrain floor rests on two to five seeds per rung, and only some rungs have more than one. A different index, such as DiskANN or a quantised index, may rank corpora differently. Learned stand-ins for attention keys, which we study separately, are left to future work.

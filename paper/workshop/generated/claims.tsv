@@ -137,30 +137,254 @@ nNytPassInHnswNinetyFive	0	MEASURED	paper/sources/ranking-transfer/nytimes/analy
 nNytPassOutHnswNinetyFive	0	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json pass_vs_floor.hnsw_ndis@0.95.pass_out
 nNytFailInHnswNinetyFive	0	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json pass_vs_floor.hnsw_ndis@0.95.fail_in
 nNytFailOutHnswNinetyFive	34	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json pass_vs_floor.hnsw_ndis@0.95.fail_out
+nSiftArmc	2	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=c]
+nSiftArmcPass	2	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=c].verdict
+lidSiftArmcMin	17.4	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=c].stats
+lidSiftArmcMax	17.4	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=c].stats
+pctSiftArmcMinIvfNinety	-2	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=c].costs.ivf_scan@0.90 / real_floor
+pctSiftArmcMaxIvfNinety	+2	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=c].costs.ivf_scan@0.90 / real_floor
+pctSiftArmcMinHnswNinety	+1	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=c].costs.hnsw_ndis@0.90 / real_floor
+pctSiftArmcMaxHnswNinety	+2	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=c].costs.hnsw_ndis@0.90 / real_floor
+nSiftGauss	1	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=gaussian]
+nSiftGaussPass	0	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=gaussian].verdict
+lidSiftGaussMin	29.0	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=gaussian].stats
+lidSiftGaussMax	29.0	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=gaussian].stats
+pctSiftGaussMinIvfNinety	+112	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=gaussian].costs.ivf_scan@0.90 / real_floor
+pctSiftGaussMaxIvfNinety	+112	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=gaussian].costs.ivf_scan@0.90 / real_floor
+pctSiftGaussMinHnswNinety	+119	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=gaussian].costs.hnsw_ndis@0.90 / real_floor
+pctSiftGaussMaxHnswNinety	+119	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=gaussian].costs.hnsw_ndis@0.90 / real_floor
+nSiftMppca	18	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=mppca]
+nSiftMppcaPass	0	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=mppca].verdict
+lidSiftMppcaMin	20.0	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=mppca].stats
+lidSiftMppcaMax	25.7	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=mppca].stats
+pctSiftMppcaMinIvfNinety	-37	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=mppca].costs.ivf_scan@0.90 / real_floor
+pctSiftMppcaMaxIvfNinety	-12	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=mppca].costs.ivf_scan@0.90 / real_floor
+pctSiftMppcaMinHnswNinety	-12	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=mppca].costs.hnsw_ndis@0.90 / real_floor
+pctSiftMppcaMaxHnswNinety	+17	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=mppca].costs.hnsw_ndis@0.90 / real_floor
+nSiftTwin	3	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=twin]
+nSiftTwinPass	0	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=twin].verdict
+lidSiftTwinMin	22.9	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=twin].stats
+lidSiftTwinMax	23.0	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=twin].stats
+pctSiftTwinMinIvfNinety	-9	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=twin].costs.ivf_scan@0.90 / real_floor
+pctSiftTwinMaxIvfNinety	-3	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=twin].costs.ivf_scan@0.90 / real_floor
+pctSiftTwinMinHnswNinety	+23	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=twin].costs.hnsw_ndis@0.90 / real_floor
+pctSiftTwinMaxHnswNinety	+28	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=twin].costs.hnsw_ndis@0.90 / real_floor
+nSiftVfour	4	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=v4]
+nSiftVfourPass	2	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=v4].verdict
+lidSiftVfourMin	16.2	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=v4].stats
+lidSiftVfourMax	16.4	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=v4].stats
+pctSiftVfourMinIvfNinety	-4	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=v4].costs.ivf_scan@0.90 / real_floor
+pctSiftVfourMaxIvfNinety	+1	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=v4].costs.ivf_scan@0.90 / real_floor
+pctSiftVfourMinHnswNinety	-9	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=v4].costs.hnsw_ndis@0.90 / real_floor
+pctSiftVfourMaxHnswNinety	-5	MEASURED	paper/sources/ranking-transfer/sift/analysis.json corpora[group=v4].costs.hnsw_ndis@0.90 / real_floor
+lidSiftRealMin	17.6	MEASURED	paper/sources/ranking-transfer/sift/analysis.json real_floor.lid_median
+lidSiftRealMax	17.8	MEASURED	paper/sources/ranking-transfer/sift/analysis.json real_floor.lid_median
+tauSiftWithoutLidIvfNinety	0.65	MEASURED	paper/sources/ranking-transfer/sift/analysis.json tau_ablation[relative_contrast_median+hubness_skew+ivf_gini].ivf_scan@0.90
+tauSiftWithoutLidHnswNinety	0.22	MEASURED	paper/sources/ranking-transfer/sift/analysis.json tau_ablation[relative_contrast_median+hubness_skew+ivf_gini].hnsw_ndis@0.90
+tauSiftWithoutRcIvfNinety	0.65	MEASURED	paper/sources/ranking-transfer/sift/analysis.json tau_ablation[lid_median+hubness_skew+ivf_gini].ivf_scan@0.90
+tauSiftWithoutRcHnswNinety	0.21	MEASURED	paper/sources/ranking-transfer/sift/analysis.json tau_ablation[lid_median+hubness_skew+ivf_gini].hnsw_ndis@0.90
+tauSiftWithoutHubIvfNinety	0.61	MEASURED	paper/sources/ranking-transfer/sift/analysis.json tau_ablation[lid_median+relative_contrast_median+ivf_gini].ivf_scan@0.90
+tauSiftWithoutHubHnswNinety	0.34	MEASURED	paper/sources/ranking-transfer/sift/analysis.json tau_ablation[lid_median+relative_contrast_median+ivf_gini].hnsw_ndis@0.90
+tauSiftWithoutGiniIvfNinety	0.65	MEASURED	paper/sources/ranking-transfer/sift/analysis.json tau_ablation[lid_median+relative_contrast_median+hubness_skew].ivf_scan@0.90
+tauSiftWithoutGiniHnswNinety	0.22	MEASURED	paper/sources/ranking-transfer/sift/analysis.json tau_ablation[lid_median+relative_contrast_median+hubness_skew].hnsw_ndis@0.90
+tauSiftOnlyLidRcIvfNinety	0.62	MEASURED	paper/sources/ranking-transfer/sift/analysis.json tau_ablation[lid_median+relative_contrast_median].ivf_scan@0.90
+tauSiftOnlyLidRcHnswNinety	0.33	MEASURED	paper/sources/ranking-transfer/sift/analysis.json tau_ablation[lid_median+relative_contrast_median].hnsw_ndis@0.90
+nGloveArmc	2	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=c]
+nGloveArmcPass	1	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=c].verdict
+lidGloveArmcMin	32.7	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=c].stats
+lidGloveArmcMax	36.0	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=c].stats
+pctGloveArmcMinIvfNinety	-9	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=c].costs.ivf_scan@0.90 / real_floor
+pctGloveArmcMaxIvfNinety	+15	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=c].costs.ivf_scan@0.90 / real_floor
+pctGloveArmcMinHnswNinety	-17	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=c].costs.hnsw_ndis@0.90 / real_floor
+pctGloveArmcMaxHnswNinety	+10	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=c].costs.hnsw_ndis@0.90 / real_floor
+nGloveGauss	1	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=gaussian]
+nGloveGaussPass	0	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=gaussian].verdict
+lidGloveGaussMin	45.4	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=gaussian].stats
+lidGloveGaussMax	45.4	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=gaussian].stats
+pctGloveGaussMinIvfNinety	+105	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=gaussian].costs.ivf_scan@0.90 / real_floor
+pctGloveGaussMaxIvfNinety	+105	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=gaussian].costs.ivf_scan@0.90 / real_floor
+pctGloveGaussMinHnswNinety	+114	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=gaussian].costs.hnsw_ndis@0.90 / real_floor
+pctGloveGaussMaxHnswNinety	+114	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=gaussian].costs.hnsw_ndis@0.90 / real_floor
+nGloveMppca	18	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=mppca]
+nGloveMppcaPass	4	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=mppca].verdict
+lidGloveMppcaMin	37.3	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=mppca].stats
+lidGloveMppcaMax	40.9	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=mppca].stats
+pctGloveMppcaMinIvfNinety	-3	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=mppca].costs.ivf_scan@0.90 / real_floor
+pctGloveMppcaMaxIvfNinety	+18	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=mppca].costs.ivf_scan@0.90 / real_floor
+pctGloveMppcaMinHnswNinety	+8	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=mppca].costs.hnsw_ndis@0.90 / real_floor
+pctGloveMppcaMaxHnswNinety	+35	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=mppca].costs.hnsw_ndis@0.90 / real_floor
+nGloveTwin	3	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=twin]
+nGloveTwinPass	0	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=twin].verdict
+lidGloveTwinMin	40.5	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=twin].stats
+lidGloveTwinMax	40.6	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=twin].stats
+pctGloveTwinMinIvfNinety	+16	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=twin].costs.ivf_scan@0.90 / real_floor
+pctGloveTwinMaxIvfNinety	+21	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=twin].costs.ivf_scan@0.90 / real_floor
+pctGloveTwinMinHnswNinety	+30	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=twin].costs.hnsw_ndis@0.90 / real_floor
+pctGloveTwinMaxHnswNinety	+40	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=twin].costs.hnsw_ndis@0.90 / real_floor
+nGloveVzero	5	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v0]
+nGloveVzeroPass	0	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v0].verdict
+lidGloveVzeroMin	16.5	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v0].stats
+lidGloveVzeroMax	22.0	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v0].stats
+pctGloveVzeroMinIvfNinety	-77	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v0].costs.ivf_scan@0.90 / real_floor
+pctGloveVzeroMaxIvfNinety	-66	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v0].costs.ivf_scan@0.90 / real_floor
+pctGloveVzeroMinHnswNinety	-76	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v0].costs.hnsw_ndis@0.90 / real_floor
+pctGloveVzeroMaxHnswNinety	-65	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v0].costs.hnsw_ndis@0.90 / real_floor
+nGloveVone	5	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v1]
+nGloveVonePass	5	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v1].verdict
+lidGloveVoneMin	36.0	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v1].stats
+lidGloveVoneMax	38.6	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v1].stats
+pctGloveVoneMinIvfNinety	+22	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v1].costs.ivf_scan@0.90 / real_floor
+pctGloveVoneMaxIvfNinety	+58	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v1].costs.ivf_scan@0.90 / real_floor
+pctGloveVoneMinHnswNinety	+8	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v1].costs.hnsw_ndis@0.90 / real_floor
+pctGloveVoneMaxHnswNinety	+29	MEASURED	paper/sources/ranking-transfer/glove/analysis.json corpora[group=v1].costs.hnsw_ndis@0.90 / real_floor
+lidGloveRealMin	35.0	MEASURED	paper/sources/ranking-transfer/glove/analysis.json real_floor.lid_median
+lidGloveRealMax	35.5	MEASURED	paper/sources/ranking-transfer/glove/analysis.json real_floor.lid_median
+tauGloveWithoutLidIvfNinety	0.40	MEASURED	paper/sources/ranking-transfer/glove/analysis.json tau_ablation[relative_contrast_median+hubness_skew+ivf_gini].ivf_scan@0.90
+tauGloveWithoutLidHnswNinety	0.74	MEASURED	paper/sources/ranking-transfer/glove/analysis.json tau_ablation[relative_contrast_median+hubness_skew+ivf_gini].hnsw_ndis@0.90
+tauGloveWithoutRcIvfNinety	0.40	MEASURED	paper/sources/ranking-transfer/glove/analysis.json tau_ablation[lid_median+hubness_skew+ivf_gini].ivf_scan@0.90
+tauGloveWithoutRcHnswNinety	0.77	MEASURED	paper/sources/ranking-transfer/glove/analysis.json tau_ablation[lid_median+hubness_skew+ivf_gini].hnsw_ndis@0.90
+tauGloveWithoutHubIvfNinety	0.43	MEASURED	paper/sources/ranking-transfer/glove/analysis.json tau_ablation[lid_median+relative_contrast_median+ivf_gini].ivf_scan@0.90
+tauGloveWithoutHubHnswNinety	0.80	MEASURED	paper/sources/ranking-transfer/glove/analysis.json tau_ablation[lid_median+relative_contrast_median+ivf_gini].hnsw_ndis@0.90
+tauGloveWithoutGiniIvfNinety	0.39	MEASURED	paper/sources/ranking-transfer/glove/analysis.json tau_ablation[lid_median+relative_contrast_median+hubness_skew].ivf_scan@0.90
+tauGloveWithoutGiniHnswNinety	0.75	MEASURED	paper/sources/ranking-transfer/glove/analysis.json tau_ablation[lid_median+relative_contrast_median+hubness_skew].hnsw_ndis@0.90
+tauGloveOnlyLidRcIvfNinety	0.40	MEASURED	paper/sources/ranking-transfer/glove/analysis.json tau_ablation[lid_median+relative_contrast_median].ivf_scan@0.90
+tauGloveOnlyLidRcHnswNinety	0.79	MEASURED	paper/sources/ranking-transfer/glove/analysis.json tau_ablation[lid_median+relative_contrast_median].hnsw_ndis@0.90
+nNytArmc	1	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=c]
+nNytArmcPass	0	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=c].verdict
+lidNytArmcMin	39.6	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=c].stats
+lidNytArmcMax	39.6	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=c].stats
+pctNytArmcMinIvfNinety	-38	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=c].costs.ivf_scan@0.90 / real_floor
+pctNytArmcMaxIvfNinety	-38	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=c].costs.ivf_scan@0.90 / real_floor
+pctNytArmcMinHnswNinety	-36	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=c].costs.hnsw_ndis@0.90 / real_floor
+pctNytArmcMaxHnswNinety	-36	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=c].costs.hnsw_ndis@0.90 / real_floor
+nNytGauss	1	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=gaussian]
+nNytGaussPass	0	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=gaussian].verdict
+lidNytGaussMin	82.7	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=gaussian].stats
+lidNytGaussMax	82.7	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=gaussian].stats
+pctNytGaussMinIvfNinety	+15	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=gaussian].costs.ivf_scan@0.90 / real_floor
+pctNytGaussMaxIvfNinety	+15	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=gaussian].costs.ivf_scan@0.90 / real_floor
+pctNytGaussMinHnswNinety	+93	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=gaussian].costs.hnsw_ndis@0.90 / real_floor
+pctNytGaussMaxHnswNinety	+93	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=gaussian].costs.hnsw_ndis@0.90 / real_floor
+nNytMppca	18	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=mppca]
+nNytMppcaPass	0	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=mppca].verdict
+lidNytMppcaMin	69.0	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=mppca].stats
+lidNytMppcaMax	78.4	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=mppca].stats
+pctNytMppcaMinIvfNinety	+3	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=mppca].costs.ivf_scan@0.90 / real_floor
+pctNytMppcaMaxIvfNinety	+11	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=mppca].costs.ivf_scan@0.90 / real_floor
+pctNytMppcaMinHnswNinety	+27	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=mppca].costs.hnsw_ndis@0.90 / real_floor
+pctNytMppcaMaxHnswNinety	+62	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=mppca].costs.hnsw_ndis@0.90 / real_floor
+nNytTwin	3	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=twin]
+nNytTwinPass	0	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=twin].verdict
+lidNytTwinMin	76.4	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=twin].stats
+lidNytTwinMax	76.8	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=twin].stats
+pctNytTwinMinIvfNinety	+6	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=twin].costs.ivf_scan@0.90 / real_floor
+pctNytTwinMaxIvfNinety	+10	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=twin].costs.ivf_scan@0.90 / real_floor
+pctNytTwinMinHnswNinety	+52	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=twin].costs.hnsw_ndis@0.90 / real_floor
+pctNytTwinMaxHnswNinety	+54	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=twin].costs.hnsw_ndis@0.90 / real_floor
+nNytVzero	4	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0]
+nNytVzeroPass	0	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0].verdict
+lidNytVzeroMin	13.8	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0].stats
+lidNytVzeroMax	26.0	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0].stats
+pctNytVzeroMinIvfNinety	-95	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0].costs.ivf_scan@0.90 / real_floor
+pctNytVzeroMaxIvfNinety	-82	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0].costs.ivf_scan@0.90 / real_floor
+pctNytVzeroMinHnswNinety	-92	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0].costs.hnsw_ndis@0.90 / real_floor
+pctNytVzeroMaxHnswNinety	-79	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0].costs.hnsw_ndis@0.90 / real_floor
+nNytVzeror	2	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0r]
+nNytVzerorPass	0	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0r].verdict
+lidNytVzerorMin	13.6	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0r].stats
+lidNytVzerorMax	13.8	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0r].stats
+pctNytVzerorMinIvfNinety	-95	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0r].costs.ivf_scan@0.90 / real_floor
+pctNytVzerorMaxIvfNinety	-93	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0r].costs.ivf_scan@0.90 / real_floor
+pctNytVzerorMinHnswNinety	-92	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0r].costs.hnsw_ndis@0.90 / real_floor
+pctNytVzerorMaxHnswNinety	-92	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v0r].costs.hnsw_ndis@0.90 / real_floor
+nNytVone	3	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v1]
+nNytVonePass	0	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v1].verdict
+lidNytVoneMin	5.2	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v1].stats
+lidNytVoneMax	62.3	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v1].stats
+pctNytVoneMinIvfNinety	-98	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v1].costs.ivf_scan@0.90 / real_floor
+pctNytVoneMaxIvfNinety	-33	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v1].costs.ivf_scan@0.90 / real_floor
+pctNytVoneMinHnswNinety	-96	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v1].costs.hnsw_ndis@0.90 / real_floor
+pctNytVoneMaxHnswNinety	-38	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v1].costs.hnsw_ndis@0.90 / real_floor
+nNytVthree	2	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v3]
+nNytVthreePass	0	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v3].verdict
+lidNytVthreeMin	24.0	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v3].stats
+lidNytVthreeMax	55.3	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v3].stats
+pctNytVthreeMinIvfNinety	-77	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v3].costs.ivf_scan@0.90 / real_floor
+pctNytVthreeMaxIvfNinety	-22	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v3].costs.ivf_scan@0.90 / real_floor
+pctNytVthreeMinHnswNinety	-82	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v3].costs.hnsw_ndis@0.90 / real_floor
+pctNytVthreeMaxHnswNinety	-33	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[group=v3].costs.hnsw_ndis@0.90 / real_floor
+lidNytRealMin	55.7	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json real_floor.lid_median
+lidNytRealMax	56.3	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json real_floor.lid_median
+tauNytWithoutLidIvfNinety	0.48	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json tau_ablation[relative_contrast_median+hubness_skew+ivf_gini].ivf_scan@0.90
+tauNytWithoutLidHnswNinety	0.43	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json tau_ablation[relative_contrast_median+hubness_skew+ivf_gini].hnsw_ndis@0.90
+tauNytWithoutRcIvfNinety	0.72	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json tau_ablation[lid_median+hubness_skew+ivf_gini].ivf_scan@0.90
+tauNytWithoutRcHnswNinety	0.82	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json tau_ablation[lid_median+hubness_skew+ivf_gini].hnsw_ndis@0.90
+tauNytWithoutHubIvfNinety	0.60	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json tau_ablation[lid_median+relative_contrast_median+ivf_gini].ivf_scan@0.90
+tauNytWithoutHubHnswNinety	0.75	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json tau_ablation[lid_median+relative_contrast_median+ivf_gini].hnsw_ndis@0.90
+tauNytWithoutGiniIvfNinety	0.69	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json tau_ablation[lid_median+relative_contrast_median+hubness_skew].ivf_scan@0.90
+tauNytWithoutGiniHnswNinety	0.86	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json tau_ablation[lid_median+relative_contrast_median+hubness_skew].hnsw_ndis@0.90
+tauNytOnlyLidRcIvfNinety	0.52	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json tau_ablation[lid_median+relative_contrast_median].ivf_scan@0.90
+tauNytOnlyLidRcHnswNinety	0.70	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json tau_ablation[lid_median+relative_contrast_median].hnsw_ndis@0.90
 pctNytVthreeBestHnswNinety	-33	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[v3_best].costs.hnsw_ndis@0.90 / real_floor
 pctNytVthreeBestIvfNinety	-22	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[v3_best].costs.ivf_scan@0.90 / real_floor
 nytVthreeBestVerdict	fail	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json corpora[v3_best].verdict
 redrawSiftLid	0.206	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
 bandSiftLid	2.48	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
+ratioSiftLid	12.0	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
+retrainSiftLidVfourBest	0.203	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
+retrainSiftLidVfourLast	0.0754	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
 redrawSiftRc	0.0107	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
 bandSiftRc	0.226	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
+ratioSiftRc	21.1	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
+retrainSiftRcVfourBest	0.0224	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
+retrainSiftRcVfourLast	0.00701	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
 redrawSiftHub	0.157	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
 bandSiftHub	0.305	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
+ratioSiftHub	1.9	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
+retrainSiftHubVfourBest	0.0858	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
+retrainSiftHubVfourLast	0.108	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
 redrawSiftGini	0.0485	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
 bandSiftGini	0.0487	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
+ratioSiftGini	1.0	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
+retrainSiftGiniVfourBest	0.0241	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
+retrainSiftGiniVfourLast	0.00525	MEASURED	paper/sources/ranking-transfer/sift/analysis.json bands/corpora
 redrawGloveLid	0.502	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
 bandGloveLid	7.02	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
+ratioGloveLid	14.0	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
+retrainGloveLidVzero	5.48	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
+retrainGloveLidVone	2.61	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
 redrawGloveRc	0.00512	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
 bandGloveRc	0.0696	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
+ratioGloveRc	13.6	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
+retrainGloveRcVzero	0.21	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
+retrainGloveRcVone	0.0182	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
 redrawGloveHub	1.33	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
 bandGloveHub	4.87	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
+ratioGloveHub	3.7	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
+retrainGloveHubVzero	0.713	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
+retrainGloveHubVone	0.547	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
 redrawGloveGini	0.0519	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
 bandGloveGini	0.119	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
+ratioGloveGini	2.3	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
+retrainGloveGiniVzero	0.121	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
+retrainGloveGiniVone	0.0428	MEASURED	paper/sources/ranking-transfer/glove/analysis.json bands/corpora
 redrawNytLid	0.596	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
 bandNytLid	5.6	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
+ratioNytLid	9.4	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
+retrainNytLidVzeroThirty	4.18	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
+retrainNytLidVzeroHundred	0.172	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
 redrawNytRc	0.00452	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
 bandNytRc	0.127	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
+ratioNytRc	28.1	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
+retrainNytRcVzeroThirty	0.222	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
+retrainNytRcVzeroHundred	0.169	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
 redrawNytHub	0.219	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
 bandNytHub	1.5	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
+ratioNytHub	6.9	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
+retrainNytHubVzeroThirty	0.974	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
+retrainNytHubVzeroHundred	0.252	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
 redrawNytGini	0.0495	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
 bandNytGini	0.0801	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
+ratioNytGini	1.6	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
+retrainNytGiniVzeroThirty	0.0773	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora
+retrainNytGiniVzeroHundred	0.00844	MEASURED	paper/sources/ranking-transfer/nytimes/analysis.json bands/corpora

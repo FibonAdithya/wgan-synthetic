@@ -1,0 +1,83 @@
+{
+  "verdict": "fail",
+  "exit_code": 1,
+  "dataset": "sift",
+  "run_dir": "runs/generic/tt_sift_s42/eda",
+  "gate_file": "/workspace/queue/work/wgan-synthetic-20261221T123633Z-9321a7/gates/sift.yaml",
+  "stats_name": "last",
+  "allow_unset": false,
+  "allow_condition_mismatch": false,
+  "statistics": [
+    {
+      "statistic": "lid_median",
+      "value": 10.741201322959213,
+      "band": {
+        "min": 16.0988,
+        "max": 18.5757
+      },
+      "status": "fail",
+      "reason": "10.741201322959213 is below the band minimum 16.0988"
+    },
+    {
+      "statistic": "relative_contrast_median",
+      "value": 3.0963158502631365,
+      "band": {
+        "min": 2.1469,
+        "max": 2.373
+      },
+      "status": "fail",
+      "reason": "3.0963158502631365 is above the band maximum 2.373"
+    },
+    {
+      "statistic": "hubness_skew",
+      "value": 0.9001140927646185,
+      "band": {
+        "min": 1.7503,
+        "max": 2.0549
+      },
+      "status": "fail",
+      "reason": "0.9001140927646185 is below the band minimum 1.7503"
+    },
+    {
+      "statistic": "ivf_gini",
+      "value": 0.24958359374999994,
+      "band": {
+        "min": 0.2796,
+        "max": 0.3283
+      },
+      "status": "fail",
+      "reason": "0.24958359374999994 is below the band minimum 0.2796"
+    }
+  ],
+  "conditions": {
+    "match": true,
+    "mismatched": [],
+    "checks": [
+      {
+        "condition": "n",
+        "summary_key": "ann_measured_rows",
+        "expected": 20000,
+        "actual": 20000,
+        "match": true
+      },
+      {
+        "condition": "k",
+        "summary_key": "ann_measured_k",
+        "expected": 100,
+        "actual": 100,
+        "match": true
+      },
+      {
+        "condition": "nlist",
+        "summary_key": "ann_measured_nlist",
+        "expected": 256,
+        "actual": 256,
+        "match": true
+      }
+    ],
+    "note": "k_hub is not checked: eda_report records no post-clamp actual for the hubness neighbour depth."
+  },
+  "reasons": [
+    "outside band or unusable: lid_median, relative_contrast_median, hubness_skew, ivf_gini"
+  ]
+}

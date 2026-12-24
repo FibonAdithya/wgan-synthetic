@@ -1,0 +1,9 @@
+{
+  "machine": "tig-gpu-vast (GTX 1080, 8 GiB)",
+  "job": "wgan-synthetic-20261221T123629Z-dcd68a",
+  "commit": "04fc303e65a284c502d3d99d5308ffc3e7803aca",
+  "train_start": "2026-12-22T06:33:40Z",
+  "train_end": "2026-12-22T09:54:17Z",
+  "measured": "2026-12-22T09:55:24Z",
+  "copied": "2026-12-24, by tar stream; every file here matches SHA256SUMS, which the job wrote on the box. SHA256SUMS also lists the checkpoints and samples, which are not committed."
+}

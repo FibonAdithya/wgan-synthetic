@@ -337,11 +337,21 @@ def cell_status(res: dict[str, Any], arm: str, family: str, seed: int) -> str:
 
 
 def _png(fig) -> str:
-    buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=150, facecolor="white")
-    import matplotlib.pyplot as plt
+    """The figure as a base64 PNG, reduced to a 128-colour palette.
 
+    The charts are flat colours on white, so the palette costs nothing visible
+    and roughly halves the bytes, which keeps the report under 1 MB.
+    """
+    import matplotlib.pyplot as plt
+    from PIL import Image
+
+    raw = io.BytesIO()
+    fig.savefig(raw, format="png", dpi=110, facecolor="white")
     plt.close(fig)
+    raw.seek(0)
+    image = Image.open(raw).convert("RGB").quantize(colors=128)
+    buf = io.BytesIO()
+    image.save(buf, format="PNG", optimize=True)
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 

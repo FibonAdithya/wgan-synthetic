@@ -1,4 +1,33 @@
 {
+  "seed": 42,
+  "device": "cuda",
+  "data": {
+    "num_train": 237313,
+    "num_holdout": 12490,
+    "descriptor_dim": 256,
+    "dropped_zero_rows": 197
+  },
+  "preprocess_state": {
+    "descriptor_dim": 256,
+    "config": {
+      "center": false,
+      "whiten": false,
+      "l2_normalize": true,
+      "eps": 1e-08,
+      "metric": "angular",
+      "drop_zero_rows": true
+    },
+    "mean": null,
+    "whitening_matrix": null,
+    "dropped_zero_rows": 197
+  },
+  "gpu": {
+    "device": "cuda",
+    "name": "NVIDIA GeForce GTX 1080",
+    "uuid": "25ca7412-d384-bec4-e1e1-09d1119fbe13",
+    "memory_free_bytes": 8385462272,
+    "memory_total_bytes": 8500871168
+  },
   "metrics": [
     {
       "step": 1,
@@ -144,6 +173,7 @@
       "spectrum_reg": 0.0
     }
   ],
+  "resumed_from_step": 0,
   "eval": [
     {
       "mean_l2": 0.7074331045150757,

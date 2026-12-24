@@ -1,0 +1,233 @@
+{
+  "real_path": "data/sift_1m.npy",
+  "synthetic_paths": [
+    "best=runs/generic/t_sift_s42/synthetic_best.npy",
+    "last=runs/generic/t_sift_s42/synthetic_last.npy"
+  ],
+  "preprocess": "l2",
+  "seed": 42,
+  "ann_settings": {
+    "k": 100,
+    "k_hub": 10,
+    "max_rows": 20000,
+    "nlist": 256,
+    "metric": "l2"
+  },
+  "knn_settings": {
+    "k": 5,
+    "max_rows": 20000
+  },
+  "stats": [
+    {
+      "name": "real",
+      "num_vectors": 50000,
+      "dim": 128,
+      "value_mean": 0.05232822149991989,
+      "value_std": 0.07123381644487381,
+      "value_min": 0.0,
+      "value_max": 0.4153096377849579,
+      "exact_zero_fraction": 0.22980328125,
+      "negative_fraction": 0.0,
+      "norm_mean": 1.0,
+      "norm_std": 3.108712220978305e-08,
+      "duplicate_row_fraction": 0.0006199999999999539,
+      "median_pairwise_distance": 1.0995333194732666,
+      "median_5nn_distance": 0.5153149664402008,
+      "effective_rank": 27.99394989013672,
+      "lid_median": 17.738288203443098,
+      "relative_contrast_median": 2.267281670673283,
+      "hubness_skew": 1.8839015220354034,
+      "ivf_gini": 0.30403671874999993,
+      "lid_discarded_queries": 6,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256
+    },
+    {
+      "name": "best",
+      "num_vectors": 50000,
+      "dim": 128,
+      "value_mean": 0.05641321837902069,
+      "value_std": 0.06804446876049042,
+      "value_min": 0.0,
+      "value_max": 0.4485848844051361,
+      "exact_zero_fraction": 0.3586284375,
+      "negative_fraction": 0.0,
+      "norm_mean": 1.0,
+      "norm_std": 2.3029310014521798e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 0.9322102069854736,
+      "median_5nn_distance": 0.38615959882736206,
+      "effective_rank": 13.065876960754395,
+      "lid_median": 15.562866762078517,
+      "relative_contrast_median": 2.709001803073164,
+      "hubness_skew": 1.2592104575290475,
+      "ivf_gini": 0.2109707031250001,
+      "lid_discarded_queries": 0,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256
+    },
+    {
+      "name": "last",
+      "num_vectors": 50000,
+      "dim": 128,
+      "value_mean": 0.052174609154462814,
+      "value_std": 0.07134640961885452,
+      "value_min": 0.0,
+      "value_max": 0.44907867908477783,
+      "exact_zero_fraction": 0.34601984375,
+      "negative_fraction": 0.0,
+      "norm_mean": 1.0,
+      "norm_std": 2.1985954390402185e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.1043083667755127,
+      "median_5nn_distance": 0.47339197993278503,
+      "effective_rank": 27.634187698364258,
+      "lid_median": 13.228104078478452,
+      "relative_contrast_median": 2.738011849436107,
+      "hubness_skew": 1.3537057361277762,
+      "ivf_gini": 0.28324570312499997,
+      "lid_discarded_queries": 0,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256
+    }
+  ],
+  "worst_dimensions": {
+    "best": [
+      {
+        "dim": 80,
+        "wasserstein1": 0.030009236984148945
+      },
+      {
+        "dim": 48,
+        "wasserstein1": 0.0288101108867043
+      },
+      {
+        "dim": 56,
+        "wasserstein1": 0.028594129896704845
+      },
+      {
+        "dim": 55,
+        "wasserstein1": 0.0277859284421855
+      },
+      {
+        "dim": 81,
+        "wasserstein1": 0.027528482328662326
+      },
+      {
+        "dim": 75,
+        "wasserstein1": 0.02563799785333902
+      },
+      {
+        "dim": 45,
+        "wasserstein1": 0.025458482410599864
+      },
+      {
+        "dim": 74,
+        "wasserstein1": 0.025277345601572222
+      },
+      {
+        "dim": 88,
+        "wasserstein1": 0.025208318577522336
+      },
+      {
+        "dim": 46,
+        "wasserstein1": 0.022408934305746073
+      },
+      {
+        "dim": 63,
+        "wasserstein1": 0.02230509387788688
+      },
+      {
+        "dim": 47,
+        "wasserstein1": 0.02137010768486573
+      },
+      {
+        "dim": 76,
+        "wasserstein1": 0.021272959245949297
+      },
+      {
+        "dim": 87,
+        "wasserstein1": 0.02125050828879758
+      },
+      {
+        "dim": 44,
+        "wasserstein1": 0.020900335678447624
+      },
+      {
+        "dim": 23,
+        "wasserstein1": 0.02019354266180496
+      }
+    ],
+    "last": [
+      {
+        "dim": 80,
+        "wasserstein1": 0.00670747854859364
+      },
+      {
+        "dim": 48,
+        "wasserstein1": 0.005252104398718939
+      },
+      {
+        "dim": 56,
+        "wasserstein1": 0.004710615761780218
+      },
+      {
+        "dim": 55,
+        "wasserstein1": 0.006449170672624013
+      },
+      {
+        "dim": 81,
+        "wasserstein1": 0.0036766118188598026
+      },
+      {
+        "dim": 75,
+        "wasserstein1": 0.002682448505590785
+      },
+      {
+        "dim": 45,
+        "wasserstein1": 0.007344083884960878
+      },
+      {
+        "dim": 74,
+        "wasserstein1": 0.004194976094562481
+      },
+      {
+        "dim": 88,
+        "wasserstein1": 0.006432639510497584
+      },
+      {
+        "dim": 46,
+        "wasserstein1": 0.007387770090625603
+      },
+      {
+        "dim": 63,
+        "wasserstein1": 0.004039624621596779
+      },
+      {
+        "dim": 47,
+        "wasserstein1": 0.0017561656981559298
+      },
+      {
+        "dim": 76,
+        "wasserstein1": 0.00392900836295736
+      },
+      {
+        "dim": 87,
+        "wasserstein1": 0.0029536577456694482
+      },
+      {
+        "dim": 44,
+        "wasserstein1": 0.0030589366904491067
+      },
+      {
+        "dim": 23,
+        "wasserstein1": 0.0033518779774752328
+      }
+    ]
+  },
+  "report_html": "runs/generic/t_sift_s42/eda/eda_report.html",
+  "png_files": []
+}

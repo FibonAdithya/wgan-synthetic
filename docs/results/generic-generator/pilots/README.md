@@ -1,4 +1,4 @@
-Recovered on 2026-12-23 from the session transcript, not copied from the box:
-the hash-verified copies were in the session scratchpad, which a reboot cleared.
-pilot.json holds the verdict as the box printed it on 2026-12-21; run_metadata.recovered.json
-holds only the metrics, eval, timing and gpu_peak entries of each run_metadata.json.
+The two pilots' files as the jobs wrote them on tig-gpu-vast on 2026-12-21, copied by tar stream on 2026-12-24
+and checked against sha256sums taken on the box. Between 2026-12-23 and 2026-12-24 this directory held copies
+recovered from the session transcript, because the box refused our key; the recovered pilot.json files were
+byte-identical to these.

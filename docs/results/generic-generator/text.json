@@ -1,160 +1,100 @@
 {
-  "as_of": "Interim report, 24 December 2026, 02:10 UTC. One of the nine GPU runs is measured; the other eight are on a box we cannot reach. Three CPU runs of arm T are in progress.",
+  "as_of": "Report of 24 December 2026. All nine seed-42 runs are measured. Seed 1 is running for the two cells that passed.",
   "summary": [
     "Each family's admitted generator was designed after probing one corpus, so a new corpus needs the same work again. We therefore test whether one generator and one critic, defined once, are admitted by the gates of SIFT, GloVe and NYTimes. We compare three arms on each corpus, all trained for 100,000 steps with one training block: <b>C</b>, the control, is the existing MLP generator with the existing set critic; <b>T</b> replaces the generator with a transformer; <b>TT</b> also replaces the critic with a set transformer.",
-    "<b>This report is interim.</b> We queued the nine seed-42 runs on the GPU box <code>tig-gpu-vast</code> on 21 December and collected the two pilots and the first run that day. On 23 December the box refuses our ssh key, so we cannot read the other eight runs and we do not know whether they finished.",
-    "<b>The control fails on NYTimes.</b> Arm C fails all four NYTimes bands at 100,000 steps, so the existing set critic with a plain MLP generator is not enough there. Its LID stopped rising early: the trainer's evaluation read 36.1 at step 5,000 and 38.4 at step 100,000, against 59.4 for real. Its sample spans too few directions: effective rank 101 against 247 for real.",
-    "<b>Arm T, early readings from CPU runs.</b> While the box is unreachable we train arm T on CPUs with the unchanged configs (NYTimes on the laptop, SIFT and GloVe on <code>tig-adi</code>), and at intervals we measure each run's selected checkpoint at the gate's conditions on the laptop, where real passes all three gates. As of 02:10 UTC: on GloVe the checkpoint at step 4,000 passes LID, contrast and IVF Gini and is below the hubness skew band (its best reading so far is 4 of 4 bands, at step 1,000); on SIFT the checkpoint at step 1,000 passes LID and contrast and is below the hubness skew and IVF Gini bands; on NYTimes the checkpoint at step 8,000 passes contrast and is below the hubness skew and IVF Gini bands and above the LID band (its best reading so far is 3 of 4 bands, at step 6,000). On NYTimes arm T at step 8,000 is closer to every band than arm C after 100,000 steps (LID 59.8 against 39.6, where real reads 56.0). Its hubness skew swings between evaluations, from 1.34 to 3.12 over steps 2,000 to 8,000, so one reading of it says little. On NYTimes the checkpoint saved at step 15,000, which the trainer did not select, passes contrast and hubness skew and is below the LID and IVF Gini bands (LID 40.3).",
-    "<b>What these readings are not.</b> They are early checkpoints of partial runs at one seed. The spec's verdict is defined on the selected checkpoint of the 100,000-step run at seeds 42 and 1, so no arm is admitted on any corpus yet. The CPU runs cannot reach 100,000 steps. GloVe also carries little weight alone, because the MPPCA baseline passes its bands too. Arm TT has only its NYTimes pilot, in which it moved away from real.",
+    "<b>Result at seed 42: the transformer design is not supported.</b> Neither transformer arm passes its gate on any corpus. Arm T passes 1 of 4 bands on NYTimes, none on SIFT and 3 of 4 on GloVe; arm TT passes 2, none and none. The control, arm C, passes all four bands on SIFT and on GloVe, and none on NYTimes.",
+    "<b>What follows under the reading we fixed before the runs.</b> The design would be supported if arm T or TT were admitted on all three corpora, and a cell that fails at seed 42 cannot be admitted, so it is not. The control was added to tell us whether the transformer generator is needed, and on SIFT and GloVe it is not: with the same set critic the plain MLP passes and the transformer fails. On NYTimes no arm passes. Admission needs seeds 42 and 1, so arm C is not admitted yet either; its seed-1 runs on SIFT and GloVe are queued.",
+    "<b>SIFT is the unexpected result.</b> Arm C passes all four SIFT bands at its selected checkpoint and at its last step, with a plain MLP and no regularizer, where the admitted rung <code>v4</code> uses a structured gated generator and two regularizers. Both transformer arms fail all four SIFT bands: their LID falls to about 12 (T) and 10 (TT) within 5,000 steps, against 18.8 for real, and stays there.",
+    "<b>NYTimes.</b> Arm T comes closest, and part of its miss comes from the selection rule. The trainer selected step 5,000, where its own evaluation matched real's LID (59.3 against 59.4). At the gate's conditions that checkpoint reads 61.76, above the band, because the trainer's real and the gate's real differ on this corpus. Its hubness skew and IVF Gini are just below their bands. Arm TT's selected checkpoint has LID and contrast inside and the same two statistics below.",
+    "<b>GloVe.</b> Arm C passes at step 8,000. Arm T misses hubness skew alone at its selected checkpoint (3.10 against a lower bound of 3.46). GloVe carries little weight alone, because 8 of the 18 MPPCA cells of the shallow baselines pass the same bands.",
     "Every number in this report is measured unless it is marked as an estimate or as quoted. The last section gives the source of each."
   ],
   "grid_intro": [
-    "An arm is admitted on a family if its gate-selected checkpoint passes all four bands at seeds 42 and 1. We run seed 1 only for cells that pass at seed 42."
+    "An arm is admitted on a family if its gate-selected checkpoint passes all four bands at seeds 42 and 1. We run seed 1 only for cells that pass at seed 42. No run was flagged for copying: in every run no generated row lies within 0.01 of a training row."
   ],
-  "cell_notes": {
-    "t_nytimes_s42": "run started on the GPU box at 18:41 UTC on 21 December; not collected",
-    "tt_nytimes_s42": "queued on the GPU box; not collected",
-    "c_sift_s42": "queued on the GPU box; not collected",
-    "t_sift_s42": "queued on the GPU box; not collected",
-    "tt_sift_s42": "queued on the GPU box; not collected",
-    "c_glove_s42": "queued on the GPU box; not collected",
-    "t_glove_s42": "queued on the GPU box; not collected",
-    "tt_glove_s42": "queued on the GPU box; not collected"
-  },
   "family_notes": {
     "nytimes": [
-      "We measured arm C on the GPU box at the gate's conditions (20,000 rows, k 100, hub k 10, 256 IVF cells), with real measured in the same job. Real passes all four bands there, so the verdict counts.",
-      "Arm C misses in the same directions as <code>v0</code>, the MLP generator with the per-vector critic: LID, hubness skew and IVF Gini are below their bands and contrast is above. It is closer to the band than <code>v0</code> on LID, contrast and IVF Gini and further from it on hubness skew. The two differ in the critic, in run length (100,000 against 30,000 steps) and in latent size, so we cannot assign the difference to the set critic alone. LID is 13.6 below the band, hubness skew is 0.84 against a lower bound of 2.01, and IVF Gini is about half of real's. Low LID means that the generated set is easier to search than real, and low Gini that its rows are spread more evenly over the IVF cells.",
-      "Arm T is also training on the laptop's CPU, from step 0, because the pilot's checkpoint is on the box. The figure under \"During training\" draws it beside the GPU pilot. The two are separate trainings of the same config and seed."
+      "We measured each arm on the GPU box at the gate's conditions (20,000 rows, k 100, hub k 10, 256 IVF cells), with real measured in the same job. Real passes all four bands there, so the verdicts count. No arm passes.",
+      "Arm C misses in the same directions as <code>v0</code>, the MLP generator with the per-vector critic: LID, hubness skew and IVF Gini are below their bands and contrast is above. It is closer to the band than <code>v0</code> on LID, contrast and IVF Gini and further from it on hubness skew. The two differ in the critic, in run length (100,000 against 30,000 steps) and in latent size, so we cannot assign the difference to the set critic alone.",
+      "Arm T's selected checkpoint is step 5,000. LID is above the band (61.76 against an upper bound of 58.81), contrast is inside, hubness skew is 0.15 below its band and IVF Gini 0.02 below. Arm TT's selected checkpoint is step 81,000: LID and contrast are inside, and hubness skew and IVF Gini are below by about the same amounts. The admitted rung <code>v3</code> passes hubness skew and IVF Gini, so on NYTimes those two statistics are what the transformer arms lack."
     ],
     "sift": [
-      "We hold no GPU result for SIFT. Arm T is training on the CPUs of <code>tig-adi</code> with the unchanged config. The run cannot reach 100,000 steps there, so it is a preview of the first steps."
+      "We measured each arm on the GPU box at the gate's conditions, with real measured in the same job. Real passes all four bands there, so the verdicts count.",
+      "Arm C passes all four bands at its selected checkpoint (step 97,000) and at its last step. Arm T's selected checkpoint is step 1,000, the last evaluation before its statistics moved away from real, and it fails all four bands: LID, hubness skew and IVF Gini are below and contrast is above. Arm TT fails all four in the same directions. Low LID and high contrast mean that both transformer samples are easier to search than real."
     ],
     "glove": [
-      "We hold no GPU result for GloVe. Arm T is training on the CPUs of <code>tig-adi</code> with the unchanged config. The run cannot reach 100,000 steps there, so it is a preview of the first steps."
+      "We measured each arm on the GPU box at the gate's conditions, with real measured in the same job. Real passes all four bands there, so the verdicts count.",
+      "Arm C passes all four bands at its selected checkpoint (step 8,000); its last step fails hubness skew alone (3.32 against a lower bound of 3.46). Arm T's selected checkpoint (step 4,000) fails hubness skew alone (3.10), and its last step fails all four. Arm TT fails all four.",
+      "A GloVe pass says less than a pass on the other two corpora. 8 of the 18 MPPCA cells of the shallow baselines pass the same four bands, and the hubness band is the range of eight real draws, because hubness skew on GloVe swings between draws of the same data."
+    ]
+  },
+  "extra_notes": {
+    "nytimes": [
+      "The same measurement records statistics that carry no band. Arm C's sample has real's median pairwise distance (1.400 against 1.404) and less than half its effective rank (101 against 247), and its nearest neighbours are closer (1.09 against 1.20). The MLP therefore places rows at the right overall spread but in too few directions, which agrees with its low LID. The transformer arms cover more directions (effective rank 179 for T and 215 for TT)."
+    ],
+    "sift": [
+      "Arm C's sample matches real's effective rank (27.7 against 28.0). Arm T's selected sample, from step 1,000, has less than half of it (13.1)."
+    ],
+    "glove": [
+      "Arm C's sample matches real's effective rank (94.2 against 94.6), and arm T's is close (90.9). Arm TT's is 65.5."
+    ]
+  },
+  "spectrum_notes": {
+    "nytimes": [
+      "The share of the variance that the first k principal directions hold, on 50,000 rows each. Real needs 221 directions to hold nine tenths of its variance and arm C needs 77. Arm C's curve bends near 90 directions, and its latent has 128 dimensions. Real is drawn from the cleaned corpus. Each arm's sample is regenerated on the laptop from the copied checkpoint of its selected step; arm C's effective rank there (100.98) agrees with the sample the box measured (101.04)."
     ]
   },
   "trajectory_notes": {
     "nytimes": [
-      "Arm C is the full 100,000-step run. For arm T we hold two separate trainings of the same config and seed: the 3,000-step GPU pilot and the CPU run from step 0. They agree at step 1,000 and differ at step 2,000 (hubness skew 2.42 in the CPU run against 1.23 in the pilot), so early steps vary between trainings of one config. Both read closer to real than arm C on LID, contrast and IVF Gini. Arm TT has its pilot alone, and it moves away from real between steps 1,000 and 3,000: LID falls from 41.0 to 19.0 and IVF Gini from 0.74 to 0.24.",
-      "On the trainer's evaluation arm T's LID peaks at 58.2 at step 8,000 and then falls, to 39.4 at step 16,000. The admitted rung <code>v3</code>, which has the same critic and the same training block, took the same course (the grey line): its LID peaked at 54.4 at step 9,000, read 41.1 at step 16,000 and ended at 13.7 at step 100,000. Arm C, the MLP generator with the same critic, shows no such peak: its LID rises slowly to 38.4. A 100,000-step run of arm T on NYTimes would therefore be judged on a checkpoint from near its peak, as <code>v3</code> is."
+      "Each arm's full run, with the admitted rung <code>v3</code> in grey. Arm C rises slowly and never comes near real. Arm T reaches the trainer's LID target at step 5,000 (59.3 against 59.4), overshoots at step 6,000 (62.8) and drops to 45.7 at step 7,000. It then stays between 27 and 54 and ends at 46.5, so it does not decay steadily the way <code>v3</code> does (13.7 at step 100,000). Arm TT starts badly (LID 17.8 at step 5,000), recovers after step 20,000 and is selected at step 81,000."
+    ],
+    "sift": [
+      "Arm C approaches real over the run on all four statistics (LID 18.6 against 18.8 at the end). Both transformer arms move away from real within the first 5,000 steps and do not come back."
+    ],
+    "glove": [
+      "Arm C stays near real for the whole run (LID between 32 and 38 against 35.0). Arm T is near real up to step 4,000 and then falls, to 22 by step 10,000. Arm TT never comes near."
+    ]
+  },
+  "check_notes": {
+    "nytimes": [
+      "While the GPU box refused our key on 23 December we trained arm T on a CPU as a stand-in, with the unchanged config, and stopped it at step 17,000 when the box answered. At intervals we sampled the run's selected checkpoint (50,000 rows, seed 42) and measured it on the laptop at the gate's conditions, with real beside it. The GPU run above supersedes this run for the verdict. We keep the table because it is the only place where one arm is measured at the gate's conditions at many steps. A row marked \"not selected\" is a checkpoint that the run saves every 5,000 steps, measured the same way with its EMA weights, at a step whose evaluation the trainer did not select. The CPU run and the GPU run are two trainings of one config and seed, and they differ in timing: the CPU run peaks at step 8,000 and the GPU run at step 6,000.",
+      "The laptop's measurement agrees with the GPU box's: real reads the same four numbers on both (55.97, 1.2705, 2.53, 0.7767), and arm C's checkpoint, sampled again here, reads LID 39.56, contrast 1.3358, hubness skew 0.79 and IVF Gini 0.4024 against 39.58, 1.3355, 0.84 and 0.3968 on the box. The two samples of arm C use different latents.",
+      "The trainer selects the checkpoint whose statistics are closest to real in its own evaluation, and that evaluation's real is not the gate's real: the trainer evaluates 12,490 held-out rows of the training file, which keeps its exact duplicates, and the gate measures 20,000 rows of the cleaned file. On LID the two differ in opposite directions. For the same checkpoints of this run the gate's measurement reads between 0.3 below and 1.8 above the trainer's, while real reads 55.97 at the gate's conditions and 59.44 in the trainer's evaluation. The trainer's LID target therefore corresponds to between 59.1 and 61.3 at the gate's conditions, all above the band, which ends at 58.81. Both runs show the consequence. In this run the checkpoint of step 6,000 passes three of the four bands, and the trainer went on to select step 8,000, which passes one. In the GPU run the trainer selected step 5,000, where its own evaluation read 59.3, and that checkpoint reads 61.76 at the gate's conditions. The same comparison on the other two corpora puts the trainer's target inside the band: about 17.5 on SIFT (one checkpoint measured, band 16.10 to 18.58) and 36.1 to 36.5 on GloVe (two checkpoints, band 31.61 to 38.64). The spec fixes the selection rule (<code>select_on: gate</code>) and forbids tuning on the gate, so we report this and change nothing."
+    ],
+    "sift": [
+      "A CPU stand-in run of arm T from 23 December, stopped at step 4,500 when the GPU box answered, with its selected checkpoint measured on the laptop at the gate's conditions. The GPU run above supersedes it for the verdict. At step 1,000 this training passes two bands where the GPU run's checkpoint of the same step passes none, so the first evaluations vary between trainings of one config and seed."
+    ],
+    "glove": [
+      "A CPU stand-in run of arm T from 23 December, stopped at step 4,750 when the GPU box answered, with its selected checkpoint measured on the laptop at the gate's conditions. The GPU run above supersedes it for the verdict. Its checkpoint of step 1,000 passes all four bands, and the trainer then selected step 4,000, which fails hubness skew alone, as the GPU run's selected checkpoint of the same step does."
     ]
   },
   "critic_notes": [
-    "The Wasserstein estimate is the critic's mean score on real rows minus its mean score on generated rows. A critic that leads the generator keeps it positive. In arm C it is negative at three of every four logged steps and never larger than 0.42 in size, and on the fixed evaluation batches the critic scores real rows above generated ones at 19 of the 100 evaluations. Earlier NYTimes runs under the same training block show the same sign pattern (<code>v0</code> and <code>v2c</code>), so we read it as a property of this training block on NYTimes and not as a fault in the new code.",
-    "The critic gap compares the critic's score on training rows with its score on held-out rows, as a share of the difference between real and generated. It is defined only where the critic scores real above generated, so here it is mostly undefined. The direct comparison is clearer: over the run the critic's mean score wanders between -6.2 and 5.5, and at no evaluation do its means on training rows and on held-out rows differ by more than 0.0035. The critic therefore does not tell training rows from held-out rows.",
-    "In the TT pilot the set transformer's attention entropy is 6.21 against a maximum of 6.24, so each row attends almost equally to every row of the batch. For its first 3,000 steps the critic therefore behaves like a mean over the batch."
+    "The Wasserstein estimate is the critic's mean score on real rows minus its mean score on generated rows. A critic that leads the generator keeps it positive. In arm C on SIFT and on GloVe, the two cells that pass, it is positive at almost every logged step. It is also positive at most steps in arm T on SIFT, which fails, so a critic that leads is not enough. On NYTimes it is negative at about three of every four logged steps in arms C and T, as it was in earlier NYTimes runs under the same training block (<code>v0</code> and <code>v2c</code>).",
+    "The critic gap is the difference between the critic's mean scores on training rows and on held-out rows, as a share of the difference between real and generated rows. It is defined only where the critic scores real above generated. On GloVe it grows over arm C's run, from a median of 0.32 over the first 25,000 steps to 0.53 over the last 25,000, so the critic comes to score training rows above held-out rows by about half of the difference it makes between real and generated rows. On SIFT it grows in arm C from about zero to 0.09. In absolute terms the two means never differ by more than 0.0144 in any run. By the spec this readout is reported and decides nothing. The generator copy share, which decides, is zero in every run.",
+    "The set transformer's attention is almost uniform over the batch at the start (entropy 6.21 against a maximum of 6.24 on NYTimes) and less uniform later (down to 4.36), so the critic stops behaving like a mean over the batch as training goes on. Its estimate stays within the bound of 10 that the pilot set, with a largest size of 7.95 on NYTimes at step 7,250."
   ],
   "timing_notes": [
-    "The GPU rates include the evaluation every 1,000 steps. The CPU rates are lower bounds, because they divide the last logged step by the time since training started."
+    "The GPU rates include the evaluation every 1,000 steps. The CPU rates are lower bounds, because they divide the last logged step by the time from the start of training to the last reading."
   ],
   "missing": [
-    "<b>Eight of the nine seed-42 runs.</b> They were queued on <code>tig-gpu-vast</code> behind arm C on NYTimes, in the order T and TT on NYTimes, then C, T and TT on SIFT, then on GloVe. By our estimate from the measured rates the batch would have finished around 13:30 UTC on 23 December. On 23 December the box answers with the host key we know and refuses the key that worked on 21 December. This is an access failure, so it says nothing about the runs. The box has no persistent volume, so if the instance was destroyed the eight runs must be trained again.",
-    "<b>A decision on checkpoint selection.</b> On NYTimes the trainer's selection target for LID lies above the gate's band (see the NYTimes section), so the spec's rule can select a checkpoint that fails the LID band from above while an earlier checkpoint was inside it. Whether to keep the rule, to also measure every saved checkpoint at the gate's conditions, or to align the trainer's evaluation with the gate's in a new round for all three corpora is the owner's decision.",
-    "<b>Seed 1.</b> No cell has passed at seed 42, so no seed-1 run is queued.",
-    "<b>The pilots' checkpoints and full metadata.</b> We copied only the pilots' small files, and a reboot of the laptop cleared the folder that held them. The pilot numbers in this report are recovered from the session transcript, which holds the two verdict files and every logged step and evaluation as the box printed them.",
-    "<b>Index cost.</b> We claim gate verdicts only. A pass would not yet say that a generated set costs an index what the real set costs."
+    "<b>Seed 1.</b> Running for arm C on SIFT (job <code>wgan-synthetic-20261224T022512Z-523d92</code>) and queued behind it for GloVe (<code>wgan-synthetic-20261224T022514Z-e48415</code>). No other cell passed at seed 42, so no other seed-1 run is queued. Until those two are measured, no arm is admitted on any corpus.",
+    "<b>A decision on checkpoint selection.</b> On NYTimes the trainer's selection target for LID lies above the gate's band, so the spec's rule selected a checkpoint of arm T that fails LID from above. Whether to keep the rule, to also measure every saved checkpoint of the finished runs at the gate's conditions (the box still holds them), or to align the trainer's evaluation with the gate's in a new round for all three corpora is the owner's decision.",
+    "<b>When access to the box returned.</b> The runs finished at 12:49 UTC on 23 December. From 15:41 UTC that day our checks of the box were refused, and at 02:23 UTC on 24 December the owner's ordinary login worked. Our half-hourly check offered one key file and bypassed the ssh agent, so it could not see access return through another key, and we do not know when it did. Nothing was lost.",
+    "<b>Index cost.</b> We claim gate verdicts only. A pass does not yet say that a generated set costs an index what the real set costs."
   ],
   "sources_intro": [
     "Measured means that a command run for this work produced the number and its output is in the listed file. Quoted means that the number comes from earlier work and was not measured again here."
   ],
   "sources": [
-    [
-      "Arm C on NYTimes: gate verdicts, real beside them, copy share",
-      "measured",
-      "<code>finished/c_nytimes_s42/gate/*.json</code>, <code>verdicts.tsv</code>, <code>copy_share.json</code>; GPU job <code>wgan-synthetic-20261221T123622Z-22c044</code> at commit <code>04fc303</code>",
-      "21 December 2026, 18:41 UTC"
-    ],
-    [
-      "Arm C on NYTimes: statistics during training, Wasserstein estimate, critic scores, training rate",
-      "measured",
-      "<code>finished/c_nytimes_s42/run_metadata.json</code>, same job",
-      "21 December 2026"
-    ],
-    [
-      "Variance spectrum of real and of arm C on NYTimes; directions that hold nine tenths of the variance",
-      "measured, on the laptop",
-      "<code>spectrum/nytimes.json</code>, from <code>scripts/generic_report.py spectrum</code> on 50,000 rows of <code>nytimes_250k_l2_clean.npy</code> (seed 42) and 50,000 rows sampled from the copied <code>best_generator.pt</code> (seed 42)",
-      "23 December 2026"
-    ],
-    [
-      "Pilots of arms T and TT on NYTimes: verdicts, statistics at steps 1,000 to 3,000, attention entropy, training rate",
-      "measured on the box; recovered from the session transcript",
-      "<code>pilots/*/pilot.json</code>, <code>pilots/*/run_metadata.recovered.json</code>; GPU jobs <code>wgan-synthetic-20261221T123618Z-7e28c8</code> and <code>wgan-synthetic-20261221T123620Z-e615e3</code>",
-      "21 December 2026, 15:04 to 15:26 UTC"
-    ],
-    [
-      "The CPU runs' selected checkpoints at the gate's conditions; arm C's checkpoint measured again on the laptop",
-      "measured, on the laptop",
-      "<code>cpu-preview/*/gate_checks.json</code>: <code>eda_report</code> and <code>check_gate</code> on 50,000 rows sampled with seed 42 from a copy of <code>best_generator.pt</code>. Arm C's laptop numbers: the same commands on the copied checkpoint (main checkout, <code>runs/generic/laptop-measure/</code>, not committed)",
-      "23 December 2026, from 17:22 UTC"
-    ],
-    [
-      "Arm T on NYTimes during training, on the laptop's CPU",
-      "measured, on CPU, and not the spec's run length",
-      "<code>cpu-preview/t_nytimes_s42/history.json</code>, parsed from the run's log; the working tree at <code>7becb87</code>, whose training code is that of <code>04fc303</code>; 8 threads",
-      "23 December 2026, from 16:18 UTC"
-    ],
-    [
-      "Arm T on SIFT and GloVe during training",
-      "measured, on CPU, and not the spec's run length",
-      "<code>cpu-preview/*/history.json</code>, parsed from the job logs; <code>tig-adi</code> jobs <code>wgan-synthetic-20261223T155602Z-d8ff93</code> and <code>wgan-synthetic-20261223T155604Z-0ccd89</code>, 4 threads each",
-      "23 December 2026, from 15:56 UTC"
-    ],
-    [
-      "The bands",
-      "definitions",
-      "<code>gates/nytimes.yaml</code>, as copied into each <code>gate/*.json</code> by <code>check_gate</code>",
-      "set 17 September 2026"
-    ],
-    [
-      "The admitted rung v3's evaluations during training (the grey line)",
-      "quoted",
-      "<code>reference_runs.json</code>, copied unchanged from <code>docs/results/nytimes-v3/run_metadata.json</code> and <code>docs/results/nytimes-v3-seed42-100k/run_metadata.json</code>",
-      "runs of September 2026; not measured here"
-    ],
-    [
-      "The admitted rung v3 and v0 on NYTimes",
-      "quoted",
-      "the band comments in <code>gates/nytimes.yaml</code>",
-      "not measured here"
-    ],
-    [
-      "MPPCA ranges on NYTimes",
-      "quoted",
-      "<code>docs/results/shallow-baselines/README.md</code> on branch <code>shallow-baselines</code>",
-      "measured there on 18 December 2026"
-    ],
-    [
-      "The batch's expected finish, 13:30 UTC on 23 December",
-      "estimate",
-      "from the measured NYTimes rates of the three arms; the SIFT and GloVe rates were never measured",
-      "made 21 December 2026"
-    ]
-  ],
-  "extra_notes": {
-    "nytimes": [
-      "The same measurement records statistics that carry no band. Arm C's sample has real's median pairwise distance (1.400 against 1.404) and less than half its effective rank (101 against 247), and its nearest neighbours are closer (1.09 against 1.20). The generator therefore places rows at the right overall spread but in too few directions, which agrees with its low LID."
-    ]
-  },
-  "spectrum_notes": {
-    "nytimes": [
-      "The share of the variance that the first k principal directions hold, on 50,000 rows each. Real needs 221 directions to hold nine tenths of its variance and arm C needs 77. Arm C's curve bends near 90 directions, and its latent has 128 dimensions. Real is drawn from the cleaned corpus; arm C's sample is regenerated on the laptop from the copied checkpoint, and its effective rank (100.98) agrees with the sample the box measured (101.04).",
-      "The third curve is arm T's CPU run, sampled from the latest checkpoint we measured, at the step named in the legend. It is a partial run, so the curve shows where the run stands and not where it ends."
-    ]
-  },
-  "check_notes": {
-    "nytimes": [
-      "The trainer's evaluation is not at the gate's conditions. We therefore also take the CPU run's selected checkpoint at intervals, sample 50,000 rows from it with seed 42, and measure them on the laptop at the gate's conditions, with real measured beside them. This is a partial run measured early, so it is a progress reading and not the spec's verdict, which is defined on the selected checkpoint of the 100,000-step run. A row marked \"not selected\" is a checkpoint that the run saves every 5,000 steps, measured the same way with its EMA weights, at a step whose evaluation the trainer did not select.",
-      "The laptop's measurement agrees with the GPU box's: real reads the same four numbers on both (55.97, 1.2705, 2.53, 0.7767), and arm C's checkpoint, sampled again here, reads LID 39.56, contrast 1.3358, hubness skew 0.79 and IVF Gini 0.4024 against 39.58, 1.3355, 0.84 and 0.3968 on the box. The two samples of arm C use different latents.",
-      "The trainer selects the checkpoint whose statistics are closest to real in its own evaluation, and that evaluation's real is not the gate's real: the trainer evaluates 12,490 held-out rows of the training file, which keeps its exact duplicates, and the gate measures 20,000 rows of the cleaned file. On LID the two differ in opposite directions. For the same checkpoints the gate's measurement reads between 0.3 below and 1.8 above the trainer's, while real reads 55.97 at the gate's conditions and 59.44 in the trainer's evaluation. The trainer's LID target therefore corresponds to between 59.1 and 61.3 at the gate's conditions, all above the band, which ends at 58.81. At step 8,000 the selected checkpoint reads 58.21 in the trainer's evaluation, below its target, and 59.82 at the gate's conditions, above the band. A run that keeps following the trainer's target can therefore end with a selected checkpoint above the LID band even though an earlier checkpoint was inside it. The spec fixes the selection rule (<code>select_on: gate</code>) and forbids tuning on the gate, so we report this and change nothing. The same comparison on the other two corpora: on SIFT the trainer's target corresponds to 17.5 (1 checkpoint measured), inside the band of 16.10 to 18.58; on GloVe the trainer's target corresponds to 36.1 to 36.5 (2 checkpoints measured), inside the band of 31.61 to 38.64."
-    ],
-    "sift": [
-      "The trainer's evaluation is not at the gate's conditions. We therefore also take the CPU run's selected checkpoint at intervals, sample 50,000 rows from it with seed 42, and measure them on the laptop at the gate's conditions, with real measured beside them. This is a partial run measured early, so it is a progress reading and not the spec's verdict, which is defined on the selected checkpoint of the 100,000-step run. A row marked \"not selected\" is a checkpoint that the run saves every 5,000 steps, measured the same way with its EMA weights, at a step whose evaluation the trainer did not select."
-    ],
-    "glove": [
-      "The trainer's evaluation is not at the gate's conditions. We therefore also take the CPU run's selected checkpoint at intervals, sample 50,000 rows from it with seed 42, and measure them on the laptop at the gate's conditions, with real measured beside them. This is a partial run measured early, so it is a progress reading and not the spec's verdict, which is defined on the selected checkpoint of the 100,000-step run. A row marked \"not selected\" is a checkpoint that the run saves every 5,000 steps, measured the same way with its EMA weights, at a step whose evaluation the trainer did not select.",
-      "A pass here says less than on the other two corpora: 8 of the 18 MPPCA cells of the shallow baselines pass the same four bands. LID sits 0.36 below the band's upper bound at step 1,000."
-    ]
-  }
+    ["The nine seed-42 runs: gate verdicts with real beside them, copy shares, effective rank and neighbour distances", "measured", "<code>finished/&lt;run&gt;/gate/*.json</code>, <code>verdicts.tsv</code>, <code>copy_share.json</code>, <code>eda/summary.json</code>; GPU jobs on <code>tig-gpu-vast</code> at commit <code>04fc303</code>, named in each <code>provenance.json</code>", "21 to 23 December 2026"],
+    ["The nine runs: statistics during training, Wasserstein estimate, critic scores, attention entropy, training rate", "measured", "<code>finished/&lt;run&gt;/run_metadata.json</code>, same jobs", "21 to 23 December 2026"],
+    ["Pilots of arms T and TT on NYTimes", "measured", "<code>pilots/*/pilot.json</code>, <code>pilots/*/run_metadata.json</code>; GPU jobs <code>wgan-synthetic-20261221T123618Z-7e28c8</code> and <code>wgan-synthetic-20261221T123620Z-e615e3</code>", "21 December 2026"],
+    ["Variance spectrum of real and of each arm's selected sample on NYTimes", "measured, on the laptop", "<code>spectrum/nytimes.json</code>, from <code>scripts/generic_report.py spectrum</code> on 50,000 rows of <code>nytimes_250k_l2_clean.npy</code> (seed 42) and 50,000 rows sampled from each copied <code>best_generator.pt</code> (seed 42)", "23 and 24 December 2026"],
+    ["The CPU stand-in runs of arm T: statistics during training, and their checkpoints at the gate's conditions", "measured, on CPU; partial runs, superseded by the GPU runs", "<code>cpu-preview/*/history.json</code> and <code>cpu-preview/*/gate_checks.json</code>; NYTimes on the laptop (8 threads), SIFT and GloVe on <code>tig-adi</code> (jobs <code>wgan-synthetic-20261223T155602Z-d8ff93</code> and <code>wgan-synthetic-20261223T155604Z-0ccd89</code>); measured on the laptop with <code>eda_report</code> and <code>check_gate</code>", "23 and 24 December 2026"],
+    ["Arm C's checkpoint measured again on the laptop", "measured, on the laptop", "the same commands on the copied <code>best_generator.pt</code>; main checkout, <code>runs/generic/laptop-measure/c_nytimes_s42/</code>, not committed", "23 December 2026"],
+    ["The bands", "definitions", "<code>gates/nytimes.yaml</code>, <code>gates/sift.yaml</code>, <code>gates/glove.yaml</code>, as copied into each <code>gate/*.json</code> by <code>check_gate</code>", "set 17 September 2026"],
+    ["The admitted rungs and v0: the four statistics", "quoted", "the band comments in the three gate files", "not measured here"],
+    ["The admitted rung v3's evaluations during training (the grey line)", "quoted", "<code>reference_runs.json</code>, copied unchanged from <code>docs/results/nytimes-v3/run_metadata.json</code> and <code>docs/results/nytimes-v3-seed42-100k/run_metadata.json</code>", "runs of September 2026; not measured here"],
+    ["MPPCA ranges and the count of passing GloVe cells", "quoted", "<code>docs/results/shallow-baselines/README.md</code> on branch <code>shallow-baselines</code>", "measured there on 18 December 2026"]
+  ]
 }

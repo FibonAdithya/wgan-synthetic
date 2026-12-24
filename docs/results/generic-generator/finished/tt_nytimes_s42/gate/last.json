@@ -1,0 +1,82 @@
+{
+  "verdict": "fail",
+  "exit_code": 1,
+  "dataset": "nytimes",
+  "run_dir": "runs/generic/tt_nytimes_s42/eda",
+  "gate_file": "/workspace/queue/work/wgan-synthetic-20261221T123627Z-e5e633/gates/nytimes.yaml",
+  "stats_name": "last",
+  "allow_unset": false,
+  "allow_condition_mismatch": false,
+  "statistics": [
+    {
+      "statistic": "lid_median",
+      "value": 49.271593143423175,
+      "band": {
+        "min": 53.2123,
+        "max": 58.8137
+      },
+      "status": "fail",
+      "reason": "49.271593143423175 is below the band minimum 53.2123"
+    },
+    {
+      "statistic": "relative_contrast_median",
+      "value": 1.2460410173344825,
+      "band": {
+        "min": 1.206,
+        "max": 1.333
+      },
+      "status": "pass"
+    },
+    {
+      "statistic": "hubness_skew",
+      "value": 1.7149751016842878,
+      "band": {
+        "min": 2.0057,
+        "max": 3.5101
+      },
+      "status": "fail",
+      "reason": "1.7149751016842878 is below the band minimum 2.0057"
+    },
+    {
+      "statistic": "ivf_gini",
+      "value": 0.6725832031250001,
+      "band": {
+        "min": 0.7602,
+        "max": 0.8403
+      },
+      "status": "fail",
+      "reason": "0.6725832031250001 is below the band minimum 0.7602"
+    }
+  ],
+  "conditions": {
+    "match": true,
+    "mismatched": [],
+    "checks": [
+      {
+        "condition": "n",
+        "summary_key": "ann_measured_rows",
+        "expected": 20000,
+        "actual": 20000,
+        "match": true
+      },
+      {
+        "condition": "k",
+        "summary_key": "ann_measured_k",
+        "expected": 100,
+        "actual": 100,
+        "match": true
+      },
+      {
+        "condition": "nlist",
+        "summary_key": "ann_measured_nlist",
+        "expected": 256,
+        "actual": 256,
+        "match": true
+      }
+    ],
+    "note": "k_hub is not checked: eda_report records no post-clamp actual for the hubness neighbour depth."
+  },
+  "reasons": [
+    "outside band or unusable: lid_median, hubness_skew, ivf_gini"
+  ]
+}

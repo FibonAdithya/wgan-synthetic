@@ -598,3 +598,109 @@ def test_preview_gate_table_lists_each_measured_step(tmp_path: Path) -> None:
     # A run with no check, and a family with no run, give no table.
     assert report.preview_gate_table(res, "sift") == ""
     assert report.preview_gate_table(res, "glove") == ""
+
+
+# ------------------------------------------------------------------ seeds and rounds
+
+
+def test_run_label_and_order_tell_the_seeds_apart() -> None:
+    assert report.run_label("c_sift_s42") == "arm C"
+    assert report.run_label("tt_glove_s1") == "arm TT, seed 1"
+    names = ["tt_sift_s42", "c_sift_s1", "t_sift_s42", "c_sift_s42"]
+    assert sorted(names, key=report.run_order) == [
+        "c_sift_s42",
+        "c_sift_s1",
+        "t_sift_s42",
+        "tt_sift_s42",
+    ]
+
+
+def test_admission_needs_both_seeds(tmp_path: Path) -> None:
+    """The reading fixed before the runs: admitted means all bands at seeds 42
+    and 1; a pass at one seed is seed-dependent; a flagged run does not count."""
+    write_run(tmp_path, "c_sift_s42", INSIDE)
+    write_run(tmp_path, "c_sift_s1", INSIDE)
+    write_run(tmp_path, "c_glove_s42", INSIDE)
+    write_run(tmp_path, "c_glove_s1", ONE_OUT)
+    write_run(tmp_path, "t_glove_s42", ONE_OUT)
+    write_run(tmp_path, "t_sift_s42", INSIDE)
+    write_run(tmp_path, "tt_sift_s42", INSIDE)
+    write_run(tmp_path, "tt_sift_s1", INSIDE, flagged=True)
+    write_run(tmp_path, "tt_glove_s42", INSIDE, real=ONE_OUT)
+    write_run(tmp_path, "tt_glove_s1", INSIDE)
+    notes = {"cell_notes": {"t_sift_s1": "queued"}}
+    (tmp_path / "text.json").write_text(json.dumps(notes), encoding="utf-8")
+    res = report.load_results(tmp_path)
+
+    assert report.passes(res, "c", "sift", 42) is True
+    assert report.passes(res, "c", "glove", 1) is False
+    assert report.passes(res, "tt", "sift", 1) is False  # flagged for copying
+    assert report.passes(res, "tt", "glove", 42) is False  # real fails there
+    assert report.passes(res, "c", "nytimes", 42) is None
+
+    assert report.admission(res, "c", "sift") == "admitted"
+    assert report.admission(res, "c", "glove") == "seed-dependent: passes at one seed"
+    assert report.admission(res, "t", "glove") == "not admitted"  # seed 42 settles it
+    assert report.admission(res, "t", "sift") is None  # seed 1 still to come
+    assert report.admission(res, "tt", "sift") == "seed-dependent: passes at one seed"
+    assert report.admission(res, "c", "nytimes") is None
+
+    assert report.cell_summary(res, "c", "sift") == (
+        "seed 42: passes all 4 bands<br>seed 1: passes all 4 bands<br><b>admitted</b>"
+    )
+    assert report.cell_summary(res, "t", "sift") == (
+        "seed 42: passes all 4 bands<br>seed 1: queued"
+    )
+    # A cell with nothing at seed 1 keeps its one line.
+    assert report.cell_summary(res, "t", "glove") == "fails: 3 of 4 bands pass"
+    table = report.verdict_table(
+        "sift", {n: res["runs"][n] for n in ("c_sift_s42", "c_sift_s1")}, {}
+    )
+    assert "<th>arm C, selected (step 2,000)</th>" in table
+    assert "<th>arm C, seed 1, selected (step 2,000)</th>" in table
+
+
+def test_round_2_is_shown_beside_round_1(tmp_path: Path) -> None:
+    write_run(tmp_path, "t_nytimes_s42", ONE_OUT)
+    write_run(tmp_path / "round2", "t_nytimes_s42", INSIDE)
+    write_pilot(tmp_path / "round2", "pilot_t_nytimes_s42")
+    text = {
+        "family_notes": {"nytimes": ["Round one note."]},
+        "round2": {
+            "grid_intro": ["Round two intro."],
+            "family_notes": {"nytimes": ["Round two note."]},
+            "trajectory_caption": "Measured at the gate's conditions.",
+        },
+    }
+    (tmp_path / "text.json").write_text(json.dumps(text), encoding="utf-8")
+    refs = {"nytimes": {"admitted rung": {"values": INSIDE, "source": "gates"}}}
+    (tmp_path / "references.json").write_text(json.dumps(refs), encoding="utf-8")
+    out = tmp_path / "report.html"
+    report.main(["render", "--results", str(tmp_path), "--out", str(out)])
+    page = out.read_text(encoding="utf-8")
+
+    res = report.load_results(tmp_path)
+    assert report.cell_status(res, "t", "nytimes", 42) == "fails: 3 of 4 bands pass"
+    assert report.cell_status(res["round2"], "t", "nytimes", 42) == "passes all 4 bands"
+    # Both grids, in order, and each round's own prose and sections.
+    assert page.index("<h3>Round 1</h3>") < page.index("fails: 3 of 4 bands pass")
+    assert page.index("fails: 3 of 4 bands pass") < page.index("<h3>Round 2</h3>")
+    assert page.index("<h3>Round 2</h3>") < page.index("Round two intro.")
+    assert page.index("Round two intro.") < page.index("passes all 4 bands")
+    assert page.index("Round one note.") < page.index("<h3>Gate verdicts</h3>")
+    assert page.index("<h3>Gate verdicts</h3>") < page.index("Round two note.")
+    assert page.index("Round two note.") < page.index("<h3>Round 2: Gate verdicts</h3>")
+    assert "Measured at the gate&#x27;s conditions." in page
+    assert "admitted rung" in page.split("<h3>Round 2: Gate verdicts</h3>")[1]
+    assert "<td>round 2: t_nytimes_s42</td>" in page
+    # Per round: band figure, training figure, critic figure.
+    assert len(re.findall(r'src="data:image/png;base64,', page)) == 6
+
+
+def test_one_round_alone_has_no_round_headings(tmp_path: Path) -> None:
+    write_run(tmp_path, "c_sift_s42", INSIDE)
+    out = tmp_path / "report.html"
+    report.main(["render", "--results", str(tmp_path), "--out", str(out)])
+    page = out.read_text(encoding="utf-8")
+    assert "Round 1" not in page and "Round 2" not in page
+    assert "<h2>The nine cells</h2>" in page

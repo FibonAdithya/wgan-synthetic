@@ -31,6 +31,8 @@ Layout of --results:
     spectrum/<family>.json  from the `spectrum` step
     text.json            the prose that depends on the day: as_of, summary,
                          cell_notes, missing, sources
+    round2/              the same layout for round 2 (finished/, pilots/);
+                         its prose is under "round2" in text.json
     reference_runs.json  per family, the evaluation history of an earlier
                          run, drawn in grey beside the arms
     references.json      per family and statistic, values quoted from other
@@ -273,6 +275,9 @@ def load_results(root: Path) -> dict[str, Any]:
                 if (d / "gate_checks.json").exists()
                 else [],
             }
+    if (root / "round2").is_dir():
+        second = load_results(root / "round2")
+        res["round2"] = second
     res["reference_runs"] = (
         _load_json(root / "reference_runs.json")
         if (root / "reference_runs.json").exists()
@@ -289,7 +294,25 @@ def load_results(root: Path) -> dict[str, Any]:
         if (root / "references.json").exists()
         else {}
     )
+    if "round2" in res:
+        # Round 2 shares the quoted values and takes its prose from "round2".
+        res["round2"]["references"] = res["references"]
+        res["round2"]["reference_runs"] = res["reference_runs"]
+        res["round2"]["text"] = res["text"].get("round2", {})
     return res
+
+
+def run_label(name: str) -> str:
+    """'arm C' for the seed-42 run of a cell, 'arm C, seed 1' for another seed."""
+    info = parse_name(name)
+    label = f"arm {info['arm'].upper()}"
+    return label if info["seed"] == 42 else f"{label}, seed {info['seed']}"
+
+
+def run_order(name: str) -> tuple[int, int]:
+    """Arms in the order C, T, TT; within an arm, seed 42 first."""
+    info = parse_name(name)
+    return ARMS.index(info["arm"]), 0 if info["seed"] == 42 else info["seed"]
 
 
 def bands_passed(run: dict[str, Any], label: str = "best") -> tuple[int, int] | None:
@@ -565,10 +588,10 @@ def band_figure(
             arm = parse_name(name)["arm"]
             value = gate_values(run["gate"]["best"])[key]["value"]
             if value is not None:
-                legend[f"arm {arm.upper()}"] = ax.plot(
+                legend[run_label(name)] = ax.plot(
                     [value],
                     [0],
-                    marker="o",
+                    marker="o" if parse_name(name)["seed"] == 42 else "^",
                     markersize=9,
                     color=ARM_COLOR[arm],
                     markeredgecolor="white",
@@ -652,7 +675,7 @@ def critic_figure(runs: dict[str, dict[str, Any]]) -> str:
         ax.axhline(0, color=AXIS, linewidth=1)
         ax.plot(steps, values, color=ARM_COLOR[info["arm"]], linewidth=1.2)
         ax.set_title(
-            f"{FAMILY_TITLE[info['family']]}, arm {info['arm'].upper()}",
+            f"{FAMILY_TITLE[info['family']]}, {run_label(name)}",
             fontsize=10,
             color=INK,
             loc="left",
@@ -686,12 +709,57 @@ def _verdict_word(where: str, status: str) -> str:
     return f'<span class="fail">&#10007; {html.escape(where)} the band</span>'
 
 
-def grid_table(res: dict[str, Any], seed: int = 42) -> str:
+def passes(res: dict[str, Any], arm: str, family: str, seed: int) -> bool | None:
+    """Whether a cell's run passes its gate: all bands, real passing, not flagged.
+
+    None when the run is not here or was not measured.
+    """
+    run = res["runs"].get(f"{arm}_{family}_s{seed}")
+    if run is None or bands_passed(run) is None:
+        return None
+    best, real = bands_passed(run), bands_passed(run, "real")
+    flagged = bool(run["copy"] and run["copy"].get("best", {}).get("flagged"))
+    real_ok = real is not None and real[0] == real[1]
+    return best[0] == best[1] and real_ok and not flagged
+
+
+def admission(res: dict[str, Any], arm: str, family: str) -> str | None:
+    """The reading fixed before the runs, once both seeds are measured.
+
+    Admitted means the selected checkpoint passes at seeds 42 and 1. A pass at
+    one seed is seed-dependent. None while either seed is unmeasured, unless
+    seed 42 failed, which already settles it.
+    """
+    first, second = passes(res, arm, family, 42), passes(res, arm, family, 1)
+    if first is False and second is None:
+        return "not admitted"
+    if first is None or second is None:
+        return None
+    if first and second:
+        return "admitted"
+    return "seed-dependent: passes at one seed" if first or second else "not admitted"
+
+
+def cell_summary(res: dict[str, Any], arm: str, family: str) -> str:
+    """A grid cell: seed 42, seed 1 where we hold or expect it, and the reading."""
+    notes = res["text"].get("cell_notes", {})
+    second = f"{arm}_{family}_s1"
+    if second not in res["runs"] and second not in notes:
+        return html.escape(cell_status(res, arm, family, 42))
+    lines = [f"seed {seed}: {cell_status(res, arm, family, seed)}" for seed in (42, 1)]
+    verdict = admission(res, arm, family)
+    if verdict is not None and passes(res, arm, family, 1) is not None:
+        lines.append(f"<b>{html.escape(verdict)}</b>")
+        return "<br>".join([html.escape(x) for x in lines[:2]] + lines[2:])
+    return "<br>".join(html.escape(x) for x in lines)
+
+
+def grid_table(res: dict[str, Any]) -> str:
     rows = []
     for arm in ARMS:
         rows.append(
             [html.escape(ARM_TITLE[arm])]
-            + [html.escape(cell_status(res, arm, fam, seed)) for fam in FAMILIES]
+            + [cell_summary(res, arm, fam) for fam in FAMILIES]
         )
     return _table(["arm"] + [FAMILY_TITLE[f] for f in FAMILIES], rows)
 
@@ -702,9 +770,10 @@ def verdict_table(
     """Statistic by statistic: band, real, each measured arm, the quoted references."""
     header = ["statistic", "band", "real"]
     for name, run in runs.items():
-        arm = parse_name(name)["arm"].upper()
         step = (run["copy"] or {}).get("best", {}).get("step")
-        header.append(f"arm {arm}, selected" + (f" (step {step:,})" if step else ""))
+        header.append(
+            f"{run_label(name)}, selected" + (f" (step {step:,})" if step else "")
+        )
     header += [html.escape(k) for k in refs]
     rows = []
     any_run = next(iter(runs.values()))
@@ -734,21 +803,21 @@ def last_step_note(runs: dict[str, dict[str, Any]]) -> str:
     """How the last step's sample compares with the selected one, per run."""
     notes = []
     for name, run in runs.items():
-        arm = parse_name(name)["arm"].upper()
+        who = run_label(name).replace("arm", "Arm", 1)
         best, last = run["gate"].get("best"), run["gate"].get("last")
         if best is None or last is None:
-            notes.append(f"Arm {arm}: the last step was not measured.")
+            notes.append(f"{who}: the last step was not measured.")
             continue
         b, la = gate_values(best), gate_values(last)
         if all(b[k]["value"] == la[k]["value"] for k, _t, _f in STATS):
             notes.append(
-                f"Arm {arm}: the selected checkpoint is the last step, so the two samples are the same."
+                f"{who}: the selected checkpoint is the last step, so the two samples are the same."
             )
         else:
             passed = sum(1 for r in la.values() if r["status"] == "pass")
             values = ", ".join(f"{t} {_fmt(la[k]['value'], f)}" for k, t, f in STATS)
             notes.append(
-                f"Arm {arm}, last step: {passed} of {len(la)} bands pass ({values})."
+                f"{who}, last step: {passed} of {len(la)} bands pass ({values})."
             )
     return "<p>" + " ".join(html.escape(n) for n in notes) + "</p>"
 
@@ -761,9 +830,7 @@ def extra_table(runs: dict[str, dict[str, Any]]) -> str:
     if not with_eda:
         return ""
     real = next(iter(with_eda.values()))["eda"]["real"]
-    header = ["statistic", "real"] + [
-        f"arm {parse_name(n)['arm'].upper()}, selected" for n in with_eda
-    ]
+    header = ["statistic", "real"] + [f"{run_label(n)}, selected" for n in with_eda]
     rows = []
     for key, title, fmt in EXTRA_STATS:
         if key not in real:
@@ -963,8 +1030,109 @@ code { background: #efefef; padding: 1px 4px; border-radius: 3px; font-size: 0.8
 """
 
 
+def family_parts(res: dict[str, Any], family: str, prefix: str = "") -> list[str]:
+    """One round's sections for a family: verdicts, figures, copy share, training."""
+    text = res["text"]
+    runs = {
+        n: res["runs"][n]
+        for n in sorted(res["runs"], key=run_order)
+        if parse_name(n)["family"] == family and res["runs"][n]["gate"].get("best")
+    }
+    series = family_series(res, family)
+    parts = [f"<p>{p}</p>" for p in text.get("family_notes", {}).get(family, [])]
+    refs = res["references"].get(family, {})
+    title = FAMILY_TITLE[family]
+    if runs:
+        parts.append(f"<h3>{prefix}Gate verdicts</h3>")
+        parts.append(verdict_table(family, runs, refs))
+        parts.append(last_step_note(runs))
+        notes_ref = [
+            f"<li>{html.escape(k)}: {html.escape(v.get('source', ''))}</li>"
+            for k, v in refs.items()
+        ]
+        if notes_ref:
+            parts.append(
+                '<p class="cap">Quoted, not measured here:</p><ul class="cap">'
+                + "".join(notes_ref)
+                + "</ul>"
+            )
+        parts.append(
+            _img(
+                band_figure(family, runs, refs),
+                f"{title}: {prefix}each statistic against its band",
+            )
+        )
+        parts.append(
+            '<p class="cap">Each statistic on its own scale. The shaded span is the band.</p>'
+        )
+        extra = extra_table(runs)
+        if extra:
+            parts.append(f"<h3>{prefix}Other statistics of the same samples</h3>")
+            parts += [
+                f"<p>{p}</p>" for p in text.get("extra_notes", {}).get(family, [])
+            ]
+            parts.append(extra)
+        if family in res["spectrum"]:
+            parts.append(
+                _img(
+                    spectrum_figure(res["spectrum"][family]),
+                    f"{title}: {prefix}variance held by the first principal directions",
+                )
+            )
+            parts += [
+                f'<p class="cap">{p}</p>'
+                for p in text.get("spectrum_notes", {}).get(family, [])
+            ]
+        copy = copy_table(runs)
+        if copy:
+            parts.append(f"<h3>{prefix}Copy share</h3>")
+            parts.append(copy)
+    if series:
+        parts.append(f"<h3>{prefix}During training</h3>")
+        parts += [
+            f"<p>{p}</p>" for p in text.get("trajectory_notes", {}).get(family, [])
+        ]
+        parts.append(
+            _img(
+                trajectory_figure(family, series),
+                f"{title}: {prefix}the four statistics during training",
+            )
+        )
+        parts.append(
+            '<p class="cap">'
+            + html.escape(
+                text.get(
+                    "trajectory_caption",
+                    "The trainer's own evaluation every 1,000 steps, on EMA weights, against held-out real rows. "
+                    "These are not the gate's conditions, so the bands do not apply to this figure.",
+                )
+            )
+            + "</p>"
+        )
+    checks = preview_gate_table(res, family)
+    if checks:
+        parts.append(
+            f"<h3>{prefix}The CPU run's selected checkpoint at the gate's conditions</h3>"
+        )
+        parts += [f"<p>{p}</p>" for p in text.get("check_notes", {}).get(family, [])]
+        parts.append(checks)
+    return parts
+
+
+CRITIC_HEADER = [
+    "run",
+    "kind",
+    "last logged step",
+    "logged steps with a negative estimate",
+    "largest |estimate|",
+    "evaluations where the critic scores real above generated",
+    "attention entropy at the last evaluation",
+]
+
+
 def render(res: dict[str, Any]) -> str:
     text = res["text"]
+    second = res.get("round2")
     parts = [
         "<!DOCTYPE html>",
         '<html lang="en"><head><meta charset="utf-8">',
@@ -976,124 +1144,56 @@ def render(res: dict[str, Any]) -> str:
     ]
     parts += [f"<p>{p}</p>" for p in text.get("summary", [])]
 
-    parts.append("<h2>The nine cells at seed 42</h2>")
+    parts.append("<h2>The nine cells</h2>")
     parts += [f"<p>{p}</p>" for p in text.get("grid_intro", [])]
+    if second is not None:
+        parts.append("<h3>Round 1</h3>")
     parts.append(grid_table(res))
+    if second is not None:
+        parts.append("<h3>Round 2</h3>")
+        parts += [f"<p>{p}</p>" for p in second["text"].get("grid_intro", [])]
+        parts.append(grid_table(second))
 
     for family in FAMILIES:
-        runs = {
-            n: r
-            for n, r in res["runs"].items()
-            if parse_name(n)["family"] == family and r["gate"].get("best")
-        }
-        series = family_series(res, family)
-        notes = text.get("family_notes", {}).get(family, [])
-        if not runs and not series and not notes:
+        first_parts = family_parts(res, family)
+        second_parts = (
+            family_parts(second, family, "Round 2: ") if second is not None else []
+        )
+        if not first_parts and not second_parts:
             continue
         parts.append(f"<h2>{FAMILY_TITLE[family]}</h2>")
-        parts += [f"<p>{p}</p>" for p in notes]
-        refs = res["references"].get(family, {})
-        if runs:
-            parts.append("<h3>Gate verdicts</h3>")
-            parts.append(verdict_table(family, runs, refs))
-            parts.append(last_step_note(runs))
-            notes_ref = [
-                f"<li>{html.escape(k)}: {html.escape(v.get('source', ''))}</li>"
-                for k, v in refs.items()
-            ]
-            if notes_ref:
-                parts.append(
-                    '<p class="cap">Quoted, not measured here:</p><ul class="cap">'
-                    + "".join(notes_ref)
-                    + "</ul>"
-                )
-            parts.append(
-                _img(
-                    band_figure(family, runs, refs),
-                    f"{FAMILY_TITLE[family]}: each statistic against its band",
-                )
-            )
-            parts.append(
-                '<p class="cap">Each statistic on its own scale. The shaded span is the band.</p>'
-            )
-            extra = extra_table(runs)
-            if extra:
-                parts.append("<h3>Other statistics of the same samples</h3>")
-                parts += [
-                    f"<p>{p}</p>" for p in text.get("extra_notes", {}).get(family, [])
-                ]
-                parts.append(extra)
-            if family in res["spectrum"]:
-                parts.append(
-                    _img(
-                        spectrum_figure(res["spectrum"][family]),
-                        f"{FAMILY_TITLE[family]}: variance held by the first principal directions",
-                    )
-                )
-                parts += [
-                    f'<p class="cap">{p}</p>'
-                    for p in text.get("spectrum_notes", {}).get(family, [])
-                ]
-            copy = copy_table(runs)
-            if copy:
-                parts.append("<h3>Copy share</h3>")
-                parts.append(copy)
-        if series:
-            parts.append("<h3>During training</h3>")
-            parts += [
-                f"<p>{p}</p>" for p in text.get("trajectory_notes", {}).get(family, [])
-            ]
-            parts.append(
-                _img(
-                    trajectory_figure(family, series),
-                    f"{FAMILY_TITLE[family]}: the four statistics during training",
-                )
-            )
-            parts.append(
-                '<p class="cap">The trainer\'s own evaluation every 1,000 steps, on EMA weights, against held-out real rows. '
-                "These are not the gate's conditions, so the bands do not apply to this figure.</p>"
-            )
-        checks = preview_gate_table(res, family)
-        if checks:
-            parts.append(
-                "<h3>The CPU run's selected checkpoint at the gate's conditions</h3>"
-            )
-            parts += [
-                f"<p>{p}</p>" for p in text.get("check_notes", {}).get(family, [])
-            ]
-            parts.append(checks)
+        parts += first_parts
+        parts += second_parts
 
     rows = critic_rows(res)
+    if second is not None:
+        rows += [["round 2: " + r[0]] + r[1:] for r in critic_rows(second)]
     if rows:
         parts.append("<h2>The critic</h2>")
         parts += [f"<p>{p}</p>" for p in text.get("critic_notes", [])]
-        parts.append(
-            _table(
-                [
-                    "run",
-                    "kind",
-                    "last logged step",
-                    "logged steps with a negative estimate",
-                    "largest |estimate|",
-                    "evaluations where the critic scores real above generated",
-                    "attention entropy at the last evaluation",
-                ],
-                rows,
-            )
-        )
-        full = {n: r for n, r in res["runs"].items() if r["meta"]["metrics"]}
-        if full:
-            parts.append(
-                _img(
-                    critic_figure(full),
-                    "The critic's Wasserstein estimate during training",
+        parts.append(_table(CRITIC_HEADER, rows))
+        for label, which in (("", res), ("Round 2: ", second)):
+            if which is None:
+                continue
+            full = {
+                n: which["runs"][n]
+                for n in sorted(which["runs"], key=run_order)
+                if which["runs"][n]["meta"]["metrics"]
+            }
+            if full:
+                parts.append(
+                    _img(
+                        critic_figure(full),
+                        f"{label}The critic's Wasserstein estimate during training",
+                    )
                 )
-            )
-            parts.append(
-                '<p class="cap">The mean critic score on real rows minus that on generated rows, at every logged step.</p>'
-            )
+                parts.append(
+                    f'<p class="cap">{label}The mean critic score on real rows minus that on generated rows, at every logged step.</p>'
+                )
 
     rows = timing_rows(res)
+    if second is not None:
+        rows += [["round 2: " + r[0]] + r[1:] for r in timing_rows(second)]
     if rows:
         parts.append("<h2>Training rate</h2>")
         parts += [f"<p>{p}</p>" for p in text.get("timing_notes", [])]

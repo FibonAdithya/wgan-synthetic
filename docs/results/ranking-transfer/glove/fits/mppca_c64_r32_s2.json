@@ -12,6 +12,6 @@
  "input_sha256": "98aa691a5b6df501ffa9e07b72ccc97e59db8cfe436c345347bb1604894c19d4",
  "fit_rows": 250000,
  "dim": 100,
- "fit_seconds": 3.88,
- "sample_seconds": 0.09
+ "fit_seconds": 4.95,
+ "sample_seconds": 0.05
 }

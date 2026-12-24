@@ -1,0 +1,7 @@
+{
+  "label": "c_s1_best",
+  "input": "/home/adi/data/wgan-synthetic/samples/glove/c_s1_best.npy",
+  "input_sha256": "3fa178f73101995113cd51fff10e9bf23e0091caccd8f30e6d9e58c7ece23122",
+  "input_rows": 50000,
+  "draw_seed": 1813960358
+}

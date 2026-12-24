@@ -1,0 +1,7 @@
+{
+  "label": "c_s1_best",
+  "input": "/home/adi/data/wgan-synthetic/samples/sift/c_s1_best.npy",
+  "input_sha256": "71ac1a03202b21e6cbfb38ac22cd9193134cd7b64b96f57f4bbb1e6a73e33aa7",
+  "input_rows": 50000,
+  "draw_seed": 1813960358
+}

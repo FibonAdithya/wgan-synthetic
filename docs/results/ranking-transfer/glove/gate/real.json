@@ -3,7 +3,7 @@
   "exit_code": 0,
   "dataset": "glove",
   "run_dir": "runs/ranking-transfer/glove/eda",
-  "gate_file": "/home/adi/gpuq/queue/work/wgan-synthetic-20261224T033924Z-49480f/gates/glove.yaml",
+  "gate_file": "/home/adi/gpuq/queue/work/wgan-synthetic-20261224T101541Z-c02387/gates/glove.yaml",
   "stats_name": "real",
   "allow_unset": false,
   "allow_condition_mismatch": false,

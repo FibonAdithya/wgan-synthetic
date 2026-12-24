@@ -86,12 +86,18 @@ def test_manifest_has_the_spec_labels():
         | {f"glove/v1_s{s}.npy" for s in range(42, 47)}
         | {f"nytimes/{label}.npy" for label in nytimes}
         | {f"sift/v4_s{s}_{c}.npy" for s in (42, 43) for c in ("best", "step100k")}
-        # Generic arm C, seed 42. NYTimes has one file: its best checkpoint is its
-        # last, so the two samples are byte-identical and count once.
-        | {f"{f}/c_s42_{c}.npy" for f in ("sift", "glove") for c in ("best", "last")}
+        # Generic arm C at seeds 42 and 1. NYTimes has one file at seed 42 only:
+        # its best checkpoint is its last, so the two samples are byte-identical
+        # and count once.
+        | {
+            f"{f}/c_s{s}_{c}.npy"
+            for f in ("sift", "glove")
+            for s in (42, 1)
+            for c in ("best", "last")
+        }
         | {"nytimes/c_s42_best.npy"}
     )
-    assert len(lines) == 30
+    assert len(lines) == 34
     assert all(re.fullmatch(r"[0-9a-f]{64}", line.split("  ")[0]) for line in lines)
     hashes = [line.split("  ")[0] for line in lines]
     assert len(set(hashes)) == len(hashes)  # no corpus counted twice under two names

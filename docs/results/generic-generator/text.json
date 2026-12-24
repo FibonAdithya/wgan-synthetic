@@ -1,5 +1,5 @@
 {
-  "as_of": "Report of 24 December 2026. Round 1 is complete: the nine seed-42 runs and arm C's two seed-1 runs are measured. Round 2, with the trainer's evaluation aligned to the gate's, is in progress: its pilots have passed and its first cell is training.",
+  "as_of": "Report of 24 December 2026. Round 1 is complete: the nine seed-42 runs and arm C's two seed-1 runs are measured. Round 2, with the trainer's evaluation aligned to the gate's, is in progress: one of its nine cells is measured.",
   "summary": [
     "Each family's admitted generator was designed after probing one corpus, so a new corpus needs the same work again. We therefore test whether one generator and one critic, defined once, are admitted by the gates of SIFT, GloVe and NYTimes. We compare three arms on each corpus, all trained for 100,000 steps with one training block: <b>C</b>, the control, is the existing MLP generator with the existing set critic; <b>T</b> replaces the generator with a transformer; <b>TT</b> also replaces the critic with a set transformer.",
     "<b>Result at seed 42: the transformer design is not supported.</b> Neither transformer arm passes its gate on any corpus. Arm T passes 1 of 4 bands on NYTimes, none on SIFT and 3 of 4 on GloVe; arm TT passes 2, none and none. The control, arm C, passes all four bands on SIFT and on GloVe, and none on NYTimes.",
@@ -113,6 +113,12 @@
       "24 December 2026"
     ],
     [
+      "Round 2's finished runs: gate verdicts, copy shares, statistics during training",
+      "measured",
+      "<code>round2/finished/&lt;run&gt;/</code>, laid out as in round 1; GPU jobs on <code>tig-gpu-vast</code> at commit <code>73ff28a</code>, named in each <code>provenance.json</code>",
+      "from 24 December 2026"
+    ],
+    [
       "Variance spectrum of real and of each arm's selected sample on NYTimes",
       "measured, on the laptop",
       "<code>spectrum/nytimes.json</code>, from <code>scripts/generic_report.py spectrum</code> on 50,000 rows of <code>nytimes_250k_l2_clean.npy</code> (seed 42) and 50,000 rows sampled from each copied <code>best_generator.pt</code> (seed 42)",
@@ -158,19 +164,24 @@
   "cell_notes": {},
   "round2": {
     "grid_intro": [
-      "Round 2 repeats the nine cells with the trainer's evaluation aligned to the gate's (<code>training.gate_reference_path</code>, configs in <code>configs/generic-r2/</code>). It is in progress. The two pilots passed their five criteria on 24 December, aiming at the gate's real (LID 55.97) where round 1's aimed at 59.44. A cell is filled in as its run is measured."
+      "Round 2 repeats the nine cells with the trainer's evaluation aligned to the gate's (<code>training.gate_reference_path</code>, configs in <code>configs/generic-r2/</code>). It is in progress. The two pilots passed their five criteria on 24 December, aiming at the gate's real (LID 55.97) where round 1's aimed at 59.44. A cell is filled in as its run is measured. Round 2 trains the same configs as round 1 with other random draws, because each evaluation now draws 20,000 generated rows, so a difference between the rounds is not all due to the selection."
     ],
     "cell_notes": {
-      "c_nytimes_s42": "training since 10:55 UTC on 24 December",
       "c_sift_s42": "queued on the GPU box",
       "c_glove_s42": "queued on the GPU box",
-      "t_nytimes_s42": "queued on the GPU box",
+      "t_nytimes_s42": "training since 14:17 UTC on 24 December",
       "t_sift_s42": "queued on the GPU box",
       "t_glove_s42": "queued on the GPU box",
       "tt_nytimes_s42": "queued on the GPU box",
       "tt_sift_s42": "queued on the GPU box",
       "tt_glove_s42": "queued on the GPU box"
     },
-    "trajectory_caption": "The trainer's evaluation every 1,000 steps, on EMA weights. In round 2 it measures 20,000 generated rows against the gate's own 20,000 real rows, so the dashed line is the gate's real. The grey line is v3's history under the earlier evaluation, on 12,490 rows, so compare its shape and not its level."
+    "trajectory_caption": "The trainer's evaluation every 1,000 steps, on EMA weights. In round 2 it measures 20,000 generated rows against the gate's own 20,000 real rows, so the dashed line is the gate's real. The grey line is v3's history under the earlier evaluation, on 12,490 rows, so compare its shape and not its level.",
+    "family_notes": {
+      "nytimes": [
+        "Arm C under the aligned evaluation fails three bands, as it did in round 1 on the same three statistics: LID (39.87) and IVF Gini (0.39) are below their bands and contrast is 0.002 above. The alignment was not expected to change this cell, because arm C's LID never comes near either target.",
+        "Hubness skew is the difference: it is inside the band at the selected step (3.25 at step 99,000) and at the last step (2.10), where round 1 read 0.84. On the trainer's evaluation it sits near 0.9 from step 5,000 to step 87,000, as in round 1, and rises only in the last 12,000 steps, with 3.71 at step 99,000 and 1.66 at step 100,000. Round 1's run stayed between 0.73 and 0.85 over the same steps. We therefore read it as a late fluctuation of this training and not as an effect of the selection."
+      ]
+    }
   }
 }

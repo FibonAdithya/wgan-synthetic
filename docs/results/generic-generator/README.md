@@ -28,9 +28,9 @@ While the box is unreachable, arm T trains on CPUs with the unchanged configs: o
 the laptop (8 threads) and on SIFT and GloVe on `tig-adi` (4 threads each). These runs cannot
 reach 100,000 steps on a CPU. At intervals we measure each run's selected checkpoint on the
 laptop at the gate's conditions, where real passes all three gates. These are progress
-readings of partial runs at one seed, not verdicts. As of 00:22 UTC on 2026-12-24:
+readings of partial runs at one seed, not verdicts. As of 01:02 UTC on 2026-12-24:
 
-- **GloVe, step 1,000:** passes all four bands, with no generated row on a training row. MPPCA also passes the GloVe bands, so this carries little weight alone.
+- **GloVe, step 4,000:** passes LID, contrast and IVF Gini and is below the hubness skew band. MPPCA also passes the GloVe bands, so this carries little weight alone.
 - **SIFT, step 1,000:** passes LID and contrast and is below the hubness skew and IVF Gini bands.
 - **NYTimes, step 8,000:** passes contrast and is below the hubness skew and IVF Gini bands and above the LID band.
 
@@ -59,7 +59,7 @@ directory. Times are UTC.
 | Pilot TT: critic attention entropy at step 3,000, and its maximum | 6.212, 6.238 | MEASURED on the box, recovered from the session transcript | `pilots/pilot_tt_nytimes_s42/run_metadata.recovered.json` | 2026-12-21 15:26 |
 | Real on the laptop at the gate's conditions: NYTimes; SIFT; GloVe (each passes all four bands) | 55.97, 1.2705, 2.53, 0.7767; 17.74, 2.2673, 1.88, 0.3040; 35.08, 1.3894, 5.64, 0.5807 | MEASURED | `cpu-preview/*/gate_checks.json` (`real`); `eda_report` and `check_gate` on the laptop | 2026-12-23 17:26 to 18:30 |
 | Arm C's checkpoint sampled and measured again on the laptop: the four statistics | 39.56, 1.3358, 0.79, 0.4024 (0 of 4 bands) | MEASURED | `eda_report` and `check_gate` on 50,000 rows from the copied `best_generator.pt`; main checkout `runs/generic/laptop-measure/c_nytimes_s42/`, not committed | 2026-12-23 17:22 |
-| Arm T, GloVe, CPU run, selected checkpoint at steps 1,000: bands passed of 4; the four statistics at the last of them | 4; 38.27, 1.3779, 4.01, 0.5507; copy share 0.00% against 0.00% for held-out real | MEASURED, a partial run at one seed | `cpu-preview/t_glove_s42/gate_checks.json` | 2026-12-23 18:30 to 18:30 |
+| Arm T, GloVe, CPU run, selected checkpoint at steps 1,000, 4,000: bands passed of 4; the four statistics at the last of them | 4, 3; 36.06, 1.3780, 3.26, 0.6504 | MEASURED, a partial run at one seed | `cpu-preview/t_glove_s42/gate_checks.json` | 2026-12-23 18:30 to 00:54 |
 | Arm T, SIFT, CPU run, selected checkpoint at steps 1,000: bands passed of 4; the four statistics at the last of them | 2; 16.55, 2.3488, 1.36, 0.2309 | MEASURED, a partial run at one seed | `cpu-preview/t_sift_s42/gate_checks.json` | 2026-12-23 18:27 to 18:27 |
 | Arm T, NYTimes, CPU run, selected checkpoint at steps 1,000, 2,000, 3,000, 4,000, 5,000, 6,000, 7,000, 8,000: bands passed of 4; the four statistics at the last of them | 0, 2, 1, 2, 2, 3, 2, 1; 59.82, 1.2147, 1.54, 0.6940 | MEASURED, a partial run at one seed | `cpu-preview/t_nytimes_s42/gate_checks.json` | 2026-12-23 17:26 to 21:24 |
 | Arm T on NYTimes during training, on the laptop's CPU | see the report | MEASURED, not the spec's run length | `cpu-preview/t_nytimes_s42/history.json`; working tree at `7becb87` (training code of `04fc303`), 8 threads | 2026-12-23, from 16:18 |
@@ -82,6 +82,9 @@ directory. Times are UTC.
   `gate_checks.json` (the run's selected checkpoint measured at the gate's conditions).
 - `spectrum/`: the variance spectrum of real and of each measured sample, from the
   `spectrum` step of the report script.
+- `reference_runs.json`: the admitted NYTimes rung's evaluation history, copied from
+  `docs/results/nytimes-v3/` and `docs/results/nytimes-v3-seed42-100k/`, drawn in grey in the
+  training figure.
 - `text.json`, `references.json`: the report's prose and the values quoted from other work.
 
 ## Regenerating the report

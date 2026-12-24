@@ -300,6 +300,23 @@ def test_family_series_draws_a_run_alone_and_otherwise_what_we_hold(
         ("tt", "pilot"),
     ]
     assert series[1]["eval"][0]["gate_fake_lid_median"] == 21.0
+    # An earlier run named in reference_runs.json is drawn after the arms, and
+    # only for a family that has an arm to draw.
+    refs = {
+        "nytimes": [{"label": "v3 (admitted rung)", "eval": [evaluation(9000, 54.4)]}],
+        "glove": [{"label": "v1", "eval": [evaluation(1000, 30.0)]}],
+    }
+    (tmp_path / "reference_runs.json").write_text(json.dumps(refs), encoding="utf-8")
+    res = report.load_results(tmp_path)
+    series = report.family_series(res, "nytimes")
+    assert [(s["arm"], s["kind"], s["label"]) for s in series][-1] == (
+        None,
+        "reference",
+        "v3 (admitted rung)",
+    )
+    assert len(series) == 5
+    assert report.family_series(res, "glove") == []
+    assert report.trajectory_figure("nytimes", series)
     assert report.family_series(report.load_results(tmp_path), "sift") == []
 
 

@@ -31,6 +31,8 @@ Layout of --results:
     spectrum/<family>.json  from the `spectrum` step
     text.json            the prose that depends on the day: as_of, summary,
                          cell_notes, missing, sources
+    reference_runs.json  per family, the evaluation history of an earlier
+                         run, drawn in grey beside the arms
     references.json      per family and statistic, values quoted from other
                          work (the admitted rung, the shallow baselines)
 
@@ -76,7 +78,13 @@ EXTRA_STATS = (
     ("median_pairwise_distance", "Median pairwise distance", ".4f"),
 )
 # A finished run is a solid line; the two partial kinds are told apart by dash.
-LINE_STYLE = {"run": "-", "preview": (0, (5, 2)), "pilot": (0, (1, 2))}
+# An earlier run drawn for reference is a thin grey line.
+LINE_STYLE = {
+    "run": "-",
+    "preview": (0, (5, 2)),
+    "pilot": (0, (1, 2)),
+    "reference": "-",
+}
 INK = "#191919"
 INK_2 = "#666666"
 GRID = "#e7e7e7"
@@ -265,6 +273,11 @@ def load_results(root: Path) -> dict[str, Any]:
                 if (d / "gate_checks.json").exists()
                 else [],
             }
+    res["reference_runs"] = (
+        _load_json(root / "reference_runs.json")
+        if (root / "reference_runs.json").exists()
+        else {}
+    )
     res["spectrum"] = {
         f.stem: _load_json(f) for f in sorted((root / "spectrum").glob("*.json"))
     }
@@ -382,6 +395,16 @@ def family_series(
                     "eval": res["pilots"][f"pilot_{name}"]["meta"]["eval"],
                 }
             )
+    if series:
+        for ref in res.get("reference_runs", {}).get(family, []):
+            series.append(
+                {
+                    "arm": None,
+                    "kind": "reference",
+                    "label": ref["label"],
+                    "eval": ref["eval"],
+                }
+            )
     return series
 
 
@@ -417,8 +440,8 @@ def trajectory_figure(family: str, series: list[dict[str, Any]]) -> str:
             ax.plot(
                 steps,
                 values,
-                color=ARM_COLOR[s["arm"]],
-                linewidth=2,
+                color=ARM_COLOR.get(s["arm"], INK_2),
+                linewidth=2 if s["arm"] else 1.3,
                 linestyle=LINE_STYLE[s["kind"]],
                 marker="o" if len(steps) <= 12 else None,
                 markersize=5,

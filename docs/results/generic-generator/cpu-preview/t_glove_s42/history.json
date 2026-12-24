@@ -188,6 +188,17 @@
    "distance_reg": 0.0,
    "lid_reg": 0.0,
    "spectrum_reg": 0.0
+  },
+  {
+   "step": 4250,
+   "g_loss": -0.7944021224975586,
+   "d_loss": -0.003709294212361177,
+   "gp": 0.0011980378767475486,
+   "wasserstein": 0.009699483712514242,
+   "adv_loss": -0.7944021224975586,
+   "distance_reg": 0.0,
+   "lid_reg": 0.0,
+   "spectrum_reg": 0.0
   }
  ],
  "eval": [
@@ -329,6 +340,6 @@
   }
  ],
  "name": "t_glove_s42",
- "as_of": "2026-12-24T01:02:13Z",
+ "as_of": "2026-12-24T01:21:17Z",
  "note": "CPU, tig-adi, 4 threads"
 }

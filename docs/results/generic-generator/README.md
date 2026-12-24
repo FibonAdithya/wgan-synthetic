@@ -28,13 +28,13 @@ While the box is unreachable, arm T trains on CPUs with the unchanged configs: o
 the laptop (8 threads) and on SIFT and GloVe on `tig-adi` (4 threads each). These runs cannot
 reach 100,000 steps on a CPU. At intervals we measure each run's selected checkpoint on the
 laptop at the gate's conditions, where real passes all three gates. These are progress
-readings of partial runs at one seed, not verdicts. As of 01:02 UTC on 2026-12-24:
+readings of partial runs at one seed, not verdicts. As of 01:25 UTC on 2026-12-24:
 
 - **GloVe, step 4,000:** passes LID, contrast and IVF Gini and is below the hubness skew band. MPPCA also passes the GloVe bands, so this carries little weight alone.
 - **SIFT, step 1,000:** passes LID and contrast and is below the hubness skew and IVF Gini bands.
 - **NYTimes, step 8,000:** passes contrast and is below the hubness skew and IVF Gini bands and above the LID band.
 
-On NYTimes arm T at step 8,000 is closer to every band than arm C after 100,000 steps (LID 59.8 against 39.6, where real reads 56.0). Its hubness skew swings between evaluations, from 1.34 to 3.12 over steps 2,000 to 8,000, so one reading of it says little.
+On NYTimes arm T at step 8,000 is closer to every band than arm C after 100,000 steps (LID 59.8 against 39.6, where real reads 56.0). Its hubness skew swings between evaluations, from 1.34 to 3.12 over steps 2,000 to 8,000, so one reading of it says little. On NYTimes the checkpoint saved at step 15,000, which the trainer did not select, passes contrast and hubness skew and is below the LID and IVF Gini bands (LID 40.3).
 
 Later steps are in `cpu-preview/*/gate_checks.json` and in the report.
 

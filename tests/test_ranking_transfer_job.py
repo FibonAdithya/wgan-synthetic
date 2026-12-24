@@ -48,15 +48,16 @@ def test_job_refuses_a_sample_with_a_wrong_hash(tmp_path):
 
 
 def test_job_skips_the_sample_check_for_a_family_without_samples(tmp_path):
-    # sift has no manifest lines, so the job must get past the sample check and fail on
-    # the missing real corpus instead. Catches grep killing the script under pipefail.
-    samples = tmp_path / "samples"
-    samples.mkdir()
-    out_root = tmp_path / "out"
-    r = run_job("sift", tmp_path / "data", samples, out_root)
-    assert r.returncode != 0
-    assert "sift_1m.npy: FAILED open or read" in r.stdout
-    assert not (out_root / "sift").exists()
+    # The copy's manifest has no sift lines (see job_copy), so the job must get past
+    # the sample check and reach the first fit, the stub's exit 7. Catches grep
+    # killing the script under pipefail when a family has no samples.
+    root, data, stub = job_copy(tmp_path)
+    assert (
+        " sift/"
+        not in (root / "scripts" / "ranking_transfer_samples.sha256").read_text()
+    )
+    r = run_copy(root, data, stub)
+    assert r.returncode == 7, r.stderr
 
 
 def test_job_refuses_an_unknown_family(tmp_path):
@@ -84,8 +85,9 @@ def test_manifest_has_the_spec_labels():
         {f"glove/v0_s{s}.npy" for s in range(42, 47)}
         | {f"glove/v1_s{s}.npy" for s in range(42, 47)}
         | {f"nytimes/{label}.npy" for label in nytimes}
+        | {f"sift/v4_s{s}_{c}.npy" for s in (42, 43) for c in ("best", "step100k")}
     )
-    assert len(lines) == 21
+    assert len(lines) == 25
     assert all(re.fullmatch(r"[0-9a-f]{64}", line.split("  ")[0]) for line in lines)
     hashes = [line.split("  ")[0] for line in lines]
     assert len(set(hashes)) == len(hashes)  # no corpus counted twice under two names
@@ -113,8 +115,11 @@ def job_copy(tmp_path, manifest=True, py_exit=7):
         SCRIPT.read_text().replace(SIFT_SHA, sha)
     )
     if manifest:
+        # Without the sift lines: these tests run the sift family with no samples
+        # staged, to reach the code after the input checks.
+        lines = MANIFEST.read_text().splitlines(keepends=True)
         (root / "scripts" / "ranking_transfer_samples.sha256").write_text(
-            MANIFEST.read_text()
+            "".join(line for line in lines if " sift/" not in line)
         )
     stub = tmp_path / "py"
     stub.write_text(f"#!/bin/sh\nexit {py_exit}\n")

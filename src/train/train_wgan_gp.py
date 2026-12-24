@@ -449,6 +449,11 @@ def save_checkpoint(
         torch.save(ckpt, out_dir / "best_generator.pt")
 
 
+def warmup_lr(lr: float, step: int, warmup_steps: int) -> float:
+    """The learning rate at 1-indexed `step`: linear up to `lr`, then flat."""
+    return lr if step >= warmup_steps else lr * step / warmup_steps
+
+
 def output_normalize(model_cfg: Mapping[str, Any]) -> bool:
     """Whether generator output is L2-normalised before the critic and in samples.
 
@@ -861,6 +866,12 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
 
     lr_g = float(train_cfg["lr_g"])
     lr_d = float(train_cfg["lr_d"])
+    lr_g_warmup_steps = train_cfg.get("lr_g_warmup_steps", 0)
+    if type(lr_g_warmup_steps) is not int or lr_g_warmup_steps < 0:
+        raise ValueError(
+            "training.lr_g_warmup_steps must be a non-negative integer, got "
+            f"{lr_g_warmup_steps!r}"
+        )
     betas = tuple(float(x) for x in train_cfg["betas"])
     optim_g = torch.optim.Adam(generator.parameters(), lr=lr_g, betas=betas)
     optim_d = torch.optim.Adam(critic.parameters(), lr=lr_d, betas=betas)
@@ -1202,6 +1213,11 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
             real_batch, _ = split_batch(real_batch)
         batch_size = real_batch.shape[0]
 
+        if lr_g_warmup_steps:
+            # From the step, not from a scheduler's state, so a resumed run
+            # continues the ramp.
+            for group in optim_g.param_groups:
+                group["lr"] = warmup_lr(lr_g, step, lr_g_warmup_steps)
         optim_g.zero_grad(set_to_none=True)
         with autocast("cuda", enabled=amp):
             z = torch.randn(batch_size, latent_dim, device=device)

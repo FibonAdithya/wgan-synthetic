@@ -13,7 +13,9 @@ docs/ai/specs/2026-12-20-ranking-transfer-design.md:
   whether the cost falls inside the real floor;
 - tau: Kendall's tau-b between each synthetic corpus's distance from real on
   the statistics (D_gate, scaled by the band widths) and on each cost (D_cost,
-  the absolute log ratio to the real mean).
+  the absolute log ratio to the real mean);
+- tau_ablation (written by the CLI): tau as above with D_gate built from
+  subsets of the statistics, from `tau_ablation`.
 
 A corpus that never reaches a cost's recall target ranks last on that cost,
 everywhere. The canonical `real` set of eda_report has no cost record; it
@@ -276,6 +278,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args(argv)
     result = analyse(args.family_dir)
+    result["tau_ablation"] = tau_ablation(result)
     args.out.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
 
 

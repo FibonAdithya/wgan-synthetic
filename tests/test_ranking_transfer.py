@@ -9,6 +9,7 @@ import pytest
 
 from src.eval.index_cost import COST_NAMES
 from src.eval.ranking_transfer import (
+    ABLATION_SUBSETS,
     STATS,
     analyse,
     d_cost,
@@ -407,3 +408,16 @@ def test_tau_ablation_is_none_for_a_cost_with_no_real_floor(tmp_path):
             assert r["tau"]["ivf_scan@0.95"] == pytest.approx(1.0)
         else:
             assert r["tau"]["ivf_scan@0.95"] is None
+
+
+def test_cli_writes_the_tau_ablation(tmp_path):
+    # The paper build reads the ablation from analysis.json, because the
+    # writeup-latex branch has no src.eval.ranking_transfer to recompute it.
+    # Catches: the key missing, or computed before corpora is filled.
+    d = _tau_family(tmp_path, reverse=False)
+    main(["--family-dir", str(d), "--out", str(d / "analysis.json")])
+    a = json.loads((d / "analysis.json").read_text())
+    ablation = a.pop("tau_ablation")
+    assert len(ablation) == len(ABLATION_SUBSETS)
+    assert ablation == json.loads(json.dumps(tau_ablation(a)))
+    assert ablation[0]["tau"]["ivf_scan@0.90"] == pytest.approx(1.0)

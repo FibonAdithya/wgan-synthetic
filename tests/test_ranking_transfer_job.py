@@ -188,3 +188,57 @@ def test_job_refuses_a_missing_manifest(tmp_path):
     r = run_copy(root, data, stub, family="glove")
     assert r.returncode == 2
     assert "ranking_transfer_samples.sha256" in r.stderr
+
+
+# A stub PY for the shallow fits: it logs its argv, writes the .npy and .json a
+# shallow call names with --out and exits 0, and exits 5 at any other module (the
+# first `index_cost prepare`), which ends the job after the fits.
+LOGGING_STUB = """#!/bin/sh
+echo "$*" >> "$STUB_LOG"
+case "$*" in
+  *src.baselines.shallow*)
+    out=""; prev=""
+    for a in "$@"; do [ "$prev" = "--out" ] && out=$a; prev=$a; done
+    mkdir -p "$(dirname "$out")"
+    : > "$out"; echo "{}" > "${out%.npy}.json"
+    exit 0 ;;
+esac
+exit 5
+"""
+
+
+def logging_job(tmp_path):
+    root, data, stub = job_copy(tmp_path)
+    stub.write_text(LOGGING_STUB)
+    log = tmp_path / "py.log"
+    env = {"STUB_LOG": str(log), "CLUSTERS": "64", "RANKS": "8", "SEEDS": "0"}
+    return root, data, stub, log, env
+
+
+def test_job_fits_the_twin_at_three_seeds(tmp_path):
+    # Catches: the twin loop missing, a wrong cluster count, TWIN_SEEDS ignored.
+    root, data, stub, log, env = logging_job(tmp_path)
+    r = run_copy(root, data, stub, **env)
+    assert r.returncode == 5, r.stderr
+    twin = [line for line in log.read_text().splitlines() if "--model twin" in line]
+    assert len(twin) == 3
+    for s, line in zip((0, 1, 2), twin):
+        assert "--clusters 64" in line
+        assert f"--fit-seed {s}" in line
+        assert line.endswith(f"twin_k64_s{s}.npy")
+    assert (root / "out" / "sift" / "fits" / "twin_k64_s2.json").exists()
+
+
+def test_job_records_its_commit(tmp_path):
+    # Catches: no COMMIT file, or one written before `rm -rf "$OUT"` clears it.
+    root, data, stub, log, env = logging_job(tmp_path)
+    git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "scripts"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "copy"], check=True)
+    head = subprocess.run(
+        [*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    r = run_copy(root, data, stub, **env)
+    assert r.returncode == 5, r.stderr
+    assert (root / "out" / "sift" / "COMMIT").read_text().strip() == head

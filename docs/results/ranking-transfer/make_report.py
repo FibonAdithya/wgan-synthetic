@@ -53,6 +53,9 @@ GROUP_STYLE = {
     "v3": ("#c0392b", "^", "GAN v3"),
     "gaussian": ("#00b894", "P", "Gaussian"),
     "mppca": ("#257de0", "o", "MPPCA"),
+    "v4": ("#16a085", "v", "GAN v4"),
+    "twin": ("#e1a100", "X", "tier-2 twin"),
+    "c": ("#d63384", "*", "generic arm C"),
 }
 
 
@@ -64,7 +67,12 @@ def _plain_log_ticks(axis) -> None:
 
 
 def style(group: str):
-    return GROUP_STYLE.get(group, ("#888888", "o", group))
+    # Raise rather than fall back: the panels plot only the groups listed in
+    # GROUP_STYLE, so an unlisted group would vanish from every figure. load()
+    # calls this for every corpus, so such a group stops the report.
+    if group not in GROUP_STYLE:
+        raise KeyError(f"no GROUP_STYLE entry for group {group!r}; add one")
+    return GROUP_STYLE[group]
 
 
 def load(results: Path) -> dict:
@@ -73,6 +81,8 @@ def load(results: Path) -> dict:
         p = results / family / "analysis.json"
         if p.exists():
             out[family] = json.loads(p.read_text())
+            for c in out[family]["corpora"]:
+                style(c["group"])  # every group must have a style to be plotted
     return out
 
 
@@ -222,7 +232,7 @@ def md_tables(family: str, a: dict) -> str:
     ]
     lines.append("| D_gate from | " + " | ".join(COSTS) + " |")
     lines.append("|---|" + "---|" * len(COSTS))
-    for r in tau_ablation(a):
+    for r in a.get("tau_ablation") or tau_ablation(a):
         used = r["stats"]
         if len(used) == len(STATS):
             name = "all four"

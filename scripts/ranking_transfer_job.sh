@@ -18,6 +18,7 @@
 #   gate/<label>.json   check_gate's verdict for each corpus, and for real
 #   corpora/<label>.json  how each corpus was drawn (input hash, seed)
 #   fits/<label>.json   shallow fit settings and timings
+#   COMMIT              the commit of the checkout the job ran in
 #   costs.jsonl         index cost per corpus
 #   analysis.json       src.eval.ranking_transfer's analysis
 # Exit 0 when real passes its own gate and the analysis ran. Exit 3 when real
@@ -35,6 +36,7 @@ PY=${PY:-python}
 CLUSTERS=${CLUSTERS:-"64 256 1024"}
 RANKS=${RANKS:-"8 32"}
 SEEDS=${SEEDS:-"0 1 2"}
+TWIN_SEEDS=${TWIN_SEEDS:-"0 1 2"}
 REAL_DRAWS=${REAL_DRAWS:-10}
 OUT_ROOT=${OUT_ROOT:-docs/results/ranking-transfer}
 WORK_ROOT=${WORK_ROOT:-runs/ranking-transfer}
@@ -73,6 +75,8 @@ OUT=$OUT_ROOT/$FAMILY
 # must not be mixed into this one's.
 rm -rf "$WORK" "$OUT"
 mkdir -p "$WORK/fits" "$WORK/corpora" "$OUT/gate" "$OUT/corpora" "$OUT/fits"
+# Recorded so the paper build can check that every family ran at one commit.
+git rev-parse HEAD > "$OUT/COMMIT" 2>/dev/null || echo unknown > "$OUT/COMMIT"
 
 # The job's worktree is removed when it ends. KEEP_DIR, when set, is a
 # directory outside it that the results survive in. On every exit after this
@@ -120,6 +124,10 @@ for C in $CLUSTERS; do
       fit "mppca_c${C}_r${R}_s${S}" --model mppca --clusters "$C" --rank "$R" --fit-seed "$S"
     done
   done
+done
+# The tier-2 twin following Herman: k = 64, full covariance, 5% ridge.
+for S in $TWIN_SEEDS; do
+  fit "twin_k64_s${S}" --model twin --clusters 64 --fit-seed "$S"
 done
 
 # 3. Draw every corpus into base and queries.

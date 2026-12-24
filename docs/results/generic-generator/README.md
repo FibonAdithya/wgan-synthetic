@@ -35,6 +35,7 @@ checkpoint:
 Decided by the owner on 2026-12-24: align the trainer's evaluation with the gate's. Round 2 runs the nine cells
 again with `training.gate_reference_path` (configs in `configs/generic-r2/`, spec section "Round 2"), the three
 NYTimes cells first, and will be reported beside round 1. This README and the report cover round 1.
+As of 10:55 UTC on 2026-12-24 round 2's two pilots have passed and arm C on NYTimes is training.
 
 ## Claim table
 
@@ -76,6 +77,7 @@ contrast, hubness skew, IVF Gini.
 | Pilots of arms T and TT on NYTimes: both pass 5 of 5 criteria; LID at step 3,000; rates | 46.49 and 18.95 (needs 14.86); 5.66 and 3.91 steps/s | MEASURED | `pilots/*/pilot.json`, `pilots/*/run_metadata.json` | 2026-12-21 15:13, 15:26 |
 | Seed 1 for arm C on SIFT and GloVe: queued; expected to finish | 02:25 on 2026-12-24; about 09:15 | queued: MEASURED; finish: ESTIMATE (unverified), from the seed-42 times of 3.34 h and 3.16 h | `gpuq submit` on `tig-gpu-vast`: jobs `wgan-synthetic-20261224T022512Z-523d92`, `wgan-synthetic-20261224T022514Z-e48415` | 2026-12-24 02:25 |
 | Round 2 queued: two pilots and nine cells at commit `73ff28a`; expected finish of the NYTimes cells and of all nine | 03:13 on 2026-12-24; about 01:00 on 2026-12-25 and 07:30 on 2026-12-26 | queued: MEASURED; finishes: ESTIMATE (unverified), from round 1's run times | `gpuq submit` on `tig-gpu-vast`: jobs `wgan-synthetic-20261224T031320Z-eda4cc` to `...031341Z-37a190`, cancelled while pending and resubmitted unchanged at 06:22 as `...062231Z-3327ff` to `...062247Z-6bad4c`, behind the arm T SIFT pilot `...061155Z-0bc7eb` (finishes move by about 1.5 h, ESTIMATE (unverified)); results under `/workspace/generic-generator-r2/` | 2026-12-24 03:13 |
+| Round 2's pilots of arms T and TT on NYTimes: verdict; LID at step 3,000 (needs 13.99); rates; the real they aim at | pass 5 of 5 each; 47.13 and 20.02; 5.53 and 3.89 steps/s; LID 55.9742, contrast 1.2705, hubness skew 2.5288, IVF Gini 0.7767, which is the gate's real | MEASURED | `round2/pilots/*/pilot.json`, `round2/pilots/*/run_metadata.json` (`gate_reference`); jobs `wgan-synthetic-20261224T062231Z-3327ff`, `wgan-synthetic-20261224T062233Z-6f87f0` | 2026-12-24 10:42, 10:55 |
 | Round 2's selection target equals the gate's real on NYTimes, SIFT and GloVe | largest difference 0.0 over the four statistics | MEASURED | four-step runs of `configs/generic-r2/c_*_s42.yaml` on the laptop: `run_metadata.json` (`gate_reference.real`) against `finished/c_*_s42/gate/real.json` | 2026-12-24 03:05 |
 | Round 1, steps 60,000 to 100,000: LID trend per 10,000 steps for arm T on NYTimes, SIFT, GloVe; for arm TT on NYTimes | -1.8, -0.21, -0.57; +0.9 (standard error 0.44) | MEASURED | least-squares fit over the 41 evaluations in each `finished/<run>/run_metadata.json` | 2026-12-24 |
 | Our checks of `tig-gpu-vast` were refused; the owner's ordinary login worked | from 15:41 on 2026-12-23; at 02:23 on 2026-12-24 | MEASURED | `ssh -o IdentitiesOnly=yes -o IdentityAgent=none -i ~/.ssh/tig_id tig-gpu-vast` (refused); `ssh tig-gpu-vast` (worked) | 2026-12-23 to 2026-12-24 |

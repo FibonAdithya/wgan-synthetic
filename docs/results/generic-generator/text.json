@@ -1,5 +1,5 @@
 {
-  "as_of": "Report of 24 December 2026. Round 1 is complete: the nine seed-42 runs and arm C's two seed-1 runs are measured. Round 2, with the trainer's evaluation aligned to the gate's, is queued.",
+  "as_of": "Report of 24 December 2026. Round 1 is complete: the nine seed-42 runs and arm C's two seed-1 runs are measured. Round 2, with the trainer's evaluation aligned to the gate's, is in progress: its pilots have passed and its first cell is training.",
   "summary": [
     "Each family's admitted generator was designed after probing one corpus, so a new corpus needs the same work again. We therefore test whether one generator and one critic, defined once, are admitted by the gates of SIFT, GloVe and NYTimes. We compare three arms on each corpus, all trained for 100,000 steps with one training block: <b>C</b>, the control, is the existing MLP generator with the existing set critic; <b>T</b> replaces the generator with a transformer; <b>TT</b> also replaces the critic with a set transformer.",
     "<b>Result at seed 42: the transformer design is not supported.</b> Neither transformer arm passes its gate on any corpus. Arm T passes 1 of 4 bands on NYTimes, none on SIFT and 3 of 4 on GloVe; arm TT passes 2, none and none. The control, arm C, passes all four bands on SIFT and on GloVe, and none on NYTimes.",
@@ -79,7 +79,7 @@
   ],
   "missing": [
     "<b>Seed 1 for the other cells.</b> We ran seed 1 only for the two cells that passed at seed 42, arm C on SIFT and on GloVe. A cell that fails at seed 42 cannot be admitted, so the other seven have no seed-1 run.",
-    "<b>Round 2.</b> On NYTimes the trainer's selection target for LID lies above the gate's band, so the spec's rule selected a checkpoint of arm T that fails LID from above. The owner decided on 24 December to align the trainer's evaluation with the gate's. With the new key <code>training.gate_reference_path</code> the trainer aims at the statistics the gate itself reports for real, measured on the gate's own 20,000 real rows, against 20,000 generated rows. We checked that this target equals the gate's real exactly on all three corpora. The nine cells are queued again at seed 42 and 100,000 steps under <code>configs/generic-r2/</code>, the three NYTimes cells first, after two new pilots. Round 2 will be reported beside round 1. This report covers round 1 only.",
+    "<b>Round 2's verdicts.</b> On NYTimes the trainer's selection target for LID lay above the gate's band in round 1, so the spec's rule selected a checkpoint of arm T that fails LID from above. The owner decided on 24 December to align the trainer's evaluation with the gate's. With the new key <code>training.gate_reference_path</code> the trainer aims at the statistics the gate itself reports for real, measured on the gate's own 20,000 real rows, against 20,000 generated rows. This target equals the gate's real exactly on all three corpora, on the laptop and in the pilots on the GPU. The nine cells run again at seed 42 and 100,000 steps, the three NYTimes cells first. Until they are measured, every verdict in this report is round 1's.",
     "<b>Run length.</b> Over the last 40,000 steps of round 1 arm T moves away from real on all three corpora, so a longer run would not help it. Arm TT on NYTimes is the one cell still improving at step 100,000 (its selected checkpoint is step 81,000). Round 2 keeps 100,000 steps.",
     "<b>When access to the box returned.</b> The runs finished at 12:49 UTC on 23 December. From 15:41 UTC that day our checks of the box were refused, and at 02:23 UTC on 24 December the owner's ordinary login worked. Our half-hourly check offered one key file and bypassed the ssh agent, so it could not see access return through another key, and we do not know when it did. Nothing was lost.",
     "<b>Index cost.</b> We claim gate verdicts only. A pass does not yet say that a generated set costs an index what the real set costs."
@@ -105,6 +105,12 @@
       "measured",
       "<code>pilots/*/pilot.json</code>, <code>pilots/*/run_metadata.json</code>; GPU jobs <code>wgan-synthetic-20261221T123618Z-7e28c8</code> and <code>wgan-synthetic-20261221T123620Z-e615e3</code>",
       "21 December 2026"
+    ],
+    [
+      "Round 2's pilots of arms T and TT on NYTimes",
+      "measured",
+      "<code>round2/pilots/*/pilot.json</code>, <code>round2/pilots/*/run_metadata.json</code>; GPU jobs <code>wgan-synthetic-20261224T062231Z-3327ff</code> and <code>wgan-synthetic-20261224T062233Z-6f87f0</code> at commit <code>73ff28a</code>",
+      "24 December 2026"
     ],
     [
       "Variance spectrum of real and of each arm's selected sample on NYTimes",
@@ -149,5 +155,22 @@
       "measured there on 18 December 2026"
     ]
   ],
-  "cell_notes": {}
+  "cell_notes": {},
+  "round2": {
+    "grid_intro": [
+      "Round 2 repeats the nine cells with the trainer's evaluation aligned to the gate's (<code>training.gate_reference_path</code>, configs in <code>configs/generic-r2/</code>). It is in progress. The two pilots passed their five criteria on 24 December, aiming at the gate's real (LID 55.97) where round 1's aimed at 59.44. A cell is filled in as its run is measured."
+    ],
+    "cell_notes": {
+      "c_nytimes_s42": "training since 10:55 UTC on 24 December",
+      "c_sift_s42": "queued on the GPU box",
+      "c_glove_s42": "queued on the GPU box",
+      "t_nytimes_s42": "queued on the GPU box",
+      "t_sift_s42": "queued on the GPU box",
+      "t_glove_s42": "queued on the GPU box",
+      "tt_nytimes_s42": "queued on the GPU box",
+      "tt_sift_s42": "queued on the GPU box",
+      "tt_glove_s42": "queued on the GPU box"
+    },
+    "trajectory_caption": "The trainer's evaluation every 1,000 steps, on EMA weights. In round 2 it measures 20,000 generated rows against the gate's own 20,000 real rows, so the dashed line is the gate's real. The grey line is v3's history under the earlier evaluation, on 12,490 rows, so compare its shape and not its level."
+  }
 }

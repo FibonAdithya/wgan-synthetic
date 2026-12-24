@@ -24,9 +24,11 @@ checkpoint:
 - **No arm passes NYTimes.** Arm T comes closest. The trainer selected step 5,000, where its
   own evaluation matched real's LID; at the gate's conditions that checkpoint reads 61.76,
   above the band, because the trainer's real and the gate's real differ on this corpus.
-- **No arm is admitted.** Admission needs seeds 42 and 1. On SIFT arm C fails the hubness band
-  at seed 1 (2.17 against an upper bound of 2.05, the other three statistics inside), so its
-  pass there is seed-dependent. Its seed-1 run on GloVe is in progress.
+- **Arm C is admitted on GloVe and nowhere else.** Admission needs seeds 42 and 1. On GloVe arm
+  C passes all four bands at both seeds (selected steps 8,000 and 9,000; the last step fails
+  hubness skew in both runs). On SIFT it fails the hubness band at seed 1 (2.17 against an upper
+  bound of 2.05), so its pass there is seed-dependent. GloVe carries little weight alone,
+  because MPPCA passes its bands too.
 - **No run was flagged for copying.** In every run no generated row lies within 0.01 of a
   training row.
 
@@ -58,6 +60,8 @@ contrast, hubness skew, IVF Gini.
 | GloVe, arm TT, selected checkpoint (step 8,000): the four statistics; effective rank; copy share (held-out real) | 27.30, 1.5546, 3.30, 0.4309; 65.5 (real 94.6); 0.00% (0.00%) | MEASURED | `finished/tt_glove_s42/gate/best.json`, `eda/summary.json`, `copy_share.json`; job `wgan-synthetic-20261221T123639Z-8babc5` | 2026-12-23 12:49 |
 | SIFT, arm C, seed 1, selected checkpoint (step 75,000): the four statistics (3 of 4 bands; hubness skew above the band, also at the last step, 2.28); effective rank; copy share (held-out real) | 17.38, 2.2506, 2.17, 0.2925; 27.9 (real 28.0); 0.00% (2.77%) | MEASURED | `finished/c_sift_s1/gate/best.json`, `gate/last.json`, `eda/summary.json`, `copy_share.json`; job `wgan-synthetic-20261224T022512Z-523d92` | 2026-12-24 05:54 |
 | SIFT, arm C under the reading fixed before the runs | seed-dependent (passes at seed 42, fails hubness skew at seed 1): not admitted | MEASURED | the two rows above for seeds 42 and 1 | 2026-12-24 |
+| GloVe, arm C, seed 1, selected checkpoint (step 9,000): the four statistics (4 of 4 bands; the last step fails hubness skew, 3.28); effective rank; copy share (held-out real) | 35.86, 1.3770, 4.35, 0.5983; 94.1 (real 94.6); 0.00% (0.00%) | MEASURED | `finished/c_glove_s1/gate/best.json`, `gate/last.json`, `eda/summary.json`, `copy_share.json`; job `wgan-synthetic-20261224T022514Z-e48415` | 2026-12-24 09:05 |
+| GloVe, arm C under the reading fixed before the runs | admitted: passes all four bands at seeds 42 and 1, no run flagged | MEASURED | the rows for seeds 42 and 1 | 2026-12-24 |
 | Arm C: training rate on the GTX 1080 on NYTimes, SIFT, GloVe | 8.62 steps/s (3.22 h); 8.32 steps/s (3.34 h); 8.78 steps/s (3.16 h) | MEASURED | `finished/<run>/run_metadata.json` (`timing`) | 2026-12-21 to 2026-12-23 |
 | Arm T: training rate on the GTX 1080 on NYTimes, SIFT, GloVe | 5.67 steps/s (4.90 h); 5.79 steps/s (4.80 h); 6.18 steps/s (4.50 h) | MEASURED | `finished/<run>/run_metadata.json` (`timing`) | 2026-12-21 to 2026-12-23 |
 | Arm TT: training rate on the GTX 1080 on NYTimes, SIFT, GloVe | 4.01 steps/s (6.92 h); 3.88 steps/s (7.17 h); 3.87 steps/s (7.17 h) | MEASURED | `finished/<run>/run_metadata.json` (`timing`) | 2026-12-21 to 2026-12-23 |

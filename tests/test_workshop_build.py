@@ -1,0 +1,126 @@
+"""Tests for paper/workshop/build.py: the floors table and the provenance checks.
+
+Each test names the mutation of the build it exists to catch; see
+docs/ai/plans/2026-12-24-evaluation-workshop-paper.md, Task 5.
+"""
+
+from __future__ import annotations
+
+import pytest
+from paper.workshop.build import (
+    check_final_run,
+    check_provenance,
+    floor_rows,
+    floors_table,
+)
+
+STATS = ("lid_median", "relative_contrast_median", "hubness_skew", "ivf_gini")
+
+
+def _corpus(label: str, group: str, lid: float) -> dict:
+    return {
+        "label": label,
+        "group": group,
+        "stats": {s: (lid if s == "lid_median" else 1.0) for s in STATS},
+    }
+
+
+def toy(lid_band=(9.0, 13.0), drop: str | None = None) -> dict:
+    corpora = [_corpus(f"real_d{i}", "real", v) for i, v in enumerate((10, 11, 12))]
+    corpora.append(_corpus("gaussian", "gaussian", 50.0))  # not a draw
+    for s, v in zip(range(42, 47), (20, 21, 22, 23, 25)):
+        corpora.append(_corpus(f"v1_s{s}", "v1", v))
+    corpora = [c for c in corpora if c["label"] != drop]
+    bands = {s: [0.0, 2.0] for s in STATS}
+    bands["lid_median"] = list(lid_band)
+    return {"bands": bands, "corpora": corpora}
+
+
+V1 = {"v1": [f"v1_s{s}" for s in range(42, 47)]}
+
+
+def test_floor_rows_reports_band_redraw_and_retrain_widths():
+    # Three different values, so swapping any two fields fails. Catches: max
+    # instead of max - min, a redraw range over every corpus (the gaussian at 50
+    # would widen it), and fields swapped.
+    row = next(r for r in floor_rows(toy(), V1) if r["stat"] == "lid_median")
+    assert row["band_width"] == pytest.approx(4.0)
+    assert row["redraw_range"] == pytest.approx(2.0)
+    assert row["retrain_range"] == {"v1": pytest.approx(5.0)}
+
+
+def test_floor_rows_names_a_missing_retrain_label():
+    # Catches: a retrain floor silently computed from the labels that are present.
+    with pytest.raises(ValueError, match="v1_s46"):
+        floor_rows(toy(drop="v1_s46"), V1)
+
+
+def test_one_sided_band_has_no_width():
+    # Catches: a crash on a null band end, or a width computed against 0.
+    rows = floor_rows(toy(lid_band=(None, 13.0)), V1)
+    row = next(r for r in rows if r["stat"] == "lid_median")
+    assert row["band_width"] is None
+    tex = floors_table({"glove": rows})
+    assert "one-sided" in tex
+
+
+def _line(sha: str, path: str) -> str:
+    return f"ranking-transfer@{sha} paper/sources/ranking-transfer/{path} sha256:0123456789abcdef"
+
+
+def test_check_provenance_refuses_mixed_commits():
+    # Catches: a check that compares nothing, and one that always raises.
+    same = [_line("aaaaaaaaaaaa", f"{f}/analysis.json") for f in ("sift", "glove")]
+    other = ["benchmark-algos@5eb35374840c docs/results/x.json sha256:ca12b3b55935957f"]
+    assert check_provenance(same + other) == "aaaaaaaaaaaa"
+    mixed = same + [_line("bbbbbbbbbbbb", "nytimes/analysis.json")]
+    with pytest.raises(ValueError, match="nytimes/analysis.json"):
+        check_provenance(mixed)
+
+
+def _analysis(groups: list[str]) -> dict:
+    return {"corpora": [_corpus(f"{g}_x", g, 1.0) for g in groups]}
+
+
+def _final():
+    analyses = {
+        "sift": _analysis(["real", "twin", "v4"]),
+        "glove": _analysis(["real", "twin", "v1"]),
+        "nytimes": _analysis(["real", "twin", "v3"]),
+    }
+    commits = {f: "c0ffee" for f in analyses}
+    return analyses, commits
+
+
+def test_check_final_run_accepts_one_commit_with_the_new_corpora():
+    analyses, commits = _final()
+    assert check_final_run(analyses, commits) == "c0ffee"
+
+
+def test_check_final_run_refuses_a_family_at_another_commit():
+    analyses, commits = _final()
+    commits["glove"] = "beef"
+    with pytest.raises(ValueError, match="glove"):
+        check_final_run(analyses, commits)
+
+
+def test_check_final_run_refuses_an_unknown_commit():
+    analyses, commits = _final()
+    commits = {f: "unknown" for f in commits}
+    with pytest.raises(ValueError, match="unknown"):
+        check_final_run(analyses, commits)
+
+
+def test_check_final_run_refuses_results_without_the_twin():
+    # The 2026-12-20 results have no twin; catches the twin check deleted.
+    analyses, commits = _final()
+    analyses["nytimes"] = _analysis(["real", "v3"])
+    with pytest.raises(ValueError, match="nytimes"):
+        check_final_run(analyses, commits)
+
+
+def test_check_final_run_refuses_sift_without_v4():
+    analyses, commits = _final()
+    analyses["sift"] = _analysis(["real", "twin"])
+    with pytest.raises(ValueError, match="sift"):
+        check_final_run(analyses, commits)

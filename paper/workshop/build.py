@@ -15,6 +15,7 @@ paper/workshop/figures/*.pdf.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -138,6 +139,33 @@ def check_provenance(lines: list[str]) -> str:
         detail = "; ".join(f"{sha}: {', '.join(p)}" for sha, p in by_sha.items())
         raise ValueError(f"ranking-transfer files come from several commits: {detail}")
     return next(iter(by_sha))
+
+
+def check_source_hashes(lines: list[str], root: Path, required: list[str]) -> None:
+    """Every file the build reads (as `<family>/<name>` under
+    paper/sources/ranking-transfer/) has a ranking-transfer PROVENANCE line,
+    and its sha256 prefix matches the file on disk."""
+    recorded = {}
+    for line in lines:
+        if not line.startswith("ranking-transfer@"):
+            continue
+        _, path, digest = line.split()[:3]
+        recorded[path.removeprefix("docs/results/ranking-transfer/")] = (
+            digest.removeprefix("sha256:")
+        )
+    problems = []
+    for rel in required:
+        if rel not in recorded:
+            problems.append(f"{rel}: no PROVENANCE line")
+            continue
+        data = (root / "paper" / "sources" / "ranking-transfer" / rel).read_bytes()
+        actual = hashlib.sha256(data).hexdigest()[: len(recorded[rel])]
+        if actual != recorded[rel]:
+            problems.append(
+                f"{rel}: sha256 {actual} on disk, {recorded[rel]} in PROVENANCE"
+            )
+    if problems:
+        raise ValueError("sources do not match PROVENANCE.txt: " + "; ".join(problems))
 
 
 def check_final_run(analyses: dict[str, dict], commits: dict[str, str]) -> str:
@@ -498,6 +526,9 @@ def fig_rank_transfer(analyses: dict[str, dict], out: Path) -> None:
 def load_inputs() -> tuple[dict[str, dict], str, str]:
     lines = (SOURCES / "PROVENANCE.txt").read_text().splitlines()
     copied_from = check_provenance(lines)
+    check_source_hashes(
+        lines, ROOT, [f"{f}/{n}" for f in FAMILIES for n in ("analysis.json", "COMMIT")]
+    )
     analyses = {f: json.loads((RT / f / "analysis.json").read_text()) for f in FAMILIES}
     commits = {f: (RT / f / "COMMIT").read_text().strip() for f in FAMILIES}
     for f, a in analyses.items():

@@ -157,3 +157,23 @@ def test_group_cost_range_is_percent_from_the_real_mean():
     }
     assert group_cost_range(a, "twin", "hnsw_ndis@0.90") == pytest.approx((20.0, 50.0))
     assert group_cost_range(a, "c", "hnsw_ndis@0.90") is None
+
+
+def test_check_source_hashes_refuses_a_file_that_differs_from_provenance(tmp_path):
+    # Catches: a re-copied analysis.json that PROVENANCE no longer describes,
+    # and a file the build reads with no PROVENANCE line at all.
+    import hashlib
+
+    from paper.workshop.build import check_source_hashes
+
+    f = tmp_path / "paper/sources/ranking-transfer/sift/analysis.json"
+    f.parent.mkdir(parents=True)
+    f.write_text("{}")
+    h = hashlib.sha256(b"{}").hexdigest()[:16]
+    line = f"ranking-transfer@aaaaaaaaaaaa docs/results/ranking-transfer/sift/analysis.json sha256:{h}"
+    check_source_hashes([line], tmp_path, ["sift/analysis.json"])  # matches: no error
+    f.write_text('{"x": 1}')
+    with pytest.raises(ValueError, match="sift/analysis.json"):
+        check_source_hashes([line], tmp_path, ["sift/analysis.json"])
+    with pytest.raises(ValueError, match="glove/COMMIT"):
+        check_source_hashes([line], tmp_path, ["glove/COMMIT"])

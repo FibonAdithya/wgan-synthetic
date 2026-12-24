@@ -158,3 +158,131 @@ def test_cli_writes_samples_and_metadata_with_the_input_hash(tmp_path):
     assert meta["fit_rows"] == 3000
     # Fitted on the unit sphere, so samples sit near it.
     assert np.median(np.linalg.norm(samples, axis=1)) == pytest.approx(1.0, abs=0.2)
+
+
+# ------------------------------------------------------------ tier-2 twin --
+
+
+def twin_data(seed: int = 0) -> tuple[np.ndarray, list[np.ndarray]]:
+    """3,000 and 7,000 rows of two 4-d Gaussians, 20 apart, with different
+    non-diagonal covariances."""
+    rng = np.random.default_rng(seed)
+    d = 4
+    a = rng.standard_normal((d, d))
+    b = rng.standard_normal((d, d))
+    covs = [a @ a.T + 0.5 * np.eye(d), 0.5 * (b @ b.T) + 0.2 * np.eye(d)]
+    m0 = np.zeros(d)
+    m1 = np.full(d, 10.0)  # 20 apart
+    x = np.vstack(
+        [
+            rng.multivariate_normal(m0, covs[0], size=3000),
+            rng.multivariate_normal(m1, covs[1], size=7000),
+        ]
+    )
+    return x.astype(np.float32), covs
+
+
+def _rel(a: np.ndarray, b: np.ndarray) -> float:
+    return float(np.linalg.norm(a - b) / np.linalg.norm(b))
+
+
+def test_twin_recovers_two_full_covariance_clusters():
+    # Catches: diagonal-only covariance; weights not from row shares.
+    x, covs = twin_data()
+    model = shallow.fit_twin(x, n_clusters=2, seed=0, ridge_frac=0.0)
+    order = np.argsort(model.means[:, 0])  # the cluster at the origin first
+    np.testing.assert_allclose(model.weights[order], [0.3, 0.7], atol=0.02)
+    for c, true_cov in zip(order, covs):
+        fitted = model.chols[c] @ model.chols[c].T
+        assert _rel(fitted, true_cov) < 0.10
+
+
+def test_twin_ridge_is_five_percent_of_the_cluster_mean_eigenvalue():
+    # The whole matrix, not its diagonal: catches a ridge added to every entry,
+    # dropping the / d, and an unbiased (n - 1) covariance.
+    x, _ = twin_data()
+    x = x[:3000]  # one cluster
+    d = x.shape[1]
+    model = shallow.fit_twin(x, n_clusters=1, seed=0, ridge_frac=0.05)
+    cov_fit = model.chols[0] @ model.chols[0].T
+    cov_emp = np.cov(x.astype(np.float64), rowvar=False, bias=True)
+    ridge = 0.05 * np.trace(cov_emp) / d
+    np.testing.assert_allclose(
+        cov_fit - cov_emp, ridge * np.eye(d), rtol=1e-6, atol=1e-9
+    )
+
+
+def test_twin_one_row_cluster_gets_the_median_ridge():
+    # A one-row cluster has zero covariance, so its own ridge is zero and the
+    # Cholesky factorisation would fail. Catches: the 1e-12 floor used as the
+    # fallback instead of the other clusters' median ridge.
+    rng = np.random.default_rng(5)
+    d = 4
+    x = 0.1 * rng.standard_normal((2000, d))
+    x = np.vstack([x, [[100.0] * d]]).astype(np.float32)
+    model = shallow.fit_twin(x, n_clusters=2, seed=0, ridge_frac=0.05)
+    lone = int(np.argmax(model.means[:, 0]))
+    other = 1 - lone
+    assert model.weights[lone] == pytest.approx(1 / 2001)
+    cov_other = np.cov(x[:2000].astype(np.float64), rowvar=False, bias=True)
+    r_other = 0.05 * np.trace(cov_other) / d
+    np.testing.assert_allclose(
+        model.chols[lone] @ model.chols[lone].T, r_other * np.eye(d), rtol=1e-6
+    )
+    assert np.all(np.isfinite(model.chols[other]))
+
+
+def test_twin_samples_have_the_fitted_covariance():
+    # Catches: z @ chol instead of z @ chol.T, a sample branch that ignores
+    # chols, and clusters drawn with the wrong weights.
+    x, _ = twin_data()
+    model = shallow.fit_twin(x, n_clusters=2, seed=0, ridge_frac=0.0)
+    s = shallow.sample(model, 200_000, seed=0)
+    dist = ((s[:, None, :] - model.means[None, :, :].astype(np.float32)) ** 2).sum(-1)
+    near = dist.argmin(axis=1)
+    for c in range(2):
+        sc = s[near == c].astype(np.float64)
+        assert len(sc) / len(s) == pytest.approx(model.weights[c], abs=0.01)
+        assert _rel(np.cov(sc, rowvar=False), model.chols[c] @ model.chols[c].T) < 0.05
+
+
+def test_twin_sampling_is_reproducible_for_a_seed():
+    x, _ = twin_data()
+    model = shallow.fit_twin(x, n_clusters=2, seed=0)
+    a = shallow.sample(model, 500, seed=1)
+    b = shallow.sample(model, 500, seed=1)
+    c = shallow.sample(model, 500, seed=2)
+    assert a.shape == (500, 4) and a.dtype == np.float32
+    np.testing.assert_array_equal(a, b)
+    assert not np.array_equal(a, c)
+
+
+def test_cli_writes_twin_metadata(tmp_path):
+    # Catches: twin settings dropped from the metadata (they are written only
+    # for mppca today), or the ridge fraction not recorded.
+    x, _ = two_cluster_data(3000)
+    src = tmp_path / "real.npy"
+    np.save(src, x)
+    out = tmp_path / "out" / "twin.npy"
+    shallow.main(
+        [
+            "--real-path",
+            str(src),
+            "--model",
+            "twin",
+            "--clusters",
+            "2",
+            "--fit-seed",
+            "3",
+            "--num-samples",
+            "300",
+            "--out",
+            str(out),
+        ]
+    )
+    assert np.load(out).shape == (300, 8)
+    meta = json.loads(out.with_suffix(".json").read_text())
+    assert meta["model"] == "twin"
+    assert (meta["clusters"], meta["clusters_nonempty"], meta["fit_seed"]) == (2, 2, 3)
+    assert meta["ridge_frac"] == 0.05
+    assert meta["rank"] is None

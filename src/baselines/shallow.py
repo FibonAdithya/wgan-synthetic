@@ -1,6 +1,6 @@
 """Shallow density baselines for the SIFT, GloVe and NYTimes gates.
 
-Two models, fitted to the rows of a real corpus and sampled to an `.npy` that
+Three models, fitted to the rows of a real corpus and sampled to an `.npy` that
 `eda_report --synthetic-path` measures like any GAN rung's samples:
 
 - ``gaussian``: one full-covariance Gaussian.
@@ -10,6 +10,12 @@ Two models, fitted to the rows of a real corpus and sampled to an `.npy` that
   eigenvectors scaled by sqrt(eigenvalue - sigma^2), plus isotropic noise
   sigma^2 equal to the mean of the discarded eigenvalues (the PPCA maximum
   likelihood estimate). Cluster weights are the clusters' row shares.
+- ``twin``: a tier-2 synthetic twin following Herman (arXiv 2609.00364,
+  appendix, "Tier 2"). We run the same k-means as ``mppca`` and give each
+  cluster its full covariance plus a ridge of 5% of that cluster's mean
+  eigenvalue (``0.05 * trace(cov) / d``). Herman also checks the twin against
+  his own cluster panel within 2%; we do not compute that panel, so the check
+  is omitted.
 
 cuVS also draws each row's norm from a per-cluster model. We leave that out,
 because every gate L2-normalises a set before measuring it, so a norm model
@@ -50,6 +56,13 @@ class MPPCAModel:
     noise_std: np.ndarray  # (C,), sigma
 
 
+@dataclass(frozen=True)
+class TwinModel:
+    weights: np.ndarray  # (C,), sums to 1
+    means: np.ndarray  # (C, d)
+    chols: np.ndarray  # (C, d, d) lower-triangular, cov_c = chols[c] @ chols[c].T
+
+
 def fit_gaussian(x: np.ndarray) -> GaussianModel:
     x = np.asarray(x, dtype=np.float64)
     mean = x.mean(axis=0)
@@ -78,17 +91,28 @@ def _ppca(xc: np.ndarray, rank: int) -> tuple[np.ndarray, np.ndarray, float]:
     return mu, comps, noise_var
 
 
-def fit_mppca(x: np.ndarray, n_clusters: int, rank: int, seed: int) -> MPPCAModel:
-    x = np.asarray(x, dtype=np.float32)
+def _cluster(
+    x: np.ndarray, n_clusters: int, seed: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """k-means labels, per-cluster row counts and the non-empty cluster ids.
+
+    Shared by ``mppca`` and ``twin`` so the two differ only in the
+    per-cluster model."""
     km = MiniBatchKMeans(
         n_clusters=n_clusters,
         random_state=seed,
         batch_size=max(4096, 4 * n_clusters),
         n_init=3,
     )
-    labels = km.fit_predict(x)
+    labels = km.fit_predict(np.asarray(x, dtype=np.float32))
     counts = np.bincount(labels, minlength=n_clusters)
     keep = np.flatnonzero(counts)  # k-means can leave a cluster empty
+    return labels, counts, keep
+
+
+def fit_mppca(x: np.ndarray, n_clusters: int, rank: int, seed: int) -> MPPCAModel:
+    x = np.asarray(x, dtype=np.float32)
+    labels, counts, keep = _cluster(x, n_clusters, seed)
     xd = x.astype(np.float64)
     means, comps, noise = [], [], []
     for c in keep:
@@ -109,11 +133,52 @@ def fit_mppca(x: np.ndarray, n_clusters: int, rank: int, seed: int) -> MPPCAMode
     )
 
 
-def sample(model: GaussianModel | MPPCAModel, n: int, seed: int) -> np.ndarray:
+def fit_twin(
+    x: np.ndarray, n_clusters: int, seed: int, ridge_frac: float = 0.05
+) -> TwinModel:
+    x = np.asarray(x, dtype=np.float32)
+    labels, counts, keep = _cluster(x, n_clusters, seed)
+    xd = x.astype(np.float64)
+    d = x.shape[1]
+    means, covs, ridges = [], [], []
+    for c in keep:
+        xc = xd[labels == c]
+        mu = xc.mean(axis=0)
+        r = xc - mu
+        cov = (r.T @ r) / len(xc)  # divide by n, as _ppca does
+        means.append(mu)
+        covs.append(cov)
+        ridges.append(ridge_frac * float(np.trace(cov)) / d)
+    ridges = np.array(ridges)
+    # A one-row (or all-identical) cluster has zero covariance, so its own
+    # ridge is zero and the factorisation fails; give it the typical ridge of
+    # the others, as fit_mppca does with the noise.
+    ok = np.isfinite(ridges) & (ridges > 0)
+    fallback = max(float(np.median(ridges[ok])) if ok.any() else 0.0, 1e-12)
+    ridges = np.where(ok, ridges, fallback)
+    chols = np.stack(
+        [np.linalg.cholesky(cov + rg * np.eye(d)) for cov, rg in zip(covs, ridges)]
+    )
+    return TwinModel(
+        weights=counts[keep] / counts.sum(), means=np.stack(means), chols=chols
+    )
+
+
+def sample(
+    model: GaussianModel | MPPCAModel | TwinModel, n: int, seed: int
+) -> np.ndarray:
     rng = np.random.default_rng(seed)
     if isinstance(model, GaussianModel):
         z = rng.standard_normal((n, model.mean.shape[0]))
         return (model.mean + z @ model.chol.T).astype(np.float32)
+    if isinstance(model, TwinModel):
+        c = rng.choice(len(model.weights), size=n, p=model.weights)
+        out = np.empty((n, model.means.shape[1]), dtype=np.float32)
+        for k in np.unique(c):
+            idx = np.flatnonzero(c == k)
+            z = rng.standard_normal((len(idx), model.means.shape[1]))
+            out[idx] = model.means[k] + z @ model.chols[k].T
+        return out
     c = rng.choice(len(model.weights), size=n, p=model.weights)
     d, r = model.components.shape[1:]
     out = np.empty((n, d), dtype=np.float32)
@@ -139,10 +204,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     p.add_argument("--real-path", type=Path, required=True)
-    p.add_argument("--model", choices=["gaussian", "mppca"], required=True)
+    p.add_argument("--model", choices=["gaussian", "mppca", "twin"], required=True)
     p.add_argument("--clusters", type=int, default=256)
     p.add_argument("--rank", type=int, default=8)
-    p.add_argument("--fit-seed", type=int, default=0, help="k-means seed (mppca only)")
+    p.add_argument(
+        "--fit-seed", type=int, default=0, help="k-means seed (mppca and twin)"
+    )
+    p.add_argument(
+        "--ridge-frac",
+        type=float,
+        default=0.05,
+        help="twin only: ridge as a fraction of each cluster's mean eigenvalue",
+    )
     p.add_argument(
         "--sample-seed", type=int, default=42, help="as the GAN rungs were sampled"
     )
@@ -163,6 +236,10 @@ def main(argv: list[str] | None = None) -> None:
     t0 = time.perf_counter()
     if args.model == "gaussian":
         model = fit_gaussian(x)
+    elif args.model == "twin":
+        model = fit_twin(
+            x, n_clusters=args.clusters, seed=args.fit_seed, ridge_frac=args.ridge_frac
+        )
     else:
         model = fit_mppca(
             x, n_clusters=args.clusters, rank=args.rank, seed=args.fit_seed
@@ -172,12 +249,14 @@ def main(argv: list[str] | None = None) -> None:
     t2 = time.perf_counter()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     np.save(args.out, s)
+    clustered = args.model in ("mppca", "twin")
     meta = {
         "model": args.model,
-        "clusters": args.clusters if args.model == "mppca" else None,
-        "clusters_nonempty": int(len(model.weights)) if args.model == "mppca" else None,
+        "clusters": args.clusters if clustered else None,
+        "clusters_nonempty": int(len(model.weights)) if clustered else None,
         "rank": args.rank if args.model == "mppca" else None,
-        "fit_seed": args.fit_seed if args.model == "mppca" else None,
+        "fit_seed": args.fit_seed if clustered else None,
+        "ridge_frac": args.ridge_frac if args.model == "twin" else None,
         "sample_seed": args.sample_seed,
         "num_samples": args.num_samples,
         "preprocess": args.preprocess,

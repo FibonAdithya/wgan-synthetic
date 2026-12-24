@@ -437,7 +437,7 @@ def fig_rank_transfer(analyses: dict[str, dict], out: Path) -> None:
         [seen[n] for n in names],
         names,
         loc="lower center",
-        ncol=min(len(seen), 8),
+        ncol=math.ceil(len(names) / 2),
         fontsize=6.5,
         bbox_to_anchor=(0.5, -0.02),
         handletextpad=0.2,

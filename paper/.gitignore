@@ -16,3 +16,5 @@ main.pdf
 writeup.pdf
 __pycache__/
 figures/png/
+workshop/figures/*.png
+workshop/main.pdf

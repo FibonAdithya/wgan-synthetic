@@ -125,8 +125,9 @@ table; the old values stay in git at `d98fe0d`.
   16.36 to 16.41 against real 17.58 to 17.79, inside the band (from 16.10), and
   need 5% to 8% less HNSW work than the real mean, below the real floor. On
   NYTimes v3_best is the rung closest to real on the statistics (D_gate 1.56;
-  next is MPPCA C1024 r32 s1 at 3.54), and it is 22% to 35% easier than real on every
-  cost. v3_best fails here only because this 20,000-row draw of its samples
+  next is MPPCA C1024 r32 s1 at 3.54), and it is 13% to 35% easier than real on every
+  cost (IVF 0.95 -13%, IVF 0.90 -22%, HNSW 0.90 -33%, HNSW 0.95 -35%; corrected
+  2026-12-24 from "22% to 35%", which the 2026-12-20 README also said). v3_best fails here only because this 20,000-row draw of its samples
   gives IVF Gini 0.7586, under the band; the gate notes record 0.7704 for the
   draw the band was set against. So with a different draw v3_best would pass
   while being a third easier than real on HNSW.
@@ -141,7 +142,7 @@ table; the old values stay in git at `d98fe0d`.
   cells and arm C s42 last on IVF, and four SIFT MPPCA cells on HNSW. At 0.95:
   four GloVe MPPCA cells on IVF, nine NYTimes MPPCA cells and twin s2 on IVF,
   two SIFT MPPCA cells on HNSW, and SIFT v4 s42 step 100k and s43 best on IVF. IVF work saturates as it approaches a full scan (NYTimes
-  real already scans 53% at 0.90), so on NYTimes IVF separates corpora less than
+  real already scans 54% of the base on average at 0.90), so on NYTimes IVF separates corpora less than
   HNSW does.
 - **The twin.** Herman's tier-2 recipe (k = 64, full covariance per cluster, 5%
   ridge) fails every gate, with LID above the band on all three families, and
@@ -171,8 +172,8 @@ table; the old values stay in git at `d98fe0d`.
   HNSW work by at most 0.01 on SIFT and NYTimes. It is the only failing band
   for the two rejected real SIFT draws and for NYTimes v3_best.
   So all four statistics carry some of the ranking. The verdicts that disagree
-  with cost have three sources: a band narrower than real's own spread (SIFT
-  IVF Gini), bands much wider than it (GloVe LID and contrast, SIFT LID), and a
+  with cost have three sources: a band about as wide as real's own spread and
+  centred off this run's real mean (SIFT IVF Gini), bands much wider than it (GloVe LID and contrast, SIFT LID), and a
   statistic whose distance from real does not track cost on that family (GloVe
   and SIFT hubness skew).
 - **Rung order.** On GloVe the order is the same on the statistics and on cost
@@ -198,10 +199,14 @@ table; the old values stay in git at `d98fe0d`.
   unverified: we did not measure probe counts per cell). HNSW work on MPPCA
   spans real's floor (-12% to +17%). The Gaussian is twice as hard as real on
   both indexes and is far out on every statistic.
-- **The SIFT IVF Gini band rejects real.** Real IVF
-  Gini over these ten draws is 0.268 to 0.317, and the band starts at 0.2796, so
-  two real draws fail. The band was set as real mean +/- 8% from a different set
-  of ten draws (0.2866 to 0.3180, `gates/sift.yaml`). The two failing draws are
+- **The SIFT IVF Gini band rejects real.** Real IVF Gini over these ten draws is
+  0.268 to 0.317 (mean 0.2952), and the band is 0.2796 to 0.3283, so two real
+  draws fail. The band is slightly wider than this spread (0.0487 against
+  0.0485); the draws fail because the band is centred on 0.3039, the mean of a
+  different set of ten draws (0.2866 to 0.3180, `gates/sift.yaml`) measured in
+  August 2026 on another machine. We have not separated the draw from the
+  machine. (Corrected 2026-12-24: an earlier version of this README, and the
+  workshop spec, called the band "narrower than real's own spread".) The two failing draws are
   within 3.1% of the real mean on every cost, so the failure says nothing about
   search difficulty. SIFT v4 s42 step 100k passed all four bands when measured
   on tig-gpu-vast on 2026-12-21 and fails IVF Gini (0.2776) and hubness skew

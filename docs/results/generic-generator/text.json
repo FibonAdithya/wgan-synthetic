@@ -1,10 +1,10 @@
 {
-  "as_of": "Report of 24 December 2026. All nine seed-42 runs of round 1 are measured. Seed 1 is running for the two cells that passed, and round 2, with the trainer's evaluation aligned to the gate's, is queued behind it.",
+  "as_of": "Report of 24 December 2026. All nine seed-42 runs of round 1 are measured, and arm C's seed-1 run on SIFT. Its seed-1 run on GloVe is in progress, and round 2, with the trainer's evaluation aligned to the gate's, is queued behind it.",
   "summary": [
     "Each family's admitted generator was designed after probing one corpus, so a new corpus needs the same work again. We therefore test whether one generator and one critic, defined once, are admitted by the gates of SIFT, GloVe and NYTimes. We compare three arms on each corpus, all trained for 100,000 steps with one training block: <b>C</b>, the control, is the existing MLP generator with the existing set critic; <b>T</b> replaces the generator with a transformer; <b>TT</b> also replaces the critic with a set transformer.",
     "<b>Result at seed 42: the transformer design is not supported.</b> Neither transformer arm passes its gate on any corpus. Arm T passes 1 of 4 bands on NYTimes, none on SIFT and 3 of 4 on GloVe; arm TT passes 2, none and none. The control, arm C, passes all four bands on SIFT and on GloVe, and none on NYTimes.",
-    "<b>What follows under the reading we fixed before the runs.</b> The design would be supported if arm T or TT were admitted on all three corpora, and a cell that fails at seed 42 cannot be admitted, so it is not. The control was added to tell us whether the transformer generator is needed, and on SIFT and GloVe it is not: with the same set critic the plain MLP passes and the transformer fails. On NYTimes no arm passes. Admission needs seeds 42 and 1, so arm C is not admitted yet either; its seed-1 runs on SIFT and GloVe are queued.",
-    "<b>SIFT is the unexpected result.</b> Arm C passes all four SIFT bands at its selected checkpoint and at its last step, with a plain MLP and no regularizer, where the admitted rung <code>v4</code> uses a structured gated generator and two regularizers. Both transformer arms fail all four SIFT bands: their LID falls to about 12 (T) and 10 (TT) within 5,000 steps, against 18.8 for real, and stays there.",
+    "<b>What follows under the reading we fixed before the runs.</b> The design would be supported if arm T or TT were admitted on all three corpora, and a cell that fails at seed 42 cannot be admitted, so it is not. The control was added to tell us whether the transformer generator is needed, and on SIFT and GloVe it is not: with the same set critic the plain MLP passes at seed 42 and the transformer fails. On NYTimes no arm passes. Admission needs seeds 42 and 1. On SIFT arm C fails the hubness band at seed 1, so its pass is seed-dependent and it is not admitted there. Its seed-1 run on GloVe is in progress.",
+    "<b>SIFT is the unexpected result, at one seed.</b> At seed 42 arm C passes all four SIFT bands at its selected checkpoint and at its last step, with a plain MLP and no regularizer, where the admitted rung <code>v4</code> uses a structured gated generator and two regularizers. At seed 1 it passes LID, contrast and IVF Gini, and its hubness skew reads 2.17, above the band (which ends at 2.05). Both transformer arms fail all four SIFT bands: their LID falls to about 12 (T) and 10 (TT) within 5,000 steps, against 18.8 for real, and stays there.",
     "<b>NYTimes.</b> Arm T comes closest, and part of its miss comes from the selection rule. The trainer selected step 5,000, where its own evaluation matched real's LID (59.3 against 59.4). At the gate's conditions that checkpoint reads 61.76, above the band, because the trainer's real and the gate's real differ on this corpus. Its hubness skew and IVF Gini are just below their bands. Arm TT's selected checkpoint has LID and contrast inside and the same two statistics below.",
     "<b>GloVe.</b> Arm C passes at step 8,000. Arm T misses hubness skew alone at its selected checkpoint (3.10 against a lower bound of 3.46). GloVe carries little weight alone, because 8 of the 18 MPPCA cells of the shallow baselines pass the same bands.",
     "Every number in this report is measured unless it is marked as an estimate or as quoted. The last section gives the source of each."
@@ -20,7 +20,8 @@
     ],
     "sift": [
       "We measured each arm on the GPU box at the gate's conditions, with real measured in the same job. Real passes all four bands there, so the verdicts count.",
-      "Arm C passes all four bands at its selected checkpoint (step 97,000) and at its last step. Arm T's selected checkpoint is step 1,000, the last evaluation before its statistics moved away from real, and it fails all four bands: LID, hubness skew and IVF Gini are below and contrast is above. Arm TT fails all four in the same directions. Low LID and high contrast mean that both transformer samples are easier to search than real."
+      "Arm C passes all four bands at its selected checkpoint (step 97,000) and at its last step. Arm T's selected checkpoint is step 1,000, the last evaluation before its statistics moved away from real, and it fails all four bands: LID, hubness skew and IVF Gini are below and contrast is above. Arm TT fails all four in the same directions. Low LID and high contrast mean that both transformer samples are easier to search than real.",
+      "At seed 1 arm C passes LID, contrast and IVF Gini and is above the hubness band, at its selected checkpoint (2.17 at step 75,000) and at its last step (2.28). The dense rungs before <code>v4</code> failed SIFT in the same way: the gate file quotes 2.10 for <code>v1</code> and 2.15 for <code>v1_5</code>. Under the reading we fixed, a pass at one seed is seed-dependent, so arm C is not admitted on SIFT."
     ],
     "glove": [
       "We measured each arm on the GPU box at the gate's conditions, with real measured in the same job. Real passes all four bands there, so the verdicts count.",
@@ -77,7 +78,7 @@
     "The GPU rates include the evaluation every 1,000 steps. The CPU rates are lower bounds, because they divide the last logged step by the time from the start of training to the last reading."
   ],
   "missing": [
-    "<b>Seed 1.</b> Running for arm C on SIFT (job <code>wgan-synthetic-20261224T022512Z-523d92</code>) and queued behind it for GloVe (<code>wgan-synthetic-20261224T022514Z-e48415</code>). No other cell passed at seed 42, so no other seed-1 run is queued. Until those two are measured, no arm is admitted on any corpus.",
+    "<b>Seed 1 on GloVe.</b> Arm C's seed-1 run on GloVe is in progress (job <code>wgan-synthetic-20261224T022514Z-e48415</code>). No other cell of round 1 passed at seed 42, so no other seed-1 run is queued.",
     "<b>Round 2.</b> On NYTimes the trainer's selection target for LID lies above the gate's band, so the spec's rule selected a checkpoint of arm T that fails LID from above. The owner decided on 24 December to align the trainer's evaluation with the gate's. With the new key <code>training.gate_reference_path</code> the trainer aims at the statistics the gate itself reports for real, measured on the gate's own 20,000 real rows, against 20,000 generated rows. We checked that this target equals the gate's real exactly on all three corpora. The nine cells are queued again at seed 42 and 100,000 steps under <code>configs/generic-r2/</code>, the three NYTimes cells first, after two new pilots. Round 2 will be reported beside round 1. This report covers round 1 only.",
     "<b>Run length.</b> Over the last 40,000 steps of round 1 arm T moves away from real on all three corpora, so a longer run would not help it. Arm TT on NYTimes is the one cell still improving at step 100,000 (its selected checkpoint is step 81,000). Round 2 keeps 100,000 steps.",
     "<b>When access to the box returned.</b> The runs finished at 12:49 UTC on 23 December. From 15:41 UTC that day our checks of the box were refused, and at 02:23 UTC on 24 December the owner's ordinary login worked. Our half-hourly check offered one key file and bypassed the ssh agent, so it could not see access return through another key, and we do not know when it did. Nothing was lost.",
@@ -88,16 +89,16 @@
   ],
   "sources": [
     [
-      "The nine seed-42 runs: gate verdicts with real beside them, copy shares, effective rank and neighbour distances",
+      "The nine seed-42 runs and arm C's seed-1 run on SIFT: gate verdicts with real beside them, copy shares, effective rank and neighbour distances",
       "measured",
       "<code>finished/&lt;run&gt;/gate/*.json</code>, <code>verdicts.tsv</code>, <code>copy_share.json</code>, <code>eda/summary.json</code>; GPU jobs on <code>tig-gpu-vast</code> at commit <code>04fc303</code>, named in each <code>provenance.json</code>",
-      "21 to 23 December 2026"
+      "21 to 24 December 2026"
     ],
     [
-      "The nine runs: statistics during training, Wasserstein estimate, critic scores, attention entropy, training rate",
+      "The same runs: statistics during training, Wasserstein estimate, critic scores, attention entropy, training rate",
       "measured",
       "<code>finished/&lt;run&gt;/run_metadata.json</code>, same jobs",
-      "21 to 23 December 2026"
+      "21 to 24 December 2026"
     ],
     [
       "Pilots of arms T and TT on NYTimes",
@@ -130,7 +131,7 @@
       "set 17 September 2026"
     ],
     [
-      "The admitted rungs and v0: the four statistics",
+      "The admitted rungs, v0, and the hubness skew of the dense SIFT rungs v1 and v1_5",
       "quoted",
       "the band comments in the three gate files",
       "not measured here"
@@ -147,5 +148,8 @@
       "<code>docs/results/shallow-baselines/README.md</code> on branch <code>shallow-baselines</code>",
       "measured there on 18 December 2026"
     ]
-  ]
+  ],
+  "cell_notes": {
+    "c_glove_s1": "running on the GPU box"
+  }
 }

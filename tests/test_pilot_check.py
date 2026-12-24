@@ -246,6 +246,29 @@ def test_fingerprint_changes_with_the_model_and_the_training(block, key, value):
     assert config_fingerprint(config) != before
 
 
+def test_round_2_pilot_covers_its_arm_on_every_family_and_round_1_does_not():
+    """The gate reference names a different file per family, as the data block
+    does, so it counts by its presence. Catches: a fingerprint that takes in
+    the path (the NYTimes pilot would cover no SIFT or GloVe run of round 2),
+    and one that ignores the key (a round-1 pilot would cover round 2, whose
+    evaluations measure other rows)."""
+    r2 = GENERIC.parent / "generic-r2"
+
+    def load2(name):
+        return yaml.safe_load((r2 / f"{name}.yaml").read_text())
+
+    for arm in ("t", "tt"):
+        pilot = config_fingerprint(load2(f"pilot_{arm}_nytimes_s42"))
+        paths = set()
+        for name in (f"{arm}_nytimes_s42", f"{arm}_sift_s42", f"{arm}_glove_s1"):
+            config = load2(name)
+            paths.add(config["training"]["gate_reference_path"])
+            assert config_fingerprint(config) == pilot, name
+        assert len(paths) == 3
+        assert pilot != config_fingerprint(load(f"pilot_{arm}_nytimes_s42"))
+        assert pilot != config_fingerprint(load(f"{arm}_nytimes_s42"))
+
+
 def test_pilot_covers():
     """Catches a pass that is not the JSON true, a missing fingerprint and a
     stale one each being read as cover."""

@@ -329,3 +329,65 @@ Each job copies its results to a directory outside the job's checkout and writes
 - The job script for one family's runs, and how the queue on the chosen box is used.
 - The report: one self-contained HTML file with a README holding the claim table.
 - Updating `PROJECT_DOCUMENTATION.md` (`generator_type`, `critic_type`) when the code lands.
+
+## Round 2: the trainer's evaluation at the gate's conditions
+
+Approved by the owner on 2026-12-24, after the nine seed-42 runs of round 1 were read
+(`docs/results/generic-generator/README.md`).
+
+### Why
+
+`select_on: gate` keeps the checkpoint whose LID and contrast are closest to real in the
+trainer's own evaluation. That evaluation measures the run's held-out rows, and the gate
+measures something else:
+
+| | trainer, round 1 | gate |
+|---|---|---|
+| real rows | the held-out 5% of the training file | 20,000 rows of the family's gate file |
+| NYTimes real file | as shipped, exact duplicates kept | the cleaned corpus |
+| rows measured | 12,490 (NYTimes), 50,000 (SIFT), 12,500 (GloVe) | 20,000 |
+
+On NYTimes the trainer's real therefore reads LID 59.44 where the gate's reads 55.97, and
+the trainer's target corresponds to an LID above the band. In round 1 the trainer selected
+step 5,000 of arm T on NYTimes, where its own evaluation read 59.3, and that checkpoint
+reads 61.76 at the gate's conditions (band 53.21 to 58.81).
+
+### What changes
+
+One optional key, `training.gate_reference_path`: the family's gate file. When it is set:
+
+- **The real side is the gate's own real rows.** We pick them the way `eda_report` does for
+  a gate measurement: 50,000 rows of the file drawn with seed 42, L2-normalised, then cut
+  to 20,000 with seed 42 inside `ann_difficulty.compute`. We measured on 2026-12-24 that
+  this reproduces the gate's real statistics exactly on all three corpora (largest
+  difference 0.0 against the nine jobs' `gate/real.json`).
+- **The generated side is 20,000 rows** at each evaluation, measured with the same seed.
+- **The score is unchanged**: the relative gaps of LID and contrast, summed. Scoring
+  hubness skew and IVF Gini as well would bring selection closer to choosing by the gate
+  itself, and hubness skew swings between evaluations (1.3 to 3.1 in one run), so we do
+  not.
+
+Nothing else changes: the training rows, the holdout, the critic readouts and the other
+evaluation statistics are as before, and so is `select_on: gate` without the key. The bands
+and every existing config are untouched.
+
+The trainer refuses the key unless `select_on` is `gate`, the run is unflagged, the rows are
+L2-normalised and neither centred nor whitened, and the generator's output is normalised:
+under any other setting the generated rows and the gate's rows are not in the same space.
+
+### Runs
+
+- Configs in `configs/generic-r2/`, with the same names as round 1 and differing from them
+  in that key alone. Results under `/workspace/generic-generator-r2/`.
+- The two pilots are run again, because a pilot's verdict covers a model and training
+  block and the training block has changed.
+- The nine cells at seed 42 and 100,000 steps, the three NYTimes cells first. Seed 1 for
+  the cells that pass, as in round 1.
+- The reading is the one fixed before round 1. Round 2 is reported beside round 1, as the
+  anti-goal on tuning requires for a change made after seeing a gate result.
+
+### Not part of round 2
+
+Run length stays 100,000 steps. Over the last 40,000 steps of round 1 arm T moves away from
+real on all three corpora, so a longer run would not help it; arm TT on NYTimes is the one
+cell still improving at step 100,000.

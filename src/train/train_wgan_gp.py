@@ -23,6 +23,7 @@ from src.data.dataset import (
     NumpyTensorDataset,
     PreprocessConfig,
     build_training_data,
+    load_descriptors,
 )
 from src.device import cuda_device_index, resolve_device
 from src.models.conditional import BODY, TAIL, FlagConditionedGenerator
@@ -43,8 +44,12 @@ from src.train.flag_batches import FlagBatchStream
 from src.train.gpu_lock import claim_gpu, gpu_lock_key
 from src.train.log_ratio import LogRatioTarget, log_ratio_penalty
 from src.train.selection import (
+    GATE_MAX_VECTORS,
+    GATE_ROWS,
+    GATE_SEED,
     LOGGED,
     SELECTORS,
+    gate_reference_statistics,
     gate_statistics,
     prefixed,
     selection_score,
@@ -482,6 +487,54 @@ def check_output_nonneg(model_cfg: Mapping[str, Any], x_train: np.ndarray) -> No
             "model.output_nonneg is false, but no training row has a negative "
             "entry; set it to true so that the generator shares that support"
         )
+
+
+def gate_reference(
+    config: Mapping[str, Any], *, flagged: bool, distance_floor: float
+) -> dict[str, float | int | None] | None:
+    """The gate's own real statistics, when `training.gate_reference_path` is set.
+
+    With the key, `select_on: gate` aims at the statistics a gate measurement
+    reports for real, and the trainer measures GATE_ROWS generated rows against
+    them, in place of the holdout (see `src/train/selection.py`). Returns None
+    without the key.
+
+    The key is refused wherever the generated rows and the gate's rows would
+    not be in the same space or the same measurement: the gate reads
+    L2-normalised rows of the file as it is.
+    """
+    train_cfg, data_cfg = config["training"], config["data"]
+    path = train_cfg.get("gate_reference_path")
+    if path is None:
+        return None
+    if str(train_cfg.get("select_on", "cov_fro")) != "gate":
+        raise ValueError("training.gate_reference_path needs training.select_on 'gate'")
+    if flagged:
+        raise ValueError(
+            "training.gate_reference_path is not defined with model.n_flags: a "
+            "flagged run is scored per flag against its own holdout"
+        )
+    preprocess = data_cfg["preprocess"]
+    if (
+        not preprocess.get("l2_normalize")
+        or preprocess.get("center")
+        or preprocess.get("whiten")
+        or not output_normalize(config["model"])
+    ):
+        raise ValueError(
+            "training.gate_reference_path needs data.preprocess.l2_normalize true, "
+            "center and whiten false, and a normalised generator output: a gate "
+            "measurement reads L2-normalised rows of the file as it is"
+        )
+    x = load_descriptors(Path(path), file_format=data_cfg["format"])
+    if x.ndim != 2 or x.shape[1] != int(data_cfg["descriptor_dim"]):
+        raise ValueError(
+            f"{path} has shape {x.shape}, but data.descriptor_dim is "
+            f"{data_cfg['descriptor_dim']}"
+        )
+    return gate_reference_statistics(
+        x, metric=data_cfg.get("metric", "l2"), distance_floor=distance_floor
+    )
 
 
 # Below this separation between the real and generated scores the ratio in
@@ -1039,13 +1092,31 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
             )
             for f in (BODY, TAIL)
         }
-    real_gate = (
-        gate_statistics(
-            x_holdout, metric=metric, seed=seed, distance_floor=gate_distance_floor
-        )
-        if select_on == "gate" and not flagged
-        else None
+    # With training.gate_reference_path the target is the gate's own real
+    # statistics and the fake side is GATE_ROWS rows measured with GATE_SEED;
+    # without it, the holdout and as many generated rows, with the run's seed.
+    reference_gate = gate_reference(
+        config, flagged=flagged, distance_floor=gate_distance_floor
     )
+    if reference_gate is not None:
+        real_gate = reference_gate
+        gate_seed = GATE_SEED
+        run_meta["gate_reference"] = {
+            "path": str(train_cfg["gate_reference_path"]),
+            "max_vectors": GATE_MAX_VECTORS,
+            "rows": GATE_ROWS,
+            "seed": GATE_SEED,
+            "real": {key: reference_gate[key] for key in LOGGED},
+        }
+    else:
+        gate_seed = seed
+        real_gate = (
+            gate_statistics(
+                x_holdout, metric=metric, seed=seed, distance_floor=gate_distance_floor
+            )
+            if select_on == "gate" and not flagged
+            else None
+        )
     # Fixed latents for the linear-skip balance readout and the spherical
     # radius/direction-rank readout, drawn from a separate generator so the
     # training stream is exactly what it was.
@@ -1286,13 +1357,28 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
                         except Exception as e:
                             stats["diagnostics_error"] = f"{type(e).__name__}: {e}"
                     if select_on == "gate":
+                        # The holdout-sized sample above serves the moment
+                        # statistics; a gate reference is measured against its
+                        # own row count.
+                        fake_gate = (
+                            sample_generator(
+                                generator=generator,
+                                num_samples=GATE_ROWS,
+                                latent_dim=latent_dim,
+                                batch_size=int(train_cfg["batch_size"]),
+                                device=device,
+                                normalize=norm_out,
+                            )
+                            if reference_gate is not None
+                            else fake_holdout
+                        )
                         # A fake-side failure is contained; see half_gate_stats.
                         gate, score = half_gate_stats(
-                            fake_holdout,
+                            fake_gate,
                             real_gate,
                             prefix="",
                             metric=metric,
-                            seed=seed,
+                            seed=gate_seed,
                             distance_floor=gate_distance_floor,
                         )
                         stats.update(gate)

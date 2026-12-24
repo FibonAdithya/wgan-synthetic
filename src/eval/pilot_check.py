@@ -195,9 +195,18 @@ def config_fingerprint(config: dict[str, Any]) -> str:
     being another model: the run length, the seed, the data and the output
     directory, and `model.output_nonneg`, which the data fix (the pilot runs
     on NYTimes, where it is false; on SIFT it is true).
+
+    `training.gate_reference_path` counts by its presence and not by its
+    value. Which file it names follows from the family, as the data block
+    does. Whether it is set changes what every evaluation measures, so a pilot
+    without it does not stand for a run with it.
     """
     model = {k: v for k, v in config["model"].items() if k != "output_nonneg"}
-    training = {k: v for k, v in config["training"].items() if k != "num_gen_steps"}
+    training = {
+        k: (True if k == "gate_reference_path" else v)
+        for k, v in config["training"].items()
+        if k != "num_gen_steps"
+    }
     text = json.dumps({"model": model, "training": training}, sort_keys=True)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 

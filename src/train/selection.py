@@ -16,6 +16,14 @@ near-isotropic corpus Gini mostly reflects k-means behaviour.
 The holdout is smaller than the canonical N on a dataset page, so these
 numbers rank checkpoints of one run against each other; they are not the
 family's profile and must not be copied into a dataset page.
+
+With `training.gate_reference_path` the real side is no longer the holdout
+but the rows a gate measurement itself reads from the family's gate file
+(`gate_reference_statistics`), and the fake side is `GATE_ROWS` generated
+rows. The target is then the gate's own real statistics. Without that the
+holdout's real can sit outside the gate's band: on NYTimes the holdout keeps
+the corpus's exact duplicates and reads LID 59.4 where the gate's real reads
+56.0 and the band ends at 58.8.
 """
 
 from __future__ import annotations
@@ -35,6 +43,15 @@ SELECTORS = ("cov_fro", "gate")
 GATE_K = 100
 GATE_K_HUB = 10
 GATE_NLIST = 256
+
+# The rows a gate measurement reads from a real file. `eda_report` draws
+# GATE_MAX_VECTORS rows with GATE_SEED (its --max-vectors and --seed
+# defaults), L2-normalises them, and `ann_difficulty.compute` cuts them to
+# GATE_ROWS with the same seed (the gates' canonical n). The job scripts
+# measure every run with these defaults, whatever the run's own seed.
+GATE_MAX_VECTORS = 50000
+GATE_ROWS = 20000
+GATE_SEED = 42
 
 SCORED = ("lid_median", "relative_contrast_median")
 LOGGED = (
@@ -59,6 +76,7 @@ def gate_statistics(
     metric: str,
     seed: int,
     distance_floor: float = DEFAULT_DISTANCE_FLOOR,
+    max_rows: int = 0,
 ) -> dict[str, float | int | None]:
     """The four ANN-difficulty statistics of `x`, plus the LID discard count.
 
@@ -73,6 +91,9 @@ def gate_statistics(
     artefact, not a legitimate query. `zero_rows` and `measured_rows` are
     logged so a run's metadata says how much of the holdout the statistics
     were actually measured on.
+
+    `max_rows` cuts the measured rows to that many, drawn with `seed`, as
+    `ann_difficulty.compute` does for a gate measurement; 0 keeps them all.
 
     `near_duplicate_fraction` is the share of measured rows whose nearest
     other row is within `distance_floor`, the same constant the
@@ -91,19 +112,66 @@ def gate_statistics(
         k=GATE_K,
         k_hub=GATE_K_HUB,
         nlist=GATE_NLIST,
-        max_rows=0,
+        max_rows=max_rows,
         seed=seed,
         metric=metric,
     )
     s = ann_difficulty.summary(m)
     s["zero_rows"] = zero_rows
-    s["measured_rows"] = int(measured.shape[0])
+    s["measured_rows"] = int(m.num_rows)
     s["near_duplicate_fraction"] = (
         float(np.mean(m.nearest_distance <= distance_floor))
         if m.nearest_distance is not None and m.nearest_distance.size
         else None
     )
     return {k: s[k] for k in LOGGED}
+
+
+def gate_reference_rows(x: np.ndarray) -> np.ndarray:
+    """The rows of a real file that a gate measurement reads, L2-normalised.
+
+    The same draw as `src.eval.eda.series.load_series` makes for the real
+    series: at most GATE_MAX_VECTORS rows, chosen with GATE_SEED and kept in
+    file order, then divided by their norms. It is repeated here, not
+    imported, so that the trainer does not depend on the report package;
+    `tests/test_selection.py` checks the two against each other.
+    """
+    if x.shape[0] > GATE_MAX_VECTORS:
+        rng = np.random.default_rng(GATE_SEED)
+        x = x[np.sort(rng.choice(x.shape[0], size=GATE_MAX_VECTORS, replace=False))]
+    x = np.asarray(x)
+    norm = np.linalg.norm(x, axis=1, keepdims=True)
+    return (x / np.clip(norm, 1.0e-8, None)).astype(np.float32, copy=False)
+
+
+def gate_reference_statistics(
+    x: np.ndarray,
+    *,
+    metric: str,
+    distance_floor: float = DEFAULT_DISTANCE_FLOOR,
+) -> dict[str, float | int | None]:
+    """The statistics a gate measurement reports for the real file whose rows are `x`.
+
+    This is the target of `select_on: gate` when `training.gate_reference_path`
+    is set. A file with exact-zero rows is refused: the gate measures its file
+    as it is, so dropping them here would measure other rows than the gate
+    does. (The as-shipped NYTimes corpus has 197; its gate file is the cleaned
+    corpus.)
+    """
+    stats = gate_statistics(
+        gate_reference_rows(x),
+        metric=metric,
+        seed=GATE_SEED,
+        distance_floor=distance_floor,
+        max_rows=GATE_ROWS,
+    )
+    if stats["zero_rows"]:
+        raise ValueError(
+            f"the gate reference has {stats['zero_rows']} exact-zero rows among the "
+            "rows a gate measurement reads; point training.gate_reference_path at "
+            "the file the family's gate measures"
+        )
+    return stats
 
 
 def selection_score(

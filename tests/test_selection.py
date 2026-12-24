@@ -191,3 +191,74 @@ def test_prefixed_renames_every_key():
         "gate_fake_lid_median": 1.0,
         "gate_fake_ivf_gini": 0.5,
     }
+
+
+# ------------------------------------------------------------------ the gate reference
+
+
+def _rows(n: int, d: int, seed: int) -> np.ndarray:
+    return np.random.default_rng(seed).standard_normal((n, d)).astype(np.float32)
+
+
+def test_gate_statistics_cuts_to_max_rows_with_the_seed():
+    x = _rows(500, 16, 0)
+    x /= np.linalg.norm(x, axis=1, keepdims=True)
+    cut = gate_statistics(x, metric="angular", seed=3, max_rows=300)
+    assert cut["measured_rows"] == 300
+    # The cut is ann_difficulty's own, so measuring its rows whole agrees.
+    kept = np.sort(np.random.default_rng(3).choice(500, size=300, replace=False))
+    whole = gate_statistics(x[kept], metric="angular", seed=3)
+    assert cut == whole
+    assert gate_statistics(x, metric="angular", seed=3)["measured_rows"] == 500
+
+
+def test_gate_reference_rows_are_the_rows_the_report_reads(monkeypatch):
+    """The trainer repeats eda_report's draw; this pins the two together."""
+    from src.eval.eda import series
+    from src.train import selection
+
+    monkeypatch.setattr(selection, "GATE_MAX_VECTORS", 200)
+    x = 5.0 * _rows(700, 8, 1)  # far from unit norm, and more rows than the cap
+    ours = selection.gate_reference_rows(x)
+    theirs = series.maybe_l2_normalize(
+        series.subsample(x, 200, selection.GATE_SEED), "l2"
+    )
+    assert ours.shape == (200, 8) and ours.dtype == np.float32
+    np.testing.assert_array_equal(ours, theirs)
+    np.testing.assert_allclose(np.linalg.norm(ours, axis=1), 1.0, atol=1e-6)
+    # A file at or under the cap is read whole, in file order.
+    small = selection.gate_reference_rows(x[:200])
+    np.testing.assert_array_equal(small, series.maybe_l2_normalize(x[:200], "l2"))
+
+
+def test_gate_reference_statistics_are_the_gates_measurement_of_real(monkeypatch):
+    """Same rows, same seed, same cut as `ann_difficulty.compute` in eda_report."""
+    from src.eval import ann_difficulty
+    from src.eval.eda import series
+    from src.train import selection
+
+    monkeypatch.setattr(selection, "GATE_MAX_VECTORS", 600)
+    monkeypatch.setattr(selection, "GATE_ROWS", 250)
+    x = 3.0 * _rows(900, 12, 2)
+    ours = selection.gate_reference_statistics(x, metric="angular")
+    rows = series.maybe_l2_normalize(series.subsample(x, 600, 42), "l2")
+    gate = ann_difficulty.summary(
+        ann_difficulty.compute(
+            rows, k=100, k_hub=10, nlist=256, max_rows=250, seed=42, metric="angular"
+        )
+    )
+    for key in ("lid_median", "relative_contrast_median", "hubness_skew", "ivf_gini"):
+        assert ours[key] == gate[key], key
+    assert ours["measured_rows"] == 250
+    assert ours["zero_rows"] == 0
+    assert selection.GATE_SEED == 42
+
+
+def test_gate_reference_refuses_a_file_with_zero_rows(monkeypatch):
+    from src.train import selection
+
+    monkeypatch.setattr(selection, "GATE_ROWS", 250)
+    x = _rows(300, 12, 3)
+    x[7] = 0.0
+    with pytest.raises(ValueError, match="1 exact-zero rows"):
+        selection.gate_reference_statistics(x, metric="l2")

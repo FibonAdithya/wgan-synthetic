@@ -298,3 +298,60 @@ def test_every_config_builds_and_runs_forward(name):
     rows = generator(torch.randn(32, int(config["model"]["latent_dim"])))
     assert rows.shape == (32, dim)
     assert critic(rows).shape == (32,)
+
+
+# ------------------------------------------------------------------ round 2
+
+R2_DIR = CONFIG_DIR / "generic-r2"
+# The file each family's gate measures, written out from the spec.
+GATE_FILE = {
+    "sift": "data/sift_1m.npy",
+    "glove": "data/glove_250k.npy",
+    "nytimes": "data/nytimes_250k_l2_clean.npy",
+}
+
+
+def _load2(name: str) -> dict[str, Any]:
+    return yaml.safe_load((R2_DIR / f"{name}.yaml").read_text(encoding="utf-8"))
+
+
+def test_round_2_files_match_the_script():
+    """Catches a hand edit, a missing cell and a stray file in round 2."""
+    cells = _script().all_cells(2)
+    assert sorted(cells) == sorted(GRID + PILOTS)
+    assert sorted(p.stem for p in R2_DIR.iterdir()) == sorted(cells)
+    render = _script().render
+    for name, config in cells.items():
+        text = (R2_DIR / f"{name}.yaml").read_text(encoding="utf-8")
+        assert text == render(config), name
+
+
+@pytest.mark.parametrize("name", GRID + PILOTS)
+def test_round_2_differs_from_round_1_in_the_gate_reference_alone(name):
+    """Catches any other change riding along with the round: the two rounds
+    are compared cell by cell, so they may differ in one thing."""
+    _, family, _ = _parts(name)
+    assert _differing(_load(name), _load2(name)) == {"training.gate_reference_path"}
+    assert _load2(name)["training"]["gate_reference_path"] == GATE_FILE[family]
+    assert "gate_reference_path" not in _load(name)["training"]
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_round_2_reference_is_the_file_the_job_script_measures(family):
+    """Catches the trainer aiming at one file while the gate measures another."""
+    script = (REPO_ROOT / "scripts" / "generic_job.sh").read_text(encoding="utf-8")
+    line = next(ln for ln in script.splitlines() if ln.strip().startswith(f"{family})"))
+    assert f"REAL={GATE_FILE[family]};" in line
+
+
+@pytest.mark.parametrize("name", [n for n in GRID if n.endswith("_s42")])
+def test_round_2_configs_pass_the_trainers_guard(name):
+    """Catches a round-2 config the trainer would refuse at launch: the key
+    needs select_on gate, normalised rows and no flags."""
+    config = _load2(name)
+    assert config["training"]["select_on"] == "gate"
+    pre = config["data"]["preprocess"]
+    assert pre["l2_normalize"] is True
+    assert not pre.get("center") and not pre.get("whiten")
+    assert config["model"].get("output_normalize", True) is True
+    assert "n_flags" not in config["model"]

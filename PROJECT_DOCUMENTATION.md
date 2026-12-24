@@ -531,6 +531,7 @@ query survives on either side.
 | Config key | Default | Meaning |
 |---|---|---|
 | `training.select_on` | `cov_fro` | Which statistic chooses `best_generator.pt`. `cov_fro` is the covariance Frobenius gap on the holdout, as always. `gate` scores each evaluation by the holdout's normalised LID-median and relative-contrast gaps (`src/train/selection.py`), logs all four ANN-difficulty statistics for fake and real as `gate_fake_*` / `gate_real_*`, and records `selection_score`. |
+| `training.gate_reference_path` | unset | Only with `select_on: gate`. The family's gate file. The selector then aims at the statistics a gate measurement reports for real: the rows `eda_report` reads from that file (50,000 drawn with seed 42, L2-normalised, cut to 20,000 with seed 42), measured once, against 20,000 generated rows at each evaluation, both with seed 42 (`gate_reference_statistics` in `src/train/selection.py`). Without it the target is the run's holdout, which on NYTimes reads LID 59.4 where the gate's real reads 56.0. Refused with `model.n_flags`, with `data.preprocess.l2_normalize` false, `center` or `whiten` true, with an un-normalised generator output, for a file of another dimension, and for a file with exact-zero rows. `run_metadata.json` records the file and the real statistics under `gate_reference`. |
 
 The holdout is smaller than a family's canonical N, so `gate_*` values rank
 checkpoints within one run and are not the family's profile. Checkpoints

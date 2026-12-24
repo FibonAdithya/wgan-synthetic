@@ -515,7 +515,8 @@ def fig_rank_transfer(analyses: dict[str, dict], out: Path) -> None:
     )
     fig.tight_layout(rect=(0, 0.1, 1, 1))
     out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out)
+    # No creation date, so a rebuild from the same data gives the same bytes.
+    fig.savefig(out, metadata={"CreationDate": None})
     fig.savefig(out.with_suffix(".png"), dpi=150)
     plt.close(fig)
 

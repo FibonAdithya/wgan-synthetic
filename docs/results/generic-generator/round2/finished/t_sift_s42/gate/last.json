@@ -1,0 +1,82 @@
+{
+  "verdict": "fail",
+  "exit_code": 1,
+  "dataset": "sift",
+  "run_dir": "runs/generic/t_sift_s42/eda",
+  "gate_file": "/workspace/queue/work/wgan-synthetic-20261224T062241Z-24db83/gates/sift.yaml",
+  "stats_name": "last",
+  "allow_unset": false,
+  "allow_condition_mismatch": false,
+  "statistics": [
+    {
+      "statistic": "lid_median",
+      "value": 12.085514989529518,
+      "band": {
+        "min": 16.0988,
+        "max": 18.5757
+      },
+      "status": "fail",
+      "reason": "12.085514989529518 is below the band minimum 16.0988"
+    },
+    {
+      "statistic": "relative_contrast_median",
+      "value": 2.955305882458559,
+      "band": {
+        "min": 2.1469,
+        "max": 2.373
+      },
+      "status": "fail",
+      "reason": "2.955305882458559 is above the band maximum 2.373"
+    },
+    {
+      "statistic": "hubness_skew",
+      "value": 1.2055772425083053,
+      "band": {
+        "min": 1.7503,
+        "max": 2.0549
+      },
+      "status": "fail",
+      "reason": "1.2055772425083053 is below the band minimum 1.7503"
+    },
+    {
+      "statistic": "ivf_gini",
+      "value": 0.29514765624999995,
+      "band": {
+        "min": 0.2796,
+        "max": 0.3283
+      },
+      "status": "pass"
+    }
+  ],
+  "conditions": {
+    "match": true,
+    "mismatched": [],
+    "checks": [
+      {
+        "condition": "n",
+        "summary_key": "ann_measured_rows",
+        "expected": 20000,
+        "actual": 20000,
+        "match": true
+      },
+      {
+        "condition": "k",
+        "summary_key": "ann_measured_k",
+        "expected": 100,
+        "actual": 100,
+        "match": true
+      },
+      {
+        "condition": "nlist",
+        "summary_key": "ann_measured_nlist",
+        "expected": 256,
+        "actual": 256,
+        "match": true
+      }
+    ],
+    "note": "k_hub is not checked: eda_report records no post-clamp actual for the hubness neighbour depth."
+  },
+  "reasons": [
+    "outside band or unusable: lid_median, relative_contrast_median, hubness_skew"
+  ]
+}

@@ -1,0 +1,52 @@
+seed: 42
+device: auto
+output_dir: runs/generic/t_sift_s42
+data:
+  real_path: data/sift_1m.npy
+  format: npy
+  descriptor_dim: 128
+  holdout_fraction: 0.05
+  synthetic_if_missing: false
+  synthetic_num_vectors: 100000
+  preprocess:
+    center: false
+    whiten: false
+    l2_normalize: true
+model:
+  latent_dim: 512
+  generator_type: transformer
+  transformer_tokens: 16
+  transformer_width: 256
+  transformer_depth: 4
+  transformer_heads: 4
+  transformer_mlp_dim: 1024
+  output_nonneg: true
+  critic_hidden_dims:
+  - 1024
+  - 512
+  - 256
+  negative_slope: 0.2
+  critic_type: neighbourhood_set
+  critic_k: 20
+  critic_edge_dim: 128
+  critic_edge_pool: max
+  critic_distance_floor: 0.01
+training:
+  batch_size: 512
+  num_gen_steps: 100000
+  n_critic: 3
+  lr_g: 0.0001
+  lr_d: 0.0001
+  betas:
+  - 0.0
+  - 0.9
+  lambda_gp: 5.0
+  ema_decay: 0.999
+  num_workers: 0
+  amp: false
+  log_every: 250
+  eval_every: 1000
+  save_every: 5000
+  select_on: gate
+  critic_gap_batches: 8
+  gate_reference_path: data/sift_1m.npy

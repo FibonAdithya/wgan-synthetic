@@ -1,5 +1,5 @@
 {
-  "as_of": "Report of 25 December 2026. Round 1 is complete: the nine seed-42 runs and arm C's two seed-1 runs are measured. Round 2, with the trainer's evaluation aligned to the gate's, has four of its nine cells measured: NYTimes, and arm C on SIFT.",
+  "as_of": "Report of 25 December 2026. Round 1 is complete: the nine seed-42 runs and arm C's two seed-1 runs are measured. Round 2, with the trainer's evaluation aligned to the gate's, has five of its nine cells measured: NYTimes, and arms C and T on SIFT.",
   "summary": [
     "Each family's admitted generator was designed after probing one corpus, so a new corpus needs the same work again. We therefore test whether one generator and one critic, defined once, are admitted by the gates of SIFT, GloVe and NYTimes. We compare three arms on each corpus, all trained for 100,000 steps with one training block: <b>C</b>, the control, is the existing MLP generator with the existing set critic; <b>T</b> replaces the generator with a transformer; <b>TT</b> also replaces the critic with a set transformer.",
     "<b>Result at seed 42: the transformer design is not supported.</b> Neither transformer arm passes its gate on any corpus. Arm T passes 1 of 4 bands on NYTimes, none on SIFT and 3 of 4 on GloVe; arm TT passes 2, none and none. The control, arm C, passes all four bands on SIFT and on GloVe, and none on NYTimes.",
@@ -169,9 +169,8 @@
     ],
     "cell_notes": {
       "c_glove_s42": "queued on the GPU box",
-      "t_sift_s42": "training since 05:46 UTC on 25 December",
       "t_glove_s42": "queued on the GPU box",
-      "tt_sift_s42": "queued on the GPU box",
+      "tt_sift_s42": "training since 10:24 UTC on 25 December",
       "tt_glove_s42": "queued on the GPU box",
       "c_sift_s1": "queued on the GPU box"
     },
@@ -186,7 +185,8 @@
         "No arm passes NYTimes in round 2, so no seed-1 run is queued for it. Against the admitted rung <code>v3</code>, which reads IVF Gini 0.770, the transformer arms are short on IVF Gini in both rounds."
       ],
       "sift": [
-        "Arm C passes all four SIFT bands in round 2 as it did in round 1 at seed 42, at its selected checkpoint (step 96,000) and at its last step. Hubness skew is the statistic nearest a bound: 2.00 at the selected step and 2.05 at the last, against an upper bound of 2.05. In round 1 this is the statistic that failed at seed 1 (2.17), so the seed-1 run of round 2 is queued and decides whether the cell is admitted."
+        "Arm C passes all four SIFT bands in round 2 as it did in round 1 at seed 42, at its selected checkpoint (step 96,000) and at its last step. Hubness skew is the statistic nearest a bound: 2.00 at the selected step and 2.05 at the last, against an upper bound of 2.05. In round 1 this is the statistic that failed at seed 1 (2.17), so the seed-1 run of round 2 is queued and decides whether the cell is admitted.",
+        "Arm T fails all four SIFT bands in round 2 as in round 1, and with the same numbers. The trainer again selects step 1,000, its first evaluation, and the two rounds train identically up to that step, so the selected checkpoint and its measurement are the same. After it the statistics move away from real and stay there: LID is between 11 and 14 from step 5,000 to the end, against 17.7 for real. The alignment therefore cannot help this cell, because no later checkpoint is better."
       ]
     },
     "trajectory_notes": {

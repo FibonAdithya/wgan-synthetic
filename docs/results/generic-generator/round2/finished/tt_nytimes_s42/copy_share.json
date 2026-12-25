@@ -1,0 +1,20 @@
+{
+  "threshold": 0.01,
+  "train_rows": 237313,
+  "holdout_rows": 12490,
+  "holdout_share": 0.20736589271417133,
+  "num_samples": 50000,
+  "seed": 42,
+  "best": {
+    "share": 0.0,
+    "flagged": false,
+    "step": 75000,
+    "weights": "ema"
+  },
+  "last": {
+    "share": 0.0,
+    "flagged": false,
+    "step": 100000,
+    "weights": "ema"
+  }
+}

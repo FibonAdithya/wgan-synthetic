@@ -1,0 +1,233 @@
+{
+  "real_path": "data/nytimes_250k_l2_clean.npy",
+  "synthetic_paths": [
+    "best=runs/generic/t_nytimes_s42/synthetic_best.npy",
+    "last=runs/generic/t_nytimes_s42/synthetic_last.npy"
+  ],
+  "preprocess": "l2",
+  "seed": 42,
+  "ann_settings": {
+    "k": 100,
+    "k_hub": 10,
+    "max_rows": 20000,
+    "nlist": 256,
+    "metric": "angular"
+  },
+  "knn_settings": {
+    "k": 5,
+    "max_rows": 20000
+  },
+  "stats": [
+    {
+      "name": "real",
+      "num_vectors": 50000,
+      "dim": 256,
+      "value_mean": 0.00029404458473436534,
+      "value_std": 0.062499307096004486,
+      "value_min": -0.324775367975235,
+      "value_max": 0.31607556343078613,
+      "exact_zero_fraction": 0.0,
+      "negative_fraction": 0.4981146875,
+      "norm_mean": 1.0,
+      "norm_std": 2.203599258621125e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.403799295425415,
+      "median_5nn_distance": 1.2048945426940918,
+      "effective_rank": 247.4195556640625,
+      "lid_median": 55.97422906108723,
+      "relative_contrast_median": 1.2705325931542948,
+      "hubness_skew": 2.5287887763407393,
+      "ivf_gini": 0.7767078125,
+      "lid_discarded_queries": 0,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256
+    },
+    {
+      "name": "best",
+      "num_vectors": 50000,
+      "dim": 256,
+      "value_mean": 0.0003575623268261552,
+      "value_std": 0.06249897927045822,
+      "value_min": -0.33194953203201294,
+      "value_max": 0.31267592310905457,
+      "exact_zero_fraction": 0.0,
+      "negative_fraction": 0.49810234375,
+      "norm_mean": 1.0,
+      "norm_std": 2.2024702062140022e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.3827691078186035,
+      "median_5nn_distance": 1.1460235714912415,
+      "effective_rank": 155.5528564453125,
+      "lid_median": 55.64483775881478,
+      "relative_contrast_median": 1.2407917632640428,
+      "hubness_skew": 1.5929405772128218,
+      "ivf_gini": 0.651246875,
+      "lid_discarded_queries": 0,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256
+    },
+    {
+      "name": "last",
+      "num_vectors": 50000,
+      "dim": 256,
+      "value_mean": 0.00038498526555486023,
+      "value_std": 0.06249881535768509,
+      "value_min": -0.31397220492362976,
+      "value_max": 0.3328547477722168,
+      "exact_zero_fraction": 0.0,
+      "negative_fraction": 0.49777671875,
+      "norm_mean": 1.0,
+      "norm_std": 2.204405014083477e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.3998942375183105,
+      "median_5nn_distance": 1.0407171845436096,
+      "effective_rank": 198.00341796875,
+      "lid_median": 22.218032739291125,
+      "relative_contrast_median": 1.4301489046942149,
+      "hubness_skew": 1.6647334465907815,
+      "ivf_gini": 0.44543359375,
+      "lid_discarded_queries": 0,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256
+    }
+  ],
+  "worst_dimensions": {
+    "best": [
+      {
+        "dim": 79,
+        "wasserstein1": 0.0189858339656577
+      },
+      {
+        "dim": 244,
+        "wasserstein1": 0.017046415402660695
+      },
+      {
+        "dim": 63,
+        "wasserstein1": 0.015308828938385113
+      },
+      {
+        "dim": 73,
+        "wasserstein1": 0.013567069855145265
+      },
+      {
+        "dim": 194,
+        "wasserstein1": 0.013507470333350311
+      },
+      {
+        "dim": 69,
+        "wasserstein1": 0.01334646858333603
+      },
+      {
+        "dim": 88,
+        "wasserstein1": 0.012377755059078288
+      },
+      {
+        "dim": 205,
+        "wasserstein1": 0.012368591671521162
+      },
+      {
+        "dim": 171,
+        "wasserstein1": 0.012304668898822459
+      },
+      {
+        "dim": 96,
+        "wasserstein1": 0.012231921401332214
+      },
+      {
+        "dim": 21,
+        "wasserstein1": 0.012009562497191805
+      },
+      {
+        "dim": 121,
+        "wasserstein1": 0.01196133446634481
+      },
+      {
+        "dim": 220,
+        "wasserstein1": 0.011855782854112568
+      },
+      {
+        "dim": 210,
+        "wasserstein1": 0.011799780415218682
+      },
+      {
+        "dim": 211,
+        "wasserstein1": 0.011621166991786844
+      },
+      {
+        "dim": 208,
+        "wasserstein1": 0.01143949014104841
+      }
+    ],
+    "last": [
+      {
+        "dim": 79,
+        "wasserstein1": 0.005589687008053705
+      },
+      {
+        "dim": 244,
+        "wasserstein1": 0.005645493178523144
+      },
+      {
+        "dim": 63,
+        "wasserstein1": 0.0033781547878322556
+      },
+      {
+        "dim": 73,
+        "wasserstein1": 0.004670913907412134
+      },
+      {
+        "dim": 194,
+        "wasserstein1": 0.002015156556562461
+      },
+      {
+        "dim": 69,
+        "wasserstein1": 0.004032068964611727
+      },
+      {
+        "dim": 88,
+        "wasserstein1": 0.003567268803142602
+      },
+      {
+        "dim": 205,
+        "wasserstein1": 0.0033184364266741298
+      },
+      {
+        "dim": 171,
+        "wasserstein1": 0.0015973517067275462
+      },
+      {
+        "dim": 96,
+        "wasserstein1": 0.0012048172497003662
+      },
+      {
+        "dim": 21,
+        "wasserstein1": 0.003750335777760575
+      },
+      {
+        "dim": 121,
+        "wasserstein1": 0.0032819087301609066
+      },
+      {
+        "dim": 220,
+        "wasserstein1": 0.0025569143470534623
+      },
+      {
+        "dim": 210,
+        "wasserstein1": 0.0033988147091946128
+      },
+      {
+        "dim": 211,
+        "wasserstein1": 0.004410461040493871
+      },
+      {
+        "dim": 208,
+        "wasserstein1": 0.0038108417592214346
+      }
+    ]
+  },
+  "report_html": "runs/generic/t_nytimes_s42/eda/eda_report.html",
+  "png_files": []
+}

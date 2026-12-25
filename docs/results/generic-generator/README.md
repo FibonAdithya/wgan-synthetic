@@ -35,8 +35,10 @@ checkpoint:
 Decided by the owner on 2026-12-24: align the trainer's evaluation with the gate's. Round 2 runs the nine cells
 again with `training.gate_reference_path` (configs in `configs/generic-r2/`, spec section "Round 2"), the three
 NYTimes cells first, and will be reported beside round 1. This README and the report cover round 1.
-As of 14:17 UTC on 2026-12-24 round 2's two pilots have passed and its first cell is measured: arm C on
-NYTimes fails three bands, as in round 1 (the claim table has the numbers). Arm T on NYTimes is training.
+Round 2 so far (2026-12-25 01:30 UTC), bands passed of four at the selected checkpoint on NYTimes: arm C
+1 (round 1: 0), arm T 2 (round 1: 1). The alignment works: arm T's selected checkpoint now reads LID 55.64
+against 55.97 for real, where round 1's read 61.76. It still fails hubness skew and IVF Gini, and no
+evaluation of its run has all four statistics inside their bands. Arm TT on NYTimes is training.
 
 ## Claim table
 
@@ -81,6 +83,8 @@ contrast, hubness skew, IVF Gini.
 | Round 2's pilots of arms T and TT on NYTimes: verdict; LID at step 3,000 (needs 13.99); rates; the real they aim at | pass 5 of 5 each; 47.13 and 20.02; 5.53 and 3.89 steps/s; LID 55.9742, contrast 1.2705, hubness skew 2.5288, IVF Gini 0.7767, which is the gate's real | MEASURED | `round2/pilots/*/pilot.json`, `round2/pilots/*/run_metadata.json` (`gate_reference`); jobs `wgan-synthetic-20261224T062231Z-3327ff`, `wgan-synthetic-20261224T062233Z-6f87f0` | 2026-12-24 10:42, 10:55 |
 | Round 2, NYTimes, arm C, selected checkpoint (step 99,000): the four statistics (1 of 4 bands: hubness skew inside); last step; effective rank; copy share (held-out real) | 39.87, 1.3348, 3.25, 0.3911; last step 39.81, 1.3342, 2.10, 0.4364 (1 of 4); 102.6 (real 247.4); 0.00% (20.74%) | MEASURED | `round2/finished/c_nytimes_s42/gate/best.json`, `gate/last.json`, `eda/summary.json`, `copy_share.json`; job `wgan-synthetic-20261224T062235Z-0f4cf2` at `73ff28a` | 2026-12-24 14:17 |
 | Round 2, NYTimes, arm C: hubness skew on the trainer's evaluation from step 5,000 to 90,000 (median), at steps 99,000 and 100,000; round 1 over steps 85,000 to 100,000 | 0.87; 3.71 and 1.66; 0.73 to 0.85 | MEASURED | `round2/finished/c_nytimes_s42/run_metadata.json`; `finished/c_nytimes_s42/run_metadata.json` | 2026-12-24 |
+| Round 2, NYTimes, arm T, selected checkpoint (step 4,000): the four statistics (2 of 4 bands: LID and contrast inside); last step; effective rank; copy share (held-out real) | 55.64, 1.2408, 1.59, 0.6512; last step 22.22, 1.4301, 1.66, 0.4454 (0 of 4); 155.6 (real 247.4); 0.00% (20.74%) | MEASURED | `round2/finished/t_nytimes_s42/gate/best.json`, `gate/last.json`, `eda/summary.json`, `copy_share.json`; job `wgan-synthetic-20261224T062236Z-f2001d` at `73ff28a` | 2026-12-24 19:16 |
+| Round 2, NYTimes, arm T: the trainer's evaluation of step 4,000 against the measurement job's; evaluations of 100 with 0, 1, 2, 3, 4 statistics inside their bands; LID peak and its step; LID at step 50,000 | 55.72, 1.2403, 1.56, 0.6495 against 55.64, 1.2408, 1.59, 0.6512; 76, 13, 9, 2, 0; 69.9 at step 9,000; 18.6 | MEASURED | `round2/finished/t_nytimes_s42/run_metadata.json`, `gate/best.json` | 2026-12-24 |
 | Round 2's selection target equals the gate's real on NYTimes, SIFT and GloVe | largest difference 0.0 over the four statistics | MEASURED | four-step runs of `configs/generic-r2/c_*_s42.yaml` on the laptop: `run_metadata.json` (`gate_reference.real`) against `finished/c_*_s42/gate/real.json` | 2026-12-24 03:05 |
 | Round 1, steps 60,000 to 100,000: LID trend per 10,000 steps for arm T on NYTimes, SIFT, GloVe; for arm TT on NYTimes | -1.8, -0.21, -0.57; +0.9 (standard error 0.44) | MEASURED | least-squares fit over the 41 evaluations in each `finished/<run>/run_metadata.json` | 2026-12-24 |
 | Our checks of `tig-gpu-vast` were refused; the owner's ordinary login worked | from 15:41 on 2026-12-23; at 02:23 on 2026-12-24 | MEASURED | `ssh -o IdentitiesOnly=yes -o IdentityAgent=none -i ~/.ssh/tig_id tig-gpu-vast` (refused); `ssh tig-gpu-vast` (worked) | 2026-12-23 to 2026-12-24 |

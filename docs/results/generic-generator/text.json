@@ -1,5 +1,5 @@
 {
-  "as_of": "Report of 25 December 2026. Round 1 is complete: the nine seed-42 runs and arm C's two seed-1 runs are measured. Round 2, with the trainer's evaluation aligned to the gate's, has its three NYTimes cells measured; SIFT and GloVe are running.",
+  "as_of": "Report of 25 December 2026. Round 1 is complete: the nine seed-42 runs and arm C's two seed-1 runs are measured. Round 2, with the trainer's evaluation aligned to the gate's, has four of its nine cells measured: NYTimes, and arm C on SIFT.",
   "summary": [
     "Each family's admitted generator was designed after probing one corpus, so a new corpus needs the same work again. We therefore test whether one generator and one critic, defined once, are admitted by the gates of SIFT, GloVe and NYTimes. We compare three arms on each corpus, all trained for 100,000 steps with one training block: <b>C</b>, the control, is the existing MLP generator with the existing set critic; <b>T</b> replaces the generator with a transformer; <b>TT</b> also replaces the critic with a set transformer.",
     "<b>Result at seed 42: the transformer design is not supported.</b> Neither transformer arm passes its gate on any corpus. Arm T passes 1 of 4 bands on NYTimes, none on SIFT and 3 of 4 on GloVe; arm TT passes 2, none and none. The control, arm C, passes all four bands on SIFT and on GloVe, and none on NYTimes.",
@@ -168,12 +168,12 @@
       "Round 2 repeats the nine cells with the trainer's evaluation aligned to the gate's (<code>training.gate_reference_path</code>, configs in <code>configs/generic-r2/</code>). It is in progress. The two pilots passed their five criteria on 24 December, aiming at the gate's real (LID 55.97) where round 1's aimed at 59.44. A cell is filled in as its run is measured. Round 2 trains the same configs as round 1 with other random draws, because each evaluation now draws 20,000 generated rows, so a difference between the rounds is not all due to the selection."
     ],
     "cell_notes": {
-      "c_sift_s42": "training since 02:23 UTC on 25 December",
       "c_glove_s42": "queued on the GPU box",
-      "t_sift_s42": "queued on the GPU box",
+      "t_sift_s42": "training since 05:46 UTC on 25 December",
       "t_glove_s42": "queued on the GPU box",
       "tt_sift_s42": "queued on the GPU box",
-      "tt_glove_s42": "queued on the GPU box"
+      "tt_glove_s42": "queued on the GPU box",
+      "c_sift_s1": "queued on the GPU box"
     },
     "trajectory_caption": "The trainer's evaluation every 1,000 steps, on EMA weights. In round 2 it measures 20,000 generated rows against the gate's own 20,000 real rows, so the dashed line is the gate's real. The grey line is v3's history under the earlier evaluation, on 12,490 rows, so compare its shape and not its level.",
     "family_notes": {
@@ -184,6 +184,9 @@
         "Arm T still fails, on hubness skew (1.59 against a lower bound of 2.01) and IVF Gini (0.65 against 0.76). The four statistics are not inside their bands together at any of the 100 evaluations. Two evaluations have three of them inside (steps 19,000 and 20,000) and both miss IVF Gini. IVF Gini is inside its band at four evaluations only (steps 8,000 to 11,000), and there LID is above 65. After step 20,000 the run decays: LID falls to 18 by step 50,000 and ends at 22, and the last step fails all four bands.",
         "Arm TT comes closest of any arm in either round. Its selected checkpoint (step 75,000) has LID (56.38), contrast and hubness skew inside their bands and IVF Gini at 0.732, 0.028 below the band. Eight of its 100 evaluations have three statistics inside, all between steps 69,000 and 78,000 and all missing IVF Gini, which peaks at 0.736 and never enters its band. After step 78,000 LID falls again, and the last step passes contrast alone. As in round 1 the set-transformer critic starts badly (LID 18.6 at step 5,000) and takes about 70,000 steps to reach the LID band.",
         "No arm passes NYTimes in round 2, so no seed-1 run is queued for it. Against the admitted rung <code>v3</code>, which reads IVF Gini 0.770, the transformer arms are short on IVF Gini in both rounds."
+      ],
+      "sift": [
+        "Arm C passes all four SIFT bands in round 2 as it did in round 1 at seed 42, at its selected checkpoint (step 96,000) and at its last step. Hubness skew is the statistic nearest a bound: 2.00 at the selected step and 2.05 at the last, against an upper bound of 2.05. In round 1 this is the statistic that failed at seed 1 (2.17), so the seed-1 run of round 2 is queued and decides whether the cell is admitted."
       ]
     },
     "trajectory_notes": {

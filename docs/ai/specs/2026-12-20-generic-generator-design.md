@@ -391,3 +391,47 @@ under any other setting the generated rows and the gate's rows are not in the sa
 Run length stays 100,000 steps. Over the last 40,000 steps of round 1 arm T moves away from
 real on all three corpora, so a longer run would not help it; arm TT on NYTimes is the one
 cell still improving at step 100,000.
+
+## Round 3: a lower generator learning rate with a warmup
+
+Approved by the owner on 2026-12-26, after a pilot of arm T on SIFT and after round 2's
+seed-42 cells for arms C and T were read.
+
+### Why
+
+In rounds 1 and 2 arm T moves away from real during training. On SIFT we ran a 30,000-step
+pilot (`configs/generic-pilots/t_sift_lr_s42.yaml`) with a lower generator learning rate and
+a warmup. Its selected checkpoint, step 13,000, passes all four SIFT bands, where arm T
+passed none in either round. However, its last step passes one of four, so we do not know
+whether the new recipe holds for a full run.
+
+### What changes
+
+`training.lr_g` goes from 1e-4 to 2.5e-5, and `training.lr_g_warmup_steps` is 2,000. The
+critic's learning rate stays at 1e-4. The change applies to all three families and to arm C
+as well as arm T, so that a gain for arm T can be told apart from a gain that any generator
+gets from this recipe. Everything else is as in round 2.
+
+### Runs
+
+- Configs in `configs/generic-r3/`, with the same names as round 2 and differing from them
+  in those two keys alone. Results under `/workspace/generic-generator-r3/`.
+- Arm T's NYTimes pilot again, because its verdict covers one training block. Then arms T
+  and C on SIFT, GloVe and NYTimes at seed 42 and 100,000 steps. Seed 1 only for a cell that
+  passes, as before.
+
+### Reading, fixed before the runs
+
+- The gate reading is the one fixed before round 1.
+- Beside it we rank the cells by loss: the mean over the four statistics of
+  |ln(generated / real)| x 100, at the gate's conditions, for the selected checkpoint and for
+  the last step. We compare each cell with its round-2 namesake.
+- The recipe helps arm T on a corpus if both losses are lower than in round 2. If only the
+  selected checkpoint improves, arm T still drifts, and the next thing to test is decaying
+  the learning rate after the warmup.
+
+### Not part of round 3
+
+- Arm TT, because the pilot tested the recipe on arm T only.
+- Separating the lower rate from the warmup. The two change together, so round 3 cannot say
+  which of them matters.

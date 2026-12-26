@@ -31,6 +31,11 @@ config differs from its round-1 namesake in that key alone. The names are
 the same, so the job script takes them with GENERIC_CONFIG_DIR and writes
 them to their own GENERIC_KEEP_ROOT.
 
+Round 3 (`configs/generic-r3/`, approved 2026-12-26) is round 2 for arms c and
+t with a lower generator learning rate and a warmup, the recipe of the SIFT
+pilot `configs/generic-pilots/t_sift_lr_s42.yaml`. A round-3 config differs
+from its round-2 namesake in those two keys alone.
+
     python scripts/make_generic_configs.py
 """
 
@@ -45,8 +50,12 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONFIG_DIR = REPO_ROOT / "configs"
 OUT_DIR = CONFIG_DIR / "generic"
-OUT_DIRS = {1: OUT_DIR, 2: CONFIG_DIR / "generic-r2"}
-ROUNDS = (1, 2)
+OUT_DIRS = {
+    1: OUT_DIR,
+    2: CONFIG_DIR / "generic-r2",
+    3: CONFIG_DIR / "generic-r3",
+}
+ROUNDS = (1, 2, 3)
 
 ARMS = ("c", "t", "tt")
 FAMILIES = ("sift", "glove", "nytimes")
@@ -56,6 +65,8 @@ PILOT_ARMS = ("t", "tt")
 PILOT_FAMILY = "nytimes"
 PILOT_SEED = 42
 PILOT_STEPS = 3000
+# Round 3 leaves out arm tt: the pilot tested the recipe on arm t only.
+ROUND_ARMS = {1: ARMS, 2: ARMS, 3: ("c", "t")}
 
 # The admitted rung whose `data` block each family uses.
 ADMITTED = {
@@ -126,6 +137,9 @@ TRAINING = {
     "critic_gap_batches": 8,
 }
 
+# Round 3's change to the block above, for both of its arms.
+ROUND_3_RECIPE = {"lr_g": 2.5e-5, "lr_g_warmup_steps": 2000}
+
 # The file each family's gate measures: REAL in scripts/generic_job.sh.
 GATE_FILE = {
     "sift": "data/sift_1m.npy",
@@ -162,8 +176,10 @@ def cell(
     training = copy.deepcopy(TRAINING)
     if pilot:
         training["num_gen_steps"] = PILOT_STEPS
-    if round_no == 2:
+    if round_no >= 2:
         training["gate_reference_path"] = GATE_FILE[family]
+    if round_no == 3:
+        training.update(ROUND_3_RECIPE)
     config = {
         "seed": seed,
         "device": "auto",
@@ -179,12 +195,13 @@ def all_cells(round_no: int = 1) -> dict[str, dict]:
     cells = dict(
         cell(arm, family, seed, round_no=round_no)
         for seed in SEEDS
-        for arm in ARMS
+        for arm in ROUND_ARMS[round_no]
         for family in FAMILIES
     )
     cells.update(
         cell(arm, PILOT_FAMILY, PILOT_SEED, pilot=True, round_no=round_no)
         for arm in PILOT_ARMS
+        if arm in ROUND_ARMS[round_no]
     )
     return cells
 

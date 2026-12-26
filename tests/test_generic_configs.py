@@ -355,3 +355,38 @@ def test_round_2_configs_pass_the_trainers_guard(name):
     assert not pre.get("center") and not pre.get("whiten")
     assert config["model"].get("output_normalize", True) is True
     assert "n_flags" not in config["model"]
+
+
+# ------------------------------------------------------------------ round 3
+
+R3_DIR = CONFIG_DIR / "generic-r3"
+# Arm TT is not part of round 3, so neither is its pilot.
+R3_NAMES = [n for n in GRID if not n.startswith("tt_")] + ["pilot_t_nytimes_s42"]
+
+
+def _load3(name: str) -> dict[str, Any]:
+    return yaml.safe_load((R3_DIR / f"{name}.yaml").read_text(encoding="utf-8"))
+
+
+def test_round_3_files_match_the_script():
+    """Catches a hand edit, a missing cell and a stray file in round 3."""
+    cells = _script().all_cells(3)
+    assert sorted(cells) == sorted(R3_NAMES)
+    assert sorted(p.stem for p in R3_DIR.iterdir()) == sorted(cells)
+    render = _script().render
+    for name, config in cells.items():
+        text = (R3_DIR / f"{name}.yaml").read_text(encoding="utf-8")
+        assert text == render(config), name
+
+
+@pytest.mark.parametrize("name", R3_NAMES)
+def test_round_3_differs_from_round_2_in_the_generator_recipe_alone(name):
+    """Catches any other change riding along, a recipe that is not the SIFT
+    pilot's, and an arm left on the old recipe."""
+    config = _load3(name)
+    assert _differing(_load2(name), config) == {
+        "training.lr_g",
+        "training.lr_g_warmup_steps",
+    }
+    assert config["training"]["lr_g"] == 2.5e-5
+    assert config["training"]["lr_g_warmup_steps"] == 2000

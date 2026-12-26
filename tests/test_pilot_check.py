@@ -321,3 +321,17 @@ def test_cli_takes_one_mode_at_a_time(argv):
     with pytest.raises(SystemExit) as exit_info:
         main(argv)
     assert exit_info.value.code == 2
+
+
+def test_round_3_pilot_covers_arm_t_and_round_2_does_not():
+    """Catches round 3's arm T starting on the pilot of the old learning rate,
+    and a round-3 pilot that leaves one family uncovered."""
+
+    def load_round(directory, name):
+        return yaml.safe_load((GENERIC.parent / directory / f"{name}.yaml").read_text())
+
+    pilot = config_fingerprint(load_round("generic-r3", "pilot_t_nytimes_s42"))
+    old = config_fingerprint(load_round("generic-r2", "pilot_t_nytimes_s42"))
+    assert pilot != old
+    for name in ("t_nytimes_s42", "t_sift_s42", "t_glove_s42"):
+        assert config_fingerprint(load_round("generic-r3", name)) == pilot, name

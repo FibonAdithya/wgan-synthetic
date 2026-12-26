@@ -41,10 +41,17 @@ selected checkpoint now reads LID 55.64 against 55.97 for real, where round 1's 
 Arm TT misses IVF Gini alone, by 0.028, and neither transformer run has an evaluation with all four
 statistics inside their bands. No seed-1 run is queued for NYTimes.
 
-Round 2 on SIFT so far (2026-12-25 10:24 UTC): arm C passes all four bands at seed 42, at its selected
-checkpoint and at its last step, so its seed-1 run is queued. Arm T fails all four, with the same selected
-checkpoint (step 1,000) and the same numbers as in round 1. Arm TT on SIFT and the GloVe cells are still to
-come.
+Round 2 on SIFT (measured by 2026-12-25 17:25 UTC): arm C passes all four bands at seed 42, at its selected
+checkpoint and at its last step. Arm T fails all four, with the same selected checkpoint (step 1,000) and the
+same numbers as in round 1. Arm TT fails all four.
+
+Round 2 on GloVe so far (2026-12-26 01:15 UTC): arm C passes all four bands at seed 42 (step 11,000), and so
+does arm T (step 4,000), the first pass of a transformer arm. Arm T's pass rests on hubness skew, which read
+3.10 at the same selected step in round 1 and reads 3.98 here; the GloVe hubness band is the range of eight
+real draws. Arm TT on GloVe is training.
+
+Seed 1 is queued for the three round-2 cells that pass at seed 42: arm C on SIFT and on GloVe, arm T on GloVe.
+Round 2 admits nothing until they are measured.
 
 ## Claim table
 
@@ -96,6 +103,11 @@ contrast, hubness skew, IVF Gini.
 | Round 2, SIFT, arm C, selected checkpoint (step 96,000): the four statistics (4 of 4 bands); last step (4 of 4); effective rank; copy share (held-out real) | 17.50, 2.2561, 2.00, 0.2909; last step 17.45, 2.2556, 2.05, 0.2853; 27.6 (real 28.0); 0.00% (2.75%) | MEASURED | `round2/finished/c_sift_s42/gate/best.json`, `gate/last.json`, `eda/summary.json`, `copy_share.json`; job `wgan-synthetic-20261224T062240Z-5c25df` at `73ff28a` | 2026-12-25 05:46 |
 | Round 2, SIFT, arm C, seed 1: queued; expected to finish | 05:51 on 2026-12-25; about 12:00 on 2026-12-26 | queued: MEASURED; finish: ESTIMATE (unverified), behind the five remaining seed-42 cells | `gpuq submit` on `tig-gpu-vast`: job `wgan-synthetic-20261225T055134Z-dc00fd` | 2026-12-25 05:51 |
 | Round 2, SIFT, arm T, selected checkpoint (step 1,000): the four statistics (0 of 4 bands; identical to round 1's selected sample); last step (1 of 4: IVF Gini inside); effective rank; copy share (held-out real) | 15.56, 2.7090, 1.26, 0.2110; last step 12.09, 2.9553, 1.21, 0.2951; 13.1 (real 28.0); 0.00% (2.75%) | MEASURED | `round2/finished/t_sift_s42/gate/best.json`, `gate/last.json`, `eda/summary.json`, `copy_share.json`; job `wgan-synthetic-20261224T062241Z-24db83` at `73ff28a` | 2026-12-25 10:24 |
+| Round 2, SIFT, arm TT, selected checkpoint (step 29,000): the four statistics (0 of 4 bands); last step (0 of 4); effective rank; copy share (held-out real) | 11.06, 3.1923, 0.87, 0.2465; last step 10.21, 3.2956, 0.71, 0.2320; 21.1 (real 28.0); 0.00% (2.75%) | MEASURED | `round2/finished/tt_sift_s42/gate/best.json`, `gate/last.json`, `eda/summary.json`, `copy_share.json`; job `wgan-synthetic-20261224T062243Z-4ff5ce` at `73ff28a` | 2026-12-25 17:24 |
+| Round 2, GloVe, arm C, selected checkpoint (step 11,000): the four statistics (4 of 4 bands); last step (3 of 4: hubness skew below); effective rank; copy share (held-out real) | 35.17, 1.3828, 4.44, 0.5965; last step 32.74, 1.4037, 3.04, 0.5402; 93.9 (real 94.6); 0.00% (0.00%) | MEASURED | `round2/finished/c_glove_s42/gate/best.json`, `gate/last.json`, `eda/summary.json`, `copy_share.json`; job `wgan-synthetic-20261224T062244Z-0a2871` at `73ff28a` | 2026-12-25 20:41 |
+| Round 2, GloVe, arm T, selected checkpoint (step 4,000): the four statistics (4 of 4 bands; round 1's selected step 4,000 read 35.06, 1.3892, 3.10, 0.6064); last step (0 of 4); effective rank; copy share (held-out real) | 36.58, 1.3732, 3.98, 0.6306; last step 24.20, 1.5322, 1.73, 0.4648; 91.2 (real 94.6); 0.00% (0.00%) | MEASURED | `round2/finished/t_glove_s42/gate/best.json`, `gate/last.json`, `eda/summary.json`, `copy_share.json`; job `wgan-synthetic-20261224T062246Z-191259` at `73ff28a`; `finished/t_glove_s42/gate/best.json` | 2026-12-26 01:14 |
+| Round 2, GloVe: evaluations of 100 with all four statistics inside their bands, arm C and arm T; arm T's evaluations with none inside | 52 and 2 (steps 1,000 and 4,000); 93 | MEASURED | `round2/finished/c_glove_s42/run_metadata.json`, `round2/finished/t_glove_s42/run_metadata.json` | 2026-12-26 |
+| Round 2, GloVe, seed 1 for arms C and T: queued; expected to finish | 03:39 on 2026-12-26; about 15:00 and 19:40 on 2026-12-26 | queued: MEASURED; finishes: ESTIMATE (unverified), behind arm TT on GloVe and arm C's seed 1 on SIFT | `gpuq submit` on `tig-gpu-vast`: jobs `wgan-synthetic-20261226T033926Z-9578a0`, `wgan-synthetic-20261226T033928Z-8d48a0` | 2026-12-26 03:39 |
 | Round 2's selection target equals the gate's real on NYTimes, SIFT and GloVe | largest difference 0.0 over the four statistics | MEASURED | four-step runs of `configs/generic-r2/c_*_s42.yaml` on the laptop: `run_metadata.json` (`gate_reference.real`) against `finished/c_*_s42/gate/real.json` | 2026-12-24 03:05 |
 | Round 1, steps 60,000 to 100,000: LID trend per 10,000 steps for arm T on NYTimes, SIFT, GloVe; for arm TT on NYTimes | -1.8, -0.21, -0.57; +0.9 (standard error 0.44) | MEASURED | least-squares fit over the 41 evaluations in each `finished/<run>/run_metadata.json` | 2026-12-24 |
 | Our checks of `tig-gpu-vast` were refused; the owner's ordinary login worked | from 15:41 on 2026-12-23; at 02:23 on 2026-12-24 | MEASURED | `ssh -o IdentitiesOnly=yes -o IdentityAgent=none -i ~/.ssh/tig_id tig-gpu-vast` (refused); `ssh tig-gpu-vast` (worked) | 2026-12-23 to 2026-12-24 |

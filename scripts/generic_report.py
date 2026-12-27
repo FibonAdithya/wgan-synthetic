@@ -1000,8 +1000,8 @@ def timing_rows(res: dict[str, Any]) -> list[list[str]]:
             [
                 name,
                 html.escape(meta.get("note") or "CPU preview"),
-                f"{steps:,} so far",
-                f"{seconds / 3600:.2f} h so far",
+                f"{steps:,} at the last reading",
+                f"{seconds / 3600:.2f} h to the last reading",
                 f"at least {steps / seconds:.2f}",
             ]
         )

@@ -352,7 +352,11 @@ def test_timing_rows_give_steps_per_second(tmp_path: Path) -> None:
     rows = {r[0]: r for r in report.timing_rows(report.load_results(tmp_path))}
     assert rows["c_nytimes_s42"][2:] == ["2,000", "0.03 h", "20.00"]
     # 900 steps logged, one hour after training started.
-    assert rows["t_glove_s42"][2:] == ["900 so far", "1.00 h so far", "at least 0.25"]
+    assert rows["t_glove_s42"][2:] == [
+        "900 at the last reading",
+        "1.00 h to the last reading",
+        "at least 0.25",
+    ]
 
 
 # ------------------------------------------------------------------ figures

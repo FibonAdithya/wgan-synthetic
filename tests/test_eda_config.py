@@ -21,6 +21,7 @@ def _full_namespace() -> argparse.Namespace:
         ann_max_rows=20000,
         knn_max_rows=20000,
         ivf_nlist=256,
+        ivf_seeds=1,
         bins=80,
         top_divergent=16,
         seed=42,

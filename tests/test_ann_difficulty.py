@@ -458,3 +458,32 @@ def test_compute_rejects_an_unknown_metric():
 
     with pytest.raises(ValueError, match="cosine"):
         compute(x, k=3, k_hub=2, nlist=2, max_rows=0, metric="cosine")
+
+
+def test_ivf_seeds_averages_gini_and_keeps_the_single_reading_beside_it():
+    rng = np.random.default_rng(15)
+    x = rng.normal(size=(1200, 8)).astype(np.float32)
+    kwargs = dict(k=20, k_hub=5, nlist=16, max_rows=0, seed=42)
+    one = summary(compute(x, **kwargs))
+    many = summary(compute(x, ivf_seeds=3, **kwargs))
+
+    by_seed = [gini(cell_occupancy(x, 16, s)[0]) for s in (0, 1, 2)]
+    assert len(set(by_seed)) == 3  # else the average could not be told apart
+    assert many["ivf_gini"] == pytest.approx(np.mean(by_seed), abs=1e-12)
+    assert many["ivf_gini_single"] == one["ivf_gini"]
+    for key in ("lid_median", "relative_contrast_median", "hubness_skew"):
+        assert many[key] == one[key]
+
+
+def test_one_clustering_reports_what_it_always_did():
+    x = np.random.default_rng(16).normal(size=(600, 8)).astype(np.float32)
+    metrics = compute(x, k=20, k_hub=5, nlist=16, max_rows=0, seed=42)
+    s = summary(metrics)
+    assert "ivf_gini_single" not in s
+    assert s["ivf_gini"] == gini(metrics.cell_occupancy)
+
+
+def test_ivf_seeds_below_one_is_refused():
+    x = np.random.default_rng(17).normal(size=(100, 4)).astype(np.float32)
+    with pytest.raises(ValueError, match="ivf_seeds"):
+        compute(x, k=5, k_hub=5, nlist=4, max_rows=0, ivf_seeds=0)

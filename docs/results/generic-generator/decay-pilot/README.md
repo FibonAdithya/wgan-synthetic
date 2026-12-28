@@ -6,5 +6,7 @@ learning rate" (`docs/ai/specs/2026-12-20-generic-generator-design.md`).
 
 - `t_sift_s42/`: the run's record. `SHA256SUMS` also lists the checkpoints and samples, which are not
   committed.
+- `t_sift_s42/gate-averaged/`: the last step and real SIFT measured again on the laptop with
+  `eda_report --ivf-seeds 20`. The run's verdict is the one in `gate/`.
 - `ivf_gini_clustering_seeds.json`: IVF Gini of four fixed sets of 20,000 rows, clustered with
   k-means seeds 0 to 19, and with seed 42, the one the gate uses.

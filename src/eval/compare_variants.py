@@ -576,6 +576,7 @@ def build_report_args(
         ann_max_rows=args.ann_max_rows,
         knn_max_rows=args.knn_max_rows,
         ivf_nlist=args.ivf_nlist,
+        ivf_seeds=eda_config.IVF_SEEDS_DEFAULT,
         bins=args.bins,
         top_divergent=args.top_divergent,
         seed=args.seed,

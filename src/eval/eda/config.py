@@ -18,6 +18,7 @@ ANN_K_DEFAULT = 100
 ANN_HUB_K_DEFAULT = 10
 ANN_MAX_ROWS_DEFAULT = 20000
 IVF_NLIST_DEFAULT = 256
+IVF_SEEDS_DEFAULT = 1
 # The distance the corpus is searched under, from its config's `data.metric`.
 # Shared with compare_variants for the same reason as the ANN defaults above.
 # `l2` is the default because it is what every pre-existing report measured.
@@ -62,6 +63,7 @@ class EdaConfig:
     ann_max_rows: int
     knn_max_rows: int
     ivf_nlist: int
+    ivf_seeds: int
     bins: int
     top_divergent: int
     seed: int
@@ -74,8 +76,8 @@ class EdaConfig:
     def from_args(cls, args: argparse.Namespace) -> EdaConfig:
         """Build from the Namespace `pipeline.run` was handed.
 
-        `glyph_samples` and `max_panel_dim` are read defensively because
-        `compare_variants` has built Namespaces without them; every other
+        `glyph_samples`, `max_panel_dim` and `ivf_seeds` are read defensively
+        because hand-built Namespaces have come without them; every other
         field is required, so a Namespace missing one fails here rather than
         deep inside a panel.
         """
@@ -95,6 +97,7 @@ class EdaConfig:
             ann_max_rows=args.ann_max_rows,
             knn_max_rows=args.knn_max_rows,
             ivf_nlist=args.ivf_nlist,
+            ivf_seeds=getattr(args, "ivf_seeds", IVF_SEEDS_DEFAULT),
             bins=args.bins,
             top_divergent=args.top_divergent,
             seed=args.seed,

@@ -821,3 +821,29 @@ def test_check_gate_main_exits_one_when_the_check_cannot_run(
     captured = capsys.readouterr()
     assert captured.out == "", "a failed check must not print half a JSON report"
     assert "no summary.json" in captured.err
+
+
+def test_the_report_says_how_many_clusterings_the_gini_averages(
+    tmp_path, write_gate, write_run
+):
+    def report(conditions):
+        gate_file = write_gate(tmp_path)
+        run_dir = write_run(tmp_path, conditions=conditions)
+        return check_gate.evaluate(
+            check_gate.load_gate(gate_file),
+            check_gate.load_stats_entry(run_dir, "real"),
+            run_dir=run_dir,
+            gate_file=gate_file,
+            stats_name="real",
+            allow_unset=False,
+            allow_condition_mismatch=False,
+        )
+
+    averaged = report({"ann_measured_ivf_seeds": 20, "ivf_gini_single": 0.1})
+    plain = report({})
+    # The band is applied to the mean; the single reading is only reported.
+    assert averaged["verdict"] == "pass"
+    assert averaged["ivf_gini_seeds"] == 20
+    assert averaged["ivf_gini_single"] == 0.1
+    assert "ivf_gini_seeds" not in plain
+    assert "ivf_gini_single" not in plain

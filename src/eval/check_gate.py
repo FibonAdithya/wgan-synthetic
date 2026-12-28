@@ -339,7 +339,7 @@ def evaluate(
             + (" (allowed)" if allow_unset else "")
         )
 
-    return {
+    report = {
         "verdict": verdict,
         "exit_code": exit_code,
         "dataset": gate.get("dataset"),
@@ -352,6 +352,12 @@ def evaluate(
         "conditions": conditions,
         "reasons": reasons,
     }
+    # Only a measurement that averaged the Gini over clusterings records these.
+    # The band is applied to the mean; the single reading is for the reader.
+    if "ann_measured_ivf_seeds" in entry:
+        report["ivf_gini_seeds"] = entry["ann_measured_ivf_seeds"]
+        report["ivf_gini_single"] = entry.get("ivf_gini_single")
+    return report
 
 
 def parse_args() -> argparse.Namespace:

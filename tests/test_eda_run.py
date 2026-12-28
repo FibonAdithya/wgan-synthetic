@@ -72,6 +72,8 @@ def test_report_writes_html_and_summary_with_ann_sections(tmp_path, monkeypatch)
             "5",
             "--ivf-nlist",
             "8",
+            "--ivf-seeds",
+            "3",
             "--max-vectors",
             "400",
             "--num-pairs",
@@ -93,7 +95,8 @@ def test_report_writes_html_and_summary_with_ann_sections(tmp_path, monkeypatch)
     for row in summary["stats"]:
         assert row["lid_median"] > 0
         assert "hubness_skew" in row
-        assert "ivf_gini" in row
+        assert row["ann_measured_ivf_seeds"] == 3
+        assert row["ivf_gini"] != row["ivf_gini_single"]
 
 
 def _stub_series(name: str) -> Series:

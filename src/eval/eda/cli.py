@@ -34,6 +34,7 @@ from src.eval.eda.config import (
     ANN_MAX_ROWS_DEFAULT,
     GLYPH_SAMPLES_DEFAULT,
     IVF_NLIST_DEFAULT,
+    IVF_SEEDS_DEFAULT,
     KNN_MAX_ROWS_DEFAULT,
     MAX_PANEL_DIM_DEFAULT,
     METRIC_DEFAULT,
@@ -121,6 +122,16 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=IVF_NLIST_DEFAULT,
         help="Cluster count for the IVF cell-balance panel.",
+    )
+    parser.add_argument(
+        "--ivf-seeds",
+        type=int,
+        default=IVF_SEEDS_DEFAULT,
+        help=(
+            "Above 1, ivf_gini in summary.json is the mean over this many "
+            "k-means seeds (0, 1, ...) on the same rows, and the single "
+            "clustering's value is kept beside it as ivf_gini_single."
+        ),
     )
     parser.add_argument(
         "--metric",

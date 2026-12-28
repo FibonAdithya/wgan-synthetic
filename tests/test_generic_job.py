@@ -239,5 +239,5 @@ def test_script_text():
     assert 'LABELS="real best last"' in code
     assert "for label in $LABELS; do" in code
     assert '--stats-name "$label"' in code
-    assert "--ann-max-rows 20000 --ann-k 100 --ann-hub-k 10" in code
+    assert "--ann-max-rows 20000 --ann-k 100 --ann-hub-k 10 --ivf-seeds 20" in code
     assert code.index("sha256sum -c -") < code.index("src.train.train_wgan_gp")

@@ -147,4 +147,6 @@ def summary_stats(
     stats["ann_measured_rows"] = metrics.num_rows
     stats["ann_measured_k"] = metrics.k
     stats["ann_measured_nlist"] = metrics.nlist
+    if metrics.ivf_gini_by_seed is not None:
+        stats["ann_measured_ivf_seeds"] = len(metrics.ivf_gini_by_seed)
     return stats

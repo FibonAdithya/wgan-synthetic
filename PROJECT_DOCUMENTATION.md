@@ -831,7 +831,10 @@ Memory-safe note:
     the hubness k-occurrence count, `--ann-max-rows` (default 20000) the
     equal-N truncation every set is cut to so the metrics stay comparable
     across series, `--ivf-nlist` (default 256) the cluster count for the
-    IVF cell-balance panel, and `--metric` (default `l2`) the distance the
+    IVF cell-balance panel, `--ivf-seeds` (default 1) how many k-means seeds
+    `ivf_gini` is averaged over (above 1, the single clustering's value is
+    kept as `ivf_gini_single`; `scripts/generic_job.sh` uses 20), and
+    `--metric` (default `l2`) the distance the
     corpus is searched under -- `l2` or `angular`, where `angular` requires
     `--preprocess l2` since it is measured as L2 between unit-norm rows. The
     pre-existing within-set k-NN distance panel is not an ANN-difficulty

@@ -491,6 +491,10 @@ The bands do not change: each is centred on the mean of ten draws of real, and a
 spread and not the centre. We report the single-seed value (seed 42) beside the mean. The trainer's
 own evaluations keep one clustering, so seed 1 trains exactly as seed 42 did.
 
+We submitted seed 1 at `87f3755`, before `--ivf-seeds` existed, so the job itself writes the
+single-seed gate. We then measure its last sample again with `--ivf-seeds 20`, and that is the reading
+the rule uses.
+
 Reading for seed 1, fixed before the run. Round 3's arm T at seed 1 reads 5.5 at the last step and
 6.6 for the median over steps 91,000 to 100,000.
 

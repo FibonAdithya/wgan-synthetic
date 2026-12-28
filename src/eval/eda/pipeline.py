@@ -28,6 +28,7 @@ def build_context(cfg: EdaConfig) -> panels.Context:
             max_rows=cfg.ann_max_rows,
             seed=cfg.seed,
             metric=cfg.metric,
+            ivf_seeds=cfg.ivf_seeds,
         )
         for s in sets
     }

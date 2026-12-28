@@ -148,7 +148,7 @@ fi
 eda() {
   # shellcheck disable=SC2086
   "$P" -m src.eval.eda_report --real-path "$REAL" "$@" \
-    --output-dir "$RUN/eda" --ann-max-rows 20000 --ann-k 100 --ann-hub-k 10 \
+    --output-dir "$RUN/eda" --ann-max-rows 20000 --ann-k 100 --ann-hub-k 10 --ivf-seeds 20 \
     $METRIC_ARGS --no-png --plotlyjs cdn
 }
 # If the last step's sample cannot be measured (a run that diverged late),

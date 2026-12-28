@@ -262,6 +262,10 @@ class AnnMetrics:
     # per row, before survivor_mask. Optional so hand-built fixtures that
     # predate it still construct; compute() always fills it.
     nearest_distance: np.ndarray | None = None
+    # IVF Gini under k-means seeds 0..n-1, when compute() was asked for more
+    # than one clustering. None means the single clustering above is the
+    # measurement.
+    ivf_gini_by_seed: tuple[float, ...] | None = None
 
 
 def _subsample(x: np.ndarray, max_rows: int, seed: int) -> np.ndarray:
@@ -286,6 +290,7 @@ def compute(
     max_rows: int = 20000,
     seed: int = 42,
     metric: str = "l2",
+    ivf_seeds: int = 1,
 ) -> AnnMetrics:
     """Measure every difficulty metric for one set off a single k-NN pass.
 
@@ -297,7 +302,14 @@ def compute(
     `data.metric`. `angular` requires unit-norm rows and is then measured as
     L2 between them; see `require_unit_norm`. It defaults to `l2`, so a
     caller that does not know about metrics is unaffected.
+
+    `ivf_seeds` above 1 also clusters the same rows with k-means seeds
+    0..ivf_seeds-1, and `summary` then reports the mean Gini. One clustering
+    is noisy: on 20,000 SIFT rows its standard deviation over seeds is about
+    0.015, against a gate band 0.049 wide.
     """
+    if ivf_seeds < 1:
+        raise ValueError(f"ivf_seeds must be at least 1, got {ivf_seeds}")
     if metric not in METRICS:
         raise ValueError(f"Unknown metric {metric!r}; expected one of {METRICS}.")
     x = np.ascontiguousarray(_subsample(x, max_rows, seed), dtype=np.float32)
@@ -323,6 +335,11 @@ def compute(
         nlist=nlist_eff,
         discarded_queries=int((~survivors).sum()),
         nearest_distance=dist[:, 0].copy(),
+        ivf_gini_by_seed=(
+            tuple(gini(cell_occupancy(x, nlist, s)[0]) for s in range(ivf_seeds))
+            if ivf_seeds > 1
+            else None
+        ),
     )
 
 
@@ -338,12 +355,20 @@ def summary(m: AnnMetrics) -> dict[str, float | int | None]:
     a measurement rather than a tally.
     """
     has_queries = m.lid.size > 0
-    return {
+    single = gini(m.cell_occupancy)
+    # With several clusterings, `ivf_gini` is their mean and `ivf_gini_single`
+    # is what `ivf_gini` means otherwise: the one clustering under the seed
+    # passed to compute().
+    averaged = m.ivf_gini_by_seed is not None
+    stats: dict[str, float | int | None] = {
         "lid_median": float(np.median(m.lid)) if has_queries else None,
         "relative_contrast_median": (
             float(np.median(m.relative_contrast)) if has_queries else None
         ),
         "hubness_skew": hubness_skew(m.k_occurrence),
-        "ivf_gini": gini(m.cell_occupancy),
+        "ivf_gini": float(np.mean(m.ivf_gini_by_seed)) if averaged else single,
         "lid_discarded_queries": int(m.discarded_queries),
     }
+    if averaged:
+        stats["ivf_gini_single"] = single
+    return stats

@@ -1,0 +1,233 @@
+{
+  "real_path": "data/sift_1m.npy",
+  "synthetic_paths": [
+    "best=/home/fibonadithya/TIG/wgan-synthetic/runs/generic-pilots/t_sift_lr_s42/synthetic_best.npy",
+    "last=/home/fibonadithya/TIG/wgan-synthetic/runs/generic-pilots/t_sift_lr_s42/synthetic_last.npy"
+  ],
+  "preprocess": "l2",
+  "seed": 42,
+  "ann_settings": {
+    "k": 100,
+    "k_hub": 10,
+    "max_rows": 20000,
+    "nlist": 256,
+    "metric": "l2"
+  },
+  "knn_settings": {
+    "k": 5,
+    "max_rows": 20000
+  },
+  "stats": [
+    {
+      "name": "real",
+      "num_vectors": 50000,
+      "dim": 128,
+      "value_mean": 0.05232822149991989,
+      "value_std": 0.07123381644487381,
+      "value_min": 0.0,
+      "value_max": 0.4153096377849579,
+      "exact_zero_fraction": 0.22980328125,
+      "negative_fraction": 0.0,
+      "norm_mean": 1.0,
+      "norm_std": 3.108712220978305e-08,
+      "duplicate_row_fraction": 0.0006199999999999539,
+      "median_pairwise_distance": 1.0995333194732666,
+      "median_5nn_distance": 0.5153149664402008,
+      "effective_rank": 27.99394989013672,
+      "lid_median": 17.738288203443098,
+      "relative_contrast_median": 2.267281670673283,
+      "hubness_skew": 1.8839015220354034,
+      "ivf_gini": 0.30403671874999993,
+      "lid_discarded_queries": 6,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256
+    },
+    {
+      "name": "best",
+      "num_vectors": 50000,
+      "dim": 128,
+      "value_mean": 0.05240987241268158,
+      "value_std": 0.0711737647652626,
+      "value_min": 0.0,
+      "value_max": 0.5882126688957214,
+      "exact_zero_fraction": 0.41280625,
+      "negative_fraction": 0.0,
+      "norm_mean": 1.0,
+      "norm_std": 2.290866341070341e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.102504014968872,
+      "median_5nn_distance": 0.5054404139518738,
+      "effective_rank": 27.405935287475586,
+      "lid_median": 17.288511623719877,
+      "relative_contrast_median": 2.280412672374271,
+      "hubness_skew": 1.7876929786144664,
+      "ivf_gini": 0.290316015625,
+      "lid_discarded_queries": 0,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256
+    },
+    {
+      "name": "last",
+      "num_vectors": 50000,
+      "dim": 128,
+      "value_mean": 0.05218818411231041,
+      "value_std": 0.07133647799491882,
+      "value_min": 0.0,
+      "value_max": 0.5818616151809692,
+      "exact_zero_fraction": 0.377108125,
+      "negative_fraction": 0.0,
+      "norm_mean": 1.0,
+      "norm_std": 2.2394219811872063e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.1045401096343994,
+      "median_5nn_distance": 0.5028358101844788,
+      "effective_rank": 27.901123046875,
+      "lid_median": 16.07186676730516,
+      "relative_contrast_median": 2.3415243452999,
+      "hubness_skew": 1.7185796648504024,
+      "ivf_gini": 0.2660796875,
+      "lid_discarded_queries": 0,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256
+    }
+  ],
+  "worst_dimensions": {
+    "best": [
+      {
+        "dim": 56,
+        "wasserstein1": 0.008398462825385963
+      },
+      {
+        "dim": 104,
+        "wasserstein1": 0.008276591202837807
+      },
+      {
+        "dim": 88,
+        "wasserstein1": 0.008121564695244773
+      },
+      {
+        "dim": 16,
+        "wasserstein1": 0.008044324817737236
+      },
+      {
+        "dim": 32,
+        "wasserstein1": 0.00788048570863015
+      },
+      {
+        "dim": 51,
+        "wasserstein1": 0.007509812900420158
+      },
+      {
+        "dim": 84,
+        "wasserstein1": 0.0074858511884231494
+      },
+      {
+        "dim": 112,
+        "wasserstein1": 0.007398196276275406
+      },
+      {
+        "dim": 8,
+        "wasserstein1": 0.007396262029890639
+      },
+      {
+        "dim": 79,
+        "wasserstein1": 0.007276272435458938
+      },
+      {
+        "dim": 64,
+        "wasserstein1": 0.00726440513628974
+      },
+      {
+        "dim": 96,
+        "wasserstein1": 0.0071164853077589196
+      },
+      {
+        "dim": 52,
+        "wasserstein1": 0.007097331211813045
+      },
+      {
+        "dim": 40,
+        "wasserstein1": 0.007037571468927959
+      },
+      {
+        "dim": 76,
+        "wasserstein1": 0.0069918279564592034
+      },
+      {
+        "dim": 44,
+        "wasserstein1": 0.00699011255493739
+      }
+    ],
+    "last": [
+      {
+        "dim": 56,
+        "wasserstein1": 0.006230726183719089
+      },
+      {
+        "dim": 104,
+        "wasserstein1": 0.004310952167322695
+      },
+      {
+        "dim": 88,
+        "wasserstein1": 0.00524630712005123
+      },
+      {
+        "dim": 16,
+        "wasserstein1": 0.004207719607605765
+      },
+      {
+        "dim": 32,
+        "wasserstein1": 0.006815138260331711
+      },
+      {
+        "dim": 51,
+        "wasserstein1": 0.0049017936995531435
+      },
+      {
+        "dim": 84,
+        "wasserstein1": 0.006138256114688778
+      },
+      {
+        "dim": 112,
+        "wasserstein1": 0.005511355443224222
+      },
+      {
+        "dim": 8,
+        "wasserstein1": 0.004019282089871816
+      },
+      {
+        "dim": 79,
+        "wasserstein1": 0.004276633201231366
+      },
+      {
+        "dim": 64,
+        "wasserstein1": 0.006026753526064112
+      },
+      {
+        "dim": 96,
+        "wasserstein1": 0.004769621165472115
+      },
+      {
+        "dim": 52,
+        "wasserstein1": 0.006230310991715703
+      },
+      {
+        "dim": 40,
+        "wasserstein1": 0.005752831177059983
+      },
+      {
+        "dim": 76,
+        "wasserstein1": 0.005292970520734711
+      },
+      {
+        "dim": 44,
+        "wasserstein1": 0.005340548439134219
+      }
+    ]
+  },
+  "report_html": "/home/fibonadithya/TIG/wgan-synthetic/runs/generic-pilots/t_sift_lr_s42/eda/eda_report.html",
+  "png_files": []
+}

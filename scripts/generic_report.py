@@ -33,6 +33,7 @@ Layout of --results:
                          cell_notes, missing, sources
     round2/              the same layout for round 2 (finished/, pilots/);
                          its prose is under "round2" in text.json
+    round3/              the same for round 3
     reference_runs.json  per family, the evaluation history of an earlier
                          run, drawn in grey beside the arms
     references.json      per family and statistic, values quoted from other
@@ -52,6 +53,7 @@ import base64
 import html
 import io
 import json
+import math
 import re
 from datetime import datetime
 from pathlib import Path
@@ -91,6 +93,8 @@ INK = "#191919"
 INK_2 = "#666666"
 GRID = "#e7e7e7"
 AXIS = "#c2c2c2"
+# The rounds after the first, each a results folder inside --results.
+LATER_ROUNDS = (2, 3)
 NAME_RE = re.compile(r"^(pilot_)?(c|t|tt)_(sift|glove|nytimes)_s(\d+)$")
 
 
@@ -275,9 +279,9 @@ def load_results(root: Path) -> dict[str, Any]:
                 if (d / "gate_checks.json").exists()
                 else [],
             }
-    if (root / "round2").is_dir():
-        second = load_results(root / "round2")
-        res["round2"] = second
+    for number in LATER_ROUNDS:
+        if (root / f"round{number}").is_dir():
+            res[f"round{number}"] = load_results(root / f"round{number}")
     res["reference_runs"] = (
         _load_json(root / "reference_runs.json")
         if (root / "reference_runs.json").exists()
@@ -294,12 +298,35 @@ def load_results(root: Path) -> dict[str, Any]:
         if (root / "references.json").exists()
         else {}
     )
-    if "round2" in res:
-        # Round 2 shares the quoted values and takes its prose from "round2".
-        res["round2"]["references"] = res["references"]
-        res["round2"]["reference_runs"] = res["reference_runs"]
-        res["round2"]["text"] = res["text"].get("round2", {})
+    for number, later in later_rounds(res):
+        # A later round shares the quoted values and takes its prose from its key.
+        later["references"] = res["references"]
+        later["reference_runs"] = res["reference_runs"]
+        later["text"] = res["text"].get(f"round{number}", {})
     return res
+
+
+def later_rounds(res: dict[str, Any]) -> list[tuple[int, dict[str, Any]]]:
+    """(number, results) of every round after the first that we hold."""
+    return [(n, res[f"round{n}"]) for n in LATER_ROUNDS if f"round{n}" in res]
+
+
+def gate_loss(run: dict[str, Any], label: str) -> float | None:
+    """Mean over the four statistics of |ln(generated / real)|, times 100.
+
+    Both sides are the gate's measurements in the run's own job. None when a
+    value is missing or not positive, because the ratio has no logarithm.
+    """
+    if label not in run["gate"] or "real" not in run["gate"]:
+        return None
+    ours, real = gate_values(run["gate"][label]), gate_values(run["gate"]["real"])
+    gaps = []
+    for key, _title, _spec in STATS:
+        a, b = ours.get(key, {}).get("value"), real.get(key, {}).get("value")
+        if a is None or b is None or a <= 0 or b <= 0:
+            return None
+        gaps.append(abs(math.log(a / b)))
+    return 100 * sum(gaps) / len(gaps)
 
 
 def run_label(name: str) -> str:
@@ -369,7 +396,7 @@ def _png(fig) -> str:
     from PIL import Image
 
     raw = io.BytesIO()
-    fig.savefig(raw, format="png", dpi=110, facecolor="white")
+    fig.savefig(raw, format="png", dpi=100, facecolor="white")
     plt.close(fig)
     raw.seek(0)
     image = Image.open(raw).convert("RGB").quantize(colors=128)
@@ -764,6 +791,40 @@ def grid_table(res: dict[str, Any]) -> str:
     return _table(["arm"] + [FAMILY_TITLE[f] for f in FAMILIES], rows)
 
 
+RANKING_HEADER = [
+    "run",
+    "round",
+    "loss, selected",
+    "loss, last step",
+    "bands passed, selected",
+    "bands passed, last step",
+]
+
+
+def ranking_rows(res: dict[str, Any], family: str) -> list[list[str]]:
+    """Every run of a family in every round, lowest selected loss first."""
+    found = []
+    for number, which in [(1, res)] + later_rounds(res):
+        for name, run in which["runs"].items():
+            loss = gate_loss(run, "best")
+            if parse_name(name)["family"] != family or loss is None:
+                continue
+            bands = [bands_passed(run, label) for label in ("best", "last")]
+            found.append(
+                (
+                    loss,
+                    [
+                        html.escape(run_label(name)),
+                        str(number),
+                        _fmt(loss, ".1f"),
+                        _fmt(gate_loss(run, "last"), ".1f"),
+                    ]
+                    + ["n/a" if b is None else f"{b[0]} of {b[1]}" for b in bands],
+                )
+            )
+    return [row for _loss, row in sorted(found, key=lambda item: item[0])]
+
+
 def verdict_table(
     family: str, runs: dict[str, dict[str, Any]], refs: dict[str, Any]
 ) -> str:
@@ -1132,7 +1193,7 @@ CRITIC_HEADER = [
 
 def render(res: dict[str, Any]) -> str:
     text = res["text"]
-    second = res.get("round2")
+    later = later_rounds(res)
     parts = [
         "<!DOCTYPE html>",
         '<html lang="en"><head><meta charset="utf-8">',
@@ -1146,35 +1207,40 @@ def render(res: dict[str, Any]) -> str:
 
     parts.append("<h2>The nine cells</h2>")
     parts += [f"<p>{p}</p>" for p in text.get("grid_intro", [])]
-    if second is not None:
+    if later:
         parts.append("<h3>Round 1</h3>")
     parts.append(grid_table(res))
-    if second is not None:
-        parts.append("<h3>Round 2</h3>")
-        parts += [f"<p>{p}</p>" for p in second["text"].get("grid_intro", [])]
-        parts.append(grid_table(second))
+    for number, which in later:
+        parts.append(f"<h3>Round {number}</h3>")
+        parts += [f"<p>{p}</p>" for p in which["text"].get("grid_intro", [])]
+        parts.append(grid_table(which))
+
+    ranked = [(family, ranking_rows(res, family)) for family in FAMILIES]
+    if any(rows for _family, rows in ranked):
+        parts.append("<h2>Ranking by loss</h2>")
+        parts += [f"<p>{p}</p>" for p in text.get("ranking_notes", [])]
+        for family, rows in ranked:
+            if rows:
+                parts.append(f"<h3>{FAMILY_TITLE[family]}: runs by loss</h3>")
+                parts.append(_table(RANKING_HEADER, rows))
 
     for family in FAMILIES:
-        first_parts = family_parts(res, family)
-        second_parts = (
-            family_parts(second, family, "Round 2: ") if second is not None else []
-        )
-        if not first_parts and not second_parts:
+        family_all = family_parts(res, family)
+        for number, which in later:
+            family_all += family_parts(which, family, f"Round {number}: ")
+        if not family_all:
             continue
         parts.append(f"<h2>{FAMILY_TITLE[family]}</h2>")
-        parts += first_parts
-        parts += second_parts
+        parts += family_all
 
     rows = critic_rows(res)
-    if second is not None:
-        rows += [["round 2: " + r[0]] + r[1:] for r in critic_rows(second)]
+    for number, which in later:
+        rows += [[f"round {number}: " + r[0]] + r[1:] for r in critic_rows(which)]
     if rows:
         parts.append("<h2>The critic</h2>")
         parts += [f"<p>{p}</p>" for p in text.get("critic_notes", [])]
         parts.append(_table(CRITIC_HEADER, rows))
-        for label, which in (("", res), ("Round 2: ", second)):
-            if which is None:
-                continue
+        for label, which in [("", res)] + [(f"Round {n}: ", w) for n, w in later]:
             full = {
                 n: which["runs"][n]
                 for n in sorted(which["runs"], key=run_order)
@@ -1192,8 +1258,8 @@ def render(res: dict[str, Any]) -> str:
                 )
 
     rows = timing_rows(res)
-    if second is not None:
-        rows += [["round 2: " + r[0]] + r[1:] for r in timing_rows(second)]
+    for number, which in later:
+        rows += [[f"round {number}: " + r[0]] + r[1:] for r in timing_rows(which)]
     if rows:
         parts.append("<h2>Training rate</h2>")
         parts += [f"<p>{p}</p>" for p in text.get("timing_notes", [])]

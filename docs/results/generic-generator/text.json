@@ -1,8 +1,9 @@
 {
-  "as_of": "Report of 27 December 2026. Both rounds are complete. Round 1 has the nine seed-42 runs and arm C's two seed-1 runs. Round 2, with the trainer's evaluation aligned to the gate's, has the nine seed-42 runs and the seed-1 runs of the three cells that pass at seed 42. Each round admits arm C on GloVe and nothing else.",
+  "as_of": "Report of 28 December 2026. Three rounds are complete. Rounds 1 and 2 each admit arm C on GloVe and nothing else. Round 3, with a lower generator learning rate and a warmup, admits arm T on SIFT and arm C on GloVe. No arm passes NYTimes in any round.",
   "summary": [
     "Each family's admitted generator was designed after probing one corpus, so a new corpus needs the same work again. We therefore test whether one generator and one critic, defined once, are admitted by the gates of SIFT, GloVe and NYTimes. We compare three arms on each corpus, all trained for 100,000 steps with one training block: <b>C</b>, the control, is the existing MLP generator with the existing set critic; <b>T</b> replaces the generator with a transformer; <b>TT</b> also replaces the critic with a set transformer.",
-    "<b>Result at seed 42: the transformer design is not supported.</b> Neither transformer arm passes its gate on any corpus. Arm T passes 1 of 4 bands on NYTimes, none on SIFT and 3 of 4 on GloVe; arm TT passes 2, none and none. The control, arm C, passes all four bands on SIFT and on GloVe, and none on NYTimes.",
+    "<b>Round 3 changes the picture for arm T, and does not make the design general.</b> With the generator's learning rate lowered from 1e-4 to 2.5e-5 and a warmup over the first 2,000 steps, arm T is admitted on SIFT, where it passed no band at its selected checkpoint in rounds 1 and 2. It is the first transformer arm admitted on any corpus. On GloVe it passes at seed 42 and misses the contrast band at seed 1 (1.431 against an upper bound of 1.424), so it is not admitted there, although its last step passes all four bands at both seeds. On NYTimes neither arm passes. The design would be supported if an arm were admitted on all three corpora, so it is still not supported. However, the training recipe was a large part of why arm T failed on SIFT, and the paragraphs below on rounds 1 and 2 describe arm T under the old recipe.",
+    "<b>Round 1, result at seed 42: the transformer design is not supported.</b> Neither transformer arm passes its gate on any corpus. Arm T passes 1 of 4 bands on NYTimes, none on SIFT and 3 of 4 on GloVe; arm TT passes 2, none and none. The control, arm C, passes all four bands on SIFT and on GloVe, and none on NYTimes.",
     "<b>What follows under the reading we fixed before the runs.</b> The design would be supported if arm T or TT were admitted on all three corpora, and a cell that fails at seed 42 cannot be admitted, so it is not. The control was added to tell us whether the transformer generator is needed, and on SIFT and GloVe it is not: with the same set critic the plain MLP passes at seed 42 and the transformer fails. Admission needs seeds 42 and 1. <b>Arm C is admitted on GloVe</b>, where it passes all four bands at both seeds. It is not admitted on SIFT, where it fails the hubness band at seed 1, and on NYTimes no arm passes.",
     "<b>SIFT is the unexpected result, at one seed.</b> At seed 42 arm C passes all four SIFT bands at its selected checkpoint and at its last step, with a plain MLP and no regularizer, where the admitted rung <code>v4</code> uses a structured gated generator and two regularizers. At seed 1 it passes LID, contrast and IVF Gini, and its hubness skew reads 2.17, above the band (which ends at 2.05). Both transformer arms fail all four SIFT bands: their LID falls to about 12 (T) and 10 (TT) within 5,000 steps, against 18.8 for real, and stays there.",
     "<b>NYTimes.</b> Arm T comes closest, and part of its miss comes from the selection rule. The trainer selected step 5,000, where its own evaluation matched real's LID (59.3 against 59.4). At the gate's conditions that checkpoint reads 61.76, above the band, because the trainer's real and the gate's real differ on this corpus. Its hubness skew and IVF Gini are just below their bands. Arm TT's selected checkpoint has LID and contrast inside and the same two statistics below.",
@@ -80,7 +81,8 @@
   ],
   "missing": [
     "<b>Seed 1 for the other cells.</b> We ran seed 1 only for the two cells that passed at seed 42, arm C on SIFT and on GloVe. A cell that fails at seed 42 cannot be admitted, so the other seven have no seed-1 run.",
-    "<b>Round 2's verdicts.</b> On NYTimes the trainer's selection target for LID lay above the gate's band in round 1, so the spec's rule selected a checkpoint of arm T that fails LID from above. The owner decided on 24 December to align the trainer's evaluation with the gate's. With the new key <code>training.gate_reference_path</code> the trainer aims at the statistics the gate itself reports for real, measured on the gate's own 20,000 real rows, against 20,000 generated rows. This target equals the gate's real exactly on all three corpora, on the laptop and in the pilots on the GPU. The nine cells run again at seed 42 and 100,000 steps, the three NYTimes cells first. Until they are measured, every verdict in this report is round 1's.",
+    "<b>Why there is a round 2.</b> On NYTimes the trainer's selection target for LID lay above the gate's band in round 1, so the spec's rule selected a checkpoint of arm T that fails LID from above. The owner decided on 24 December to align the trainer's evaluation with the gate's. With the new key <code>training.gate_reference_path</code> the trainer aims at the statistics the gate itself reports for real, measured on the gate's own 20,000 real rows, against 20,000 generated rows. This target equals the gate's real exactly on all three corpora, on the laptop and in the pilots on the GPU. The nine cells ran again at seed 42 and 100,000 steps, and their verdicts are in the round 2 sections.",
+    "<b>Which half of round 3's recipe matters.</b> The lower learning rate and the warmup changed together, so we cannot say which of them helps. Arm TT did not run in round 3, and neither did seed 1 of arm C on SIFT or of either arm on NYTimes, because those cells fail at seed 42.",
     "<b>Run length.</b> Over the last 40,000 steps of round 1 arm T moves away from real on all three corpora, so a longer run would not help it. Arm TT on NYTimes is the one cell still improving at step 100,000 (its selected checkpoint is step 81,000). Round 2 keeps 100,000 steps.",
     "<b>When access to the box returned.</b> The runs finished at 12:49 UTC on 23 December. From 15:41 UTC that day our checks of the box were refused, and at 02:23 UTC on 24 December the owner's ordinary login worked. Our half-hourly check offered one key file and bypassed the ssh agent, so it could not see access return through another key, and we do not know when it did. Nothing was lost.",
     "<b>Index cost.</b> We claim gate verdicts only. A pass does not yet say that a generated set costs an index what the real set costs."
@@ -118,6 +120,18 @@
       "measured",
       "<code>round2/finished/&lt;run&gt;/</code>, laid out as in round 1; GPU jobs on <code>tig-gpu-vast</code> at commit <code>73ff28a</code>, named in each <code>provenance.json</code>",
       "from 24 December 2026"
+    ],
+    [
+      "Round 3's pilot of arm T on NYTimes, and the SIFT pilot the recipe comes from",
+      "measured",
+      "<code>round3/pilots/</code> and <code>round3/recipe-pilot/</code>, with the job names in the README of each",
+      "24 and 26 December 2026"
+    ],
+    [
+      "Round 3's nine runs: gate verdicts, losses, copy shares, statistics during training",
+      "measured",
+      "<code>round3/finished/&lt;run&gt;/</code>, laid out as in round 1; GPU jobs on <code>tig-gpu-vast</code> at commit <code>878ca1b</code>, named in each <code>provenance.json</code>",
+      "26 to 28 December 2026"
     ],
     [
       "Variance spectrum of real and of each arm's selected sample on NYTimes",
@@ -200,5 +214,39 @@
         "Round 2's evaluations are at the gate's conditions, so each curve can be read against its band directly: LID 53.2 to 58.8, contrast 1.206 to 1.333, hubness skew 2.01 to 3.51, IVF Gini 0.760 to 0.840. Arm T crosses the LID band upwards near step 4,000, peaks at 69.9 at step 9,000, crosses it again downwards near step 20,000 and then decays. Arm TT reaches the LID band only around step 70,000 and leaves it again by step 80,000. Arm C rises slowly and stays below."
       ]
     }
+  },
+  "ranking_notes": [
+    "The loss of a sample is the mean over the four gate statistics of |ln(generated / real)|, times 100, so a loss of 5 means the statistics are about 5% from real on average. Both sides are measured at the gate's conditions in the run's own job. The gate still decides admission. The loss orders the runs, because a band cannot say how far inside or outside a run is.",
+    "A difference of a few points is not a result. On GloVe the loss is mostly hubness skew, which swings between draws of the same real data, and two trainings of nearly the same config can end far apart: arm T on NYTimes ends at 8.7 in round 1 and at 50.4 in round 2, which differ only in how the trainer evaluates."
+  ],
+  "round3": {
+    "grid_intro": [
+      "Round 3 is round 2 for arms C and T with two training keys changed: <code>training.lr_g</code> is 2.5e-5 and <code>training.lr_g_warmup_steps</code> is 2,000 (configs in <code>configs/generic-r3/</code>). We took the recipe from a 30,000-step pilot of arm T on SIFT. Its six seed-42 cells are measured, and so are the seed-1 runs of the three cells that pass. We fixed the reading before the runs: the recipe helps arm T on a corpus if its loss is lower than in round 2 at both the selected checkpoint and the last step. At seed 42 it is lower at both on all three corpora, but on NYTimes round 1's run already ended as low as round 3's, so we do not count that corpus as a clear gain."
+    ],
+    "cell_notes": {
+      "tt_nytimes_s42": "not part of round 3",
+      "tt_sift_s42": "not part of round 3",
+      "tt_glove_s42": "not part of round 3"
+    },
+    "trajectory_caption": "The trainer's evaluation every 1,000 steps, on EMA weights, of 20,000 generated rows against the gate's own 20,000 real rows, as in round 2. The dashed line is the gate's real. The grey line is v3's history under the earlier evaluation, on 12,490 rows, so compare its shape and not its level.",
+    "family_notes": {
+      "sift": [
+        "Arm T passes all four SIFT bands at seed 42 (step 10,000) and at seed 1 (step 12,000), and neither run is flagged for copying, so it is admitted. In rounds 1 and 2 it passed none at its selected checkpoint. The loss at the selected checkpoint is 1.3 and 0.8, against 26.9 in both earlier rounds.",
+        "The admission rests on an early checkpoint. After about step 20,000 LID settles near 16.2, below 17.7 for real, and hubness skew sits below its band at 71 of 100 evaluations at seed 42 and at 76 at seed 1. The last step fails hubness skew alone at both seeds, and all four statistics are inside their bands at 8 and 10 of 100 evaluations.",
+        "Arm C passes three bands and fails hubness skew (2.057 against an upper bound of 2.0549), so round 3 does not admit it. Its selected checkpoint is the last step. Hubness skew is above its band at 52 of 100 evaluations, against 11 in round 2, so the recipe does not help arm C on SIFT. Arm C still holds the bands far longer than arm T: all four are inside at 43 of 100 evaluations."
+      ],
+      "glove": [
+        "Arm C passes all four GloVe bands at both seeds, at its selected checkpoint and at its last step, so it is admitted, as in rounds 1 and 2. In the earlier rounds the last step failed hubness skew in every run. All four statistics are now inside their bands at 86 and 85 of 100 evaluations, against 52 and 28 in round 2.",
+        "Arm T passes at seed 42 (step 43,000). At seed 1 its selected checkpoint (step 72,000) reads contrast 1.431, above the upper bound of 1.4243, and passes the other three bands, so under the reading we fixed before the runs the cell is seed-dependent and not admitted.",
+        "The miss at seed 1 comes from the selection. The score adds the relative gaps of LID and contrast, and step 72,000 wins on an almost exact LID with a contrast just outside the band. The last step passes all four bands at both seeds, and of the last 20 evaluations all are inside at seed 42 and 19 at seed 1. In round 2 arm T was inside at 2 and 1 of 100 evaluations. We keep the verdict, because choosing the last step now would be choosing the rule after seeing the result, and on SIFT the last step fails.",
+        "Arm T spans fewer directions than real on GloVe. The effective rank of its samples is 69 to 82 against 94.6 for real, where arm C's is about 94 and round 2's arm T had 91 at its selected checkpoint. The gate does not measure this, so arm T's GloVe results are weaker than its bands and its loss suggest."
+      ],
+      "nytimes": [
+        "Neither arm passes, so we ran no seed 1. Arm C comes closest: its selected checkpoint (step 19,000) has LID (56.01), contrast and hubness skew inside their bands and misses IVF Gini alone (0.717 against a lower bound of 0.7602). In round 2 it passed one band and its LID never came near real's, so the recipe matters for this arm too.",
+        "Arm C does not hold it. Hubness skew is above its band at step 30,000 already, keeps growing, and reads 11.5 at the last step against 2.5 for real, and the loss at the last step is 43.7. IVF Gini is inside its band at one evaluation only (step 28,000), where the other three are inside as well. That is one evaluation of 100, and the trainer did not select it.",
+        "Arm T passes two bands at its selected checkpoint (step 26,000) and one at its last step. LID is above its band at every one of the 100 evaluations: 61.9 at the selected checkpoint and 65.4 at the last step, against 56.0 for real. In round 2 it fell to about 20 by step 40,000. That fall is gone. However, round 1's run fell to 27 at step 40,000 and came back to 46.5, ending at a loss of 8.7, so one seed does not tell us how much of the difference is the recipe."
+      ]
+    },
+    "trajectory_notes": {}
   }
 }

@@ -73,6 +73,32 @@ Bands passed of four at the gate-selected checkpoint, seed 42, with seed 1 for t
   2.17 and 2.07 at seed 1, against an upper bound of 2.05.
 - **No run was flagged for copying.** In every run no generated row lies within 0.01 of a training row.
 
+## Result of round 3 (complete 2026-12-28 08:09 UTC)
+
+Round 3 is round 2 for arms C and T with a lower generator learning rate (2.5e-5 in place of 1e-4) and a
+warmup over the first 2,000 steps (spec section "Round 3"). Bands passed of four at the gate-selected
+checkpoint, and the loss at the selected checkpoint and at the last step (the mean over the four statistics
+of |ln(generated / real)|, times 100; lower is better), at seed 42:
+
+| arm | NYTimes | SIFT | GloVe |
+|---|---|---|---|
+| C | 3 of 4; loss 3.8, 43.7 | 3 of 4; loss 4.3, 4.3 | passes all 4, loss 8.1, 10.7; seed 1 passes all 4: admitted |
+| T | 2 of 4; loss 8.7, 10.6 | passes all 4, loss 1.3, 8.2; seed 1 passes all 4: admitted | passes all 4, loss 11.7, 5.9; seed 1 passes 3 of 4: not admitted |
+
+- **Arm T is admitted on SIFT**, the first transformer arm admitted on any corpus. In rounds 1 and 2 it passed
+  no SIFT band at its selected checkpoint. The admission rests on an early checkpoint (steps 10,000 and
+  12,000), and the last step fails hubness skew at both seeds.
+- **Arm T misses admission on GloVe by contrast alone**, at seed 1 (1.431 against an upper bound of 1.4243).
+  Its last step passes all four bands at both seeds. We keep the verdict, because the rule was fixed before
+  the runs. Its samples have an effective rank of 69 to 82 against 94.6 for real, which the gate does not
+  measure.
+- **Arm C is admitted on GloVe**, as in rounds 1 and 2, and its last step now passes too. On SIFT it fails
+  hubness skew at seed 42 (2.057 against 2.0549).
+- **No arm passes NYTimes.** Arm C misses IVF Gini alone and then degrades. Arm T no longer collapses, but its
+  LID stays above the band throughout. Round 1's arm T ended at a loss of 8.7, so one seed does not show that
+  the recipe is what improved this cell.
+- **No run was flagged for copying.**
+
 ## Claim table
 
 Every number is MEASURED unless the row says otherwise. Paths are relative to this
@@ -140,6 +166,19 @@ contrast, hubness skew, IVF Gini.
 | Round 2, GloVe, arm T under the reading fixed before the runs | seed-dependent (passes at seed 42, fails hubness skew and IVF Gini at seed 1): not admitted | MEASURED | the two round-2 rows for seeds 42 and 1 | 2026-12-27 |
 | Round 2, GloVe, arm T, seed 1: evaluations of 100 with all four statistics inside their bands; with none inside; LID at the evaluations of steps 20,000 and 100,000 | 1 (step 4,000); 80; 19.5 and 38.9 | MEASURED | `round2/finished/t_glove_s1/run_metadata.json` | 2026-12-27 |
 | Round 2's admissions (all four bands at seeds 42 and 1, not flagged) | arm C on GloVe only, the same as round 1 | MEASURED | the admission rows above for SIFT arm C, GloVe arm C and GloVe arm T; no other cell passes at seed 42 | 2026-12-27 |
+| The SIFT pilot round 3 takes its recipe from (arm T, 30,000 steps), selected checkpoint (step 13,000); last step; loss at both | 17.29, 2.2804, 1.79, 0.2903 (4 of 4 bands); 16.07, 2.3415, 1.72, 0.2661 (1 of 4); 3.3 and 8.9 | MEASURED | `round3/recipe-pilot/t_sift_lr_s42/gate/*.json`; job `wgan-synthetic-20261224T061155Z-0bc7eb`, measured on the laptop | 2026-12-24 |
+| Round 3's pilot of arm T on NYTimes: verdict; LID at step 3,000 (needs 13.99) | passes 5 of 5; 72.34 | MEASURED | `round3/pilots/pilot_t_nytimes_s42/pilot.json`; job `wgan-synthetic-20261226T065836Z-ef9b4b` at `878ca1b` | 2026-12-26 19:29 |
+| Round 3, NYTimes, arm C, seed 42, selected checkpoint (step 19,000): the four statistics; last step; loss at both; evaluations of 100 with all four inside their bands; effective rank; copy share (held-out real) | 56.01, 1.2334, 2.42, 0.7173 (3 of 4 bands); 51.35, 1.2564, 11.51, 0.6773 (1 of 4); 3.8 and 43.7; 1; 192.5 and 172.3 (real 247.4); 0.00% and 0.00% (20.74%) | MEASURED | `round3/finished/c_nytimes_s42/gate/*.json`, `eda/summary.json`, `copy_share.json`, `run_metadata.json`; job `wgan-synthetic-20261226T065844Z-a001c6` at `878ca1b` | 2026-12-27 19:36 |
+| Round 3, NYTimes, arm T, seed 42, selected checkpoint (step 26,000): the four statistics; last step; loss at both; evaluations of 100 with all four inside their bands; effective rank; copy share (held-out real) | 61.92, 1.2168, 2.24, 0.7144 (2 of 4 bands); 65.44, 1.2040, 2.13, 0.7446 (1 of 4); 8.7 and 10.6; 0; 184.2 and 197.5 (real 247.4); 0.00% and 0.00% (20.74%) | MEASURED | `round3/finished/t_nytimes_s42/gate/*.json`, `eda/summary.json`, `copy_share.json`, `run_metadata.json`; job `wgan-synthetic-20261226T065843Z-a57b55` at `878ca1b` | 2026-12-27 16:15 |
+| Round 3, SIFT, arm C, seed 42, selected checkpoint (step 100,000): the four statistics; last step; loss at both; evaluations of 100 with all four inside their bands; effective rank; copy share (held-out real) | 17.77, 2.2305, 2.06, 0.2851 (3 of 4 bands); 17.77, 2.2305, 2.06, 0.2851 (3 of 4); 4.3 and 4.3; 43; 28.0 and 28.0 (real 28.0); 0.00% and 0.00% (2.75%) | MEASURED | `round3/finished/c_sift_s42/gate/*.json`, `eda/summary.json`, `copy_share.json`, `run_metadata.json`; job `wgan-synthetic-20261226T065839Z-156b53` at `878ca1b` | 2026-12-27 03:28 |
+| Round 3, SIFT, arm T, seed 42, selected checkpoint (step 10,000): the four statistics; last step; loss at both; evaluations of 100 with all four inside their bands; effective rank; copy share (held-out real) | 17.90, 2.2578, 1.90, 0.3122 (4 of 4 bands); 16.21, 2.3403, 1.66, 0.2809 (3 of 4); 1.3 and 8.2; 8; 27.1 and 28.0 (real 28.0); 0.00% and 0.00% (2.75%) | MEASURED | `round3/finished/t_sift_s42/gate/*.json`, `eda/summary.json`, `copy_share.json`, `run_metadata.json`; job `wgan-synthetic-20261226T065837Z-00933c` at `878ca1b` | 2026-12-27 00:07 |
+| Round 3, SIFT, arm T, seed 1, selected checkpoint (step 12,000): the four statistics; last step; loss at both; evaluations of 100 with all four inside their bands; effective rank; copy share (held-out real) | 17.66, 2.2667, 1.87, 0.2978 (4 of 4 bands); 16.25, 2.3347, 1.73, 0.3099 (3 of 4); 0.8 and 5.5; 10; 27.1 and 28.0 (real 28.0); 0.00% and 0.00% (2.77%) | MEASURED | `round3/finished/t_sift_s1/gate/*.json`, `eda/summary.json`, `copy_share.json`, `run_metadata.json`; job `wgan-synthetic-20261227T132951Z-946263` at `878ca1b` | 2026-12-28 00:14 |
+| Round 3, GloVe, arm C, seed 42, selected checkpoint (step 78,000): the four statistics; last step; loss at both; evaluations of 100 with all four inside their bands; effective rank; copy share (held-out real) | 35.06, 1.3814, 4.14, 0.5873 (4 of 4 bands); 34.81, 1.3830, 3.86, 0.6028 (4 of 4); 8.1 and 10.7; 86; 94.3 and 94.3 (real 94.6); 0.00% and 0.00% (0.00%) | MEASURED | `round3/finished/c_glove_s42/gate/*.json`, `eda/summary.json`, `copy_share.json`, `run_metadata.json`; job `wgan-synthetic-20261226T065841Z-e7b566` at `878ca1b` | 2026-12-27 11:15 |
+| Round 3, GloVe, arm C, seed 1, selected checkpoint (step 75,000): the four statistics; last step; loss at both; evaluations of 100 with all four inside their bands; effective rank; copy share (held-out real) | 35.01, 1.3834, 4.02, 0.6095 (4 of 4 bands); 34.46, 1.3894, 3.94, 0.5921 (4 of 4); 9.8 and 9.9; 85; 94.2 and 94.2 (real 94.6); 0.00% and 0.00% (0.00%) | MEASURED | `round3/finished/c_glove_s1/gate/*.json`, `eda/summary.json`, `copy_share.json`, `run_metadata.json`; job `wgan-synthetic-20261227T132953Z-cc76e2` at `878ca1b` | 2026-12-28 08:09 |
+| Round 3, GloVe, arm T, seed 42, selected checkpoint (step 43,000): the four statistics; last step; loss at both; evaluations of 100 with all four inside their bands; effective rank; copy share (held-out real) | 35.32, 1.4177, 3.88, 0.5440 (4 of 4 bands); 38.23, 1.3809, 5.10, 0.6074 (4 of 4); 11.7 and 5.9; 60; 70.1 and 81.5 (real 94.6); 0.00% and 0.00% (0.00%) | MEASURED | `round3/finished/t_glove_s42/gate/*.json`, `eda/summary.json`, `copy_share.json`, `run_metadata.json`; job `wgan-synthetic-20261226T065840Z-4a7549` at `878ca1b` | 2026-12-27 08:02 |
+| Round 3, GloVe, arm T, seed 1, selected checkpoint (step 72,000): the four statistics; last step; loss at both; evaluations of 100 with all four inside their bands; effective rank; copy share (held-out real) | 35.09, 1.4313, 6.49, 0.5967 (3 of 4 bands); 37.62, 1.3922, 5.22, 0.5845 (4 of 4); 4.9 and 3.9; 31; 69.2 and 76.6 (real 94.6); 0.00% and 0.00% (0.00%) | MEASURED | `round3/finished/t_glove_s1/gate/*.json`, `eda/summary.json`, `copy_share.json`, `run_metadata.json`; job `wgan-synthetic-20261227T132952Z-22ff92` at `878ca1b` | 2026-12-28 04:51 |
+| Round 3's admissions (all four bands at seeds 42 and 1, not flagged) | arm T on SIFT and arm C on GloVe | MEASURED | the round-3 rows above; no other cell passes at both seeds | 2026-12-28 |
+| Loss at the last step of arm T on NYTimes in rounds 1, 2 and 3 | 8.7, 50.4, 10.6 | MEASURED | the report's ranking table, from each run's `gate/last.json` and `gate/real.json` | 2026-12-28 |
 | Round 2's selection target equals the gate's real on NYTimes, SIFT and GloVe | largest difference 0.0 over the four statistics | MEASURED | four-step runs of `configs/generic-r2/c_*_s42.yaml` on the laptop: `run_metadata.json` (`gate_reference.real`) against `finished/c_*_s42/gate/real.json` | 2026-12-24 03:05 |
 | Round 1, steps 60,000 to 100,000: LID trend per 10,000 steps for arm T on NYTimes, SIFT, GloVe; for arm TT on NYTimes | -1.8, -0.21, -0.57; +0.9 (standard error 0.44) | MEASURED | least-squares fit over the 41 evaluations in each `finished/<run>/run_metadata.json` | 2026-12-24 |
 | Our checks of `tig-gpu-vast` were refused; the owner's ordinary login worked | from 15:41 on 2026-12-23; at 02:23 on 2026-12-24 | MEASURED | `ssh -o IdentitiesOnly=yes -o IdentityAgent=none -i ~/.ssh/tig_id tig-gpu-vast` (refused); `ssh tig-gpu-vast` (worked) | 2026-12-23 to 2026-12-24 |
@@ -154,6 +193,8 @@ contrast, hubness skew, IVF Gini.
   `checkpoint_step_100000.pt` and `eda/eda_report.html` are in the main checkout under
   `runs/generic/<run>/`, which git ignores).
 - `pilots/`: the two pilots' verdicts, configs and metadata.
+- `round2/`, `round3/`: the same layout for the later rounds. `round3/recipe-pilot/` is the SIFT pilot that round 3
+  takes its recipe from.
 - `cpu-preview/`: the CPU stand-in runs of arm T from 2026-12-23, when the box refused our
   key: `history.json` (parsed from the job's log) and `gate_checks.json` (checkpoints
   measured at the gate's conditions on the laptop). Superseded by `finished/` for every

@@ -8,6 +8,7 @@ The expected strings and numbers are written out here.
 import base64
 import importlib.util
 import json
+import math
 import re
 from pathlib import Path
 
@@ -711,3 +712,68 @@ def test_one_round_alone_has_no_round_headings(tmp_path: Path) -> None:
     page = out.read_text(encoding="utf-8")
     assert "Round 1" not in page and "Round 2" not in page
     assert "<h2>The nine cells</h2>" in page
+
+
+# ------------------------------------------------------------------ round 3 and the loss
+
+
+def test_gate_loss_is_the_mean_absolute_log_ratio() -> None:
+    """Catches a signed mean (the two misses would cancel), a sum in place of
+    the mean, and a missing or non-positive value read as a loss."""
+
+    def gate(lid, contrast, hub, gini):
+        values = dict(
+            zip([k for k, _t, _f in report.STATS], (lid, contrast, hub, gini))
+        )
+        band = {"min": 0.0, "max": 100.0}
+        rows = [
+            {"statistic": k, "value": v, "band": band, "status": "pass"}
+            for k, v in values.items()
+        ]
+        return {"statistics": rows}
+
+    real = gate(10.0, 2.0, 4.0, 0.5)
+    run = {"gate": {"real": real, "best": gate(20.0, 1.0, 4.0, 0.5), "last": real}}
+    assert report.gate_loss(run, "best") == pytest.approx(100 * math.log(2) / 2)
+    assert report.gate_loss(run, "last") == 0.0
+    run["gate"]["last"] = gate(10.0, 2.0, -0.1, 0.5)
+    assert report.gate_loss(run, "last") is None
+    run["gate"]["last"] = gate(10.0, 2.0, None, 0.5)
+    assert report.gate_loss(run, "last") is None
+    del run["gate"]["last"]
+    assert report.gate_loss(run, "last") is None
+
+
+def test_three_rounds_are_shown_and_ranked_together(tmp_path: Path) -> None:
+    """Catches a round left out of a section, and a ranking that is not sorted
+    or that mixes up the rounds."""
+    write_run(tmp_path, "t_sift_s42", ONE_OUT)
+    write_run(tmp_path / "round2", "t_sift_s42", ONE_OUT)
+    write_run(tmp_path / "round3", "t_sift_s42", INSIDE)
+    write_pilot(tmp_path / "round3", "pilot_t_nytimes_s42")
+    text = {
+        "ranking_notes": ["How to read the loss."],
+        "round3": {
+            "grid_intro": ["Round three intro."],
+            "family_notes": {"sift": ["Round three note."]},
+        },
+    }
+    (tmp_path / "text.json").write_text(json.dumps(text), encoding="utf-8")
+    out = tmp_path / "report.html"
+    report.main(["render", "--results", str(tmp_path), "--out", str(out)])
+    page = out.read_text(encoding="utf-8")
+    assert page.index("<h3>Round 2</h3>") < page.index("<h3>Round 3</h3>")
+    assert page.index("<h3>Round 3</h3>") < page.index("Round three intro.")
+    assert page.index("Round three note.") < page.index(
+        "<h3>Round 3: Gate verdicts</h3>"
+    )
+    assert page.count("<td>round 3: t_sift_s42</td><td>run</td>") == 1
+    assert page.count("<td>round 3: t_nytimes_s42</td><td>pilot</td>") == 1
+    assert page.count("<td>round 3: t_sift_s42</td><td>GPU run</td>") == 1
+    ranking = page.split("<h2>Ranking by loss</h2>")[1].split("<h2>")[0]
+    assert "How to read the loss." in ranking
+    first_row = ranking.split("<tbody>")[1].split("</tr>")[0]
+    assert "<td>arm T</td><td>3</td>" in first_row
+    rows = report.ranking_rows(report.load_results(tmp_path), "sift")
+    assert [r[1] for r in rows] == ["3", "1", "2"]
+    assert report.ranking_rows(report.load_results(tmp_path), "glove") == []

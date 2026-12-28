@@ -435,3 +435,34 @@ gets from this recipe. Everything else is as in round 2.
 - Arm TT, because the pilot tested the recipe on arm T only.
 - Separating the lower rate from the warmup. The two change together, so round 3 cannot say
   which of them matters.
+
+## Pilot: decaying the generator's learning rate
+
+Approved by the owner on 2026-12-28, after round 3 was read. One run, not a round.
+
+### Why
+
+In round 3 arm T passes SIFT's bands near step 10,000 and then settles off target: LID stays near
+16.2 against 17.7 for real, and the last step fails hubness skew at both seeds. On GloVe arm T
+missed admission at seed 1 because of which checkpoint was selected, while its last step passed. If
+the last step were reliable, we could judge it and the selection would not matter.
+
+### What changes
+
+`training.lr_g_decay: cosine`: after the 2,000-step warmup the generator's learning rate falls from
+2.5e-5 to zero at step 100,000. The critic's rate stays at 1e-4. Everything else is
+`configs/generic-r3/t_sift_s42.yaml`. The config is `configs/generic-decay-pilot/t_sift_s42.yaml`,
+and the results go to `/workspace/generic-decay-pilot/`.
+
+### Reading, fixed before the run
+
+We judge the last step at the gate's conditions, and the median loss of the trainer's ten
+evaluations from step 91,000 to 100,000. Round 3's same run reads 8.2 at the last step (3 of 4
+bands) and 7.0 for that median; round 3's arm C reads 4.3 and 4.4.
+
+- **Decay works on SIFT**: the last step passes all four bands and the median is at or below 4.4.
+  We then propose a round with decay on all three corpora, judged at the last step.
+- **Decay helps in part**: the median is below 7.0 but one of the two conditions fails.
+- **Decay does not help**: the median is 7.0 or higher.
+
+This is one seed, so any of these readings needs seed 1 before it is a result.

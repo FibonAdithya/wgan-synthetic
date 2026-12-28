@@ -454,6 +454,19 @@ def warmup_lr(lr: float, step: int, warmup_steps: int) -> float:
     return lr if step >= warmup_steps else lr * step / warmup_steps
 
 
+def generator_lr(
+    lr: float, step: int, warmup_steps: int, total_steps: int, decay: str | None
+) -> float:
+    """The generator's learning rate at 1-indexed `step`: warmup, then decay.
+
+    `cosine` falls from `lr` at the end of the warmup to zero at `total_steps`.
+    """
+    if decay is None or step <= warmup_steps:
+        return warmup_lr(lr, step, warmup_steps)
+    progress = min(1.0, (step - warmup_steps) / (total_steps - warmup_steps))
+    return lr * 0.5 * (1.0 + math.cos(math.pi * progress))
+
+
 def output_normalize(model_cfg: Mapping[str, Any]) -> bool:
     """Whether generator output is L2-normalised before the critic and in samples.
 
@@ -872,6 +885,16 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
             "training.lr_g_warmup_steps must be a non-negative integer, got "
             f"{lr_g_warmup_steps!r}"
         )
+    lr_g_decay = train_cfg.get("lr_g_decay")
+    if lr_g_decay is not None and lr_g_decay != "cosine":
+        raise ValueError(
+            f"training.lr_g_decay must be cosine or absent, got {lr_g_decay!r}"
+        )
+    if lr_g_decay and lr_g_warmup_steps >= int(train_cfg["num_gen_steps"]):
+        raise ValueError(
+            "training.lr_g_decay needs steps after the warmup: lr_g_warmup_steps is "
+            f"{lr_g_warmup_steps} and num_gen_steps is {train_cfg['num_gen_steps']}"
+        )
     betas = tuple(float(x) for x in train_cfg["betas"])
     optim_g = torch.optim.Adam(generator.parameters(), lr=lr_g, betas=betas)
     optim_d = torch.optim.Adam(critic.parameters(), lr=lr_d, betas=betas)
@@ -1213,11 +1236,13 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
             real_batch, _ = split_batch(real_batch)
         batch_size = real_batch.shape[0]
 
-        if lr_g_warmup_steps:
+        if lr_g_warmup_steps or lr_g_decay:
             # From the step, not from a scheduler's state, so a resumed run
-            # continues the ramp.
+            # continues the schedule.
             for group in optim_g.param_groups:
-                group["lr"] = warmup_lr(lr_g, step, lr_g_warmup_steps)
+                group["lr"] = generator_lr(
+                    lr_g, step, lr_g_warmup_steps, num_gen_steps, lr_g_decay
+                )
         optim_g.zero_grad(set_to_none=True)
         with autocast("cuda", enabled=amp):
             z = torch.randn(batch_size, latent_dim, device=device)

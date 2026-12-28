@@ -1,13 +1,14 @@
-"""`training.lr_g_warmup_steps`: a linear ramp of the generator's learning rate."""
+"""The generator's learning-rate schedule: `training.lr_g_warmup_steps` and `lr_g_decay`."""
 
 import copy
+import math
 
 import pytest
 import torch
 import yaml
 from tests.test_resume import _smoke_config
 
-from src.train.train_wgan_gp import train, warmup_lr
+from src.train.train_wgan_gp import generator_lr, train, warmup_lr
 
 
 def test_the_ramp_is_linear_and_then_flat():
@@ -86,4 +87,75 @@ def test_the_sift_pilot_differs_from_arm_t_only_in_what_it_tests():
     expected["training"].update(
         num_gen_steps=30000, lr_g=2.5e-5, lr_g_warmup_steps=2000
     )
+    assert pilot == expected
+
+
+# ------------------------------------------------------------------ cosine decay
+
+
+def test_the_cosine_falls_from_the_end_of_the_warmup_to_zero():
+    """Catches a decay that starts at step 0, one that jumps at the end of the
+    warmup, and one that does not reach zero at the last step."""
+
+    def rate(step):
+        return generator_lr(1.0, step, 2, 10, "cosine")
+
+    assert rate(1) == 0.5
+    assert rate(2) == 1.0
+    assert rate(4) == pytest.approx(0.5 * (1 + math.cos(math.pi / 4)))
+    assert rate(6) == pytest.approx(0.5)
+    assert rate(10) == pytest.approx(0.0, abs=1e-12)
+    # A run resumed past its schedule must not climb back up.
+    assert rate(11) == pytest.approx(0.0, abs=1e-12)
+    assert generator_lr(1.0, 5, 0, 10, "cosine") == pytest.approx(0.5)
+    assert generator_lr(1.0, 6, 2, 10, None) == 1.0
+
+
+def test_each_generator_step_uses_the_decayed_rate(tmp_path, monkeypatch):
+    """Catches a decay that is validated and never applied, one that needs a
+    warmup to switch on, and one that also moves the critic's rate."""
+    seen = _record_lrs(monkeypatch)
+    cfg = _config(tmp_path, steps=4, warmup=None)
+    cfg["training"]["lr_g_decay"] = "cosine"
+    train(cfg)
+    expected = [5e-4 * (1 + math.cos(math.pi * s / 4)) for s in (1, 2, 3, 4)]
+    assert [lr for _, lr in seen[1::2]] == pytest.approx(expected, abs=1e-12)
+    assert [lr for _, lr in seen[0::2]] == pytest.approx([1e-4] * 4)
+
+
+def test_a_resumed_run_continues_the_decay(tmp_path, monkeypatch):
+    def cfg():
+        c = _config(tmp_path, steps=4, warmup=1)
+        c["training"]["lr_g_decay"] = "cosine"
+        return c
+
+    train(cfg())
+    ckpt = tmp_path / "run" / "checkpoint_step_2.pt"
+    seen = _record_lrs(monkeypatch)
+    train(cfg(), resume=str(ckpt))
+    expected = [5e-4 * (1 + math.cos(math.pi * p / 3)) for p in (2, 3)]
+    assert [lr for _, lr in seen[1::2]] == pytest.approx(expected, abs=1e-12)
+
+
+@pytest.mark.parametrize("bad", ["linear", True, 0.5, ""])
+def test_an_unknown_decay_is_refused(tmp_path, bad):
+    cfg = _config(tmp_path, steps=2, warmup=None)
+    cfg["training"]["lr_g_decay"] = bad
+    with pytest.raises(ValueError, match="lr_g_decay"):
+        train(cfg)
+
+
+def test_a_warmup_as_long_as_the_run_leaves_nothing_to_decay(tmp_path):
+    cfg = _config(tmp_path, steps=2, warmup=2)
+    cfg["training"]["lr_g_decay"] = "cosine"
+    with pytest.raises(ValueError, match="lr_g_decay"):
+        train(cfg)
+
+
+def test_the_decay_pilot_differs_from_round_3_in_the_decay_alone():
+    with open("configs/generic-r3/t_sift_s42.yaml", encoding="utf-8") as f:
+        expected = yaml.safe_load(f)
+    with open("configs/generic-decay-pilot/t_sift_s42.yaml", encoding="utf-8") as f:
+        pilot = yaml.safe_load(f)
+    expected["training"]["lr_g_decay"] = "cosine"
     assert pilot == expected

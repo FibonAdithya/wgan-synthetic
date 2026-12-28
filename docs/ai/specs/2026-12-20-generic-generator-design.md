@@ -466,3 +466,18 @@ bands) and 7.0 for that median; round 3's arm C reads 4.3 and 4.4.
 - **Decay does not help**: the median is 7.0 or higher.
 
 This is one seed, so any of these readings needs seed 1 before it is a result.
+
+### Result, 2026-12-28
+
+By the rule above, **decay helps in part**. The median loss is 2.6 (bound 4.4), but the last step
+passes three of the four bands: LID 16.88, contrast 2.294 and hubness skew 1.863 pass, and IVF Gini
+reads 0.2561 against a lower bound of 0.2796. The last step's loss is 6.1. Every trainer evaluation
+from step 81,000 on has all four statistics inside the bands. LID ends at 16.8 against 17.7 for real,
+so the drift is smaller but not gone. No copying is flagged.
+
+The Gini miss is mostly the clustering seed. The gate clusters the rows once, with k-means seed 42.
+We clustered the same 20,000 generated rows with seeds 0 to 19 as well: the mean is 0.296 (standard
+deviation 0.012, range 0.274 to 0.323) and 18 of 20 are inside the band. Real SIFT, measured the same
+way, has mean 0.304 (0.015) and 19 of 20 inside, so real rows can fail this band too. With the mean
+Gini on both sides the last step's loss would be 2.5. We looked at this after seeing the verdict, so
+it does not change the verdict. It does mean that a single clustering is too noisy to decide a run.

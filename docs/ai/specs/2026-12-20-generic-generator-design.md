@@ -481,3 +481,23 @@ deviation 0.012, range 0.274 to 0.323) and 18 of 20 are inside the band. Real SI
 way, has mean 0.304 (0.015) and 19 of 20 inside, so real rows can fail this band too. With the mean
 Gini on both sides the last step's loss would be 2.5. We looked at this after seeing the verdict, so
 it does not change the verdict. It does mean that a single clustering is too noisy to decide a run.
+
+### Seed 1, and averaging IVF Gini over clustering seeds
+
+Approved by the owner on 2026-12-28, after the result above. We run the same config at seed 1
+(`configs/generic-decay-pilot/t_sift_s1.yaml`), and from this run on we take the gate's IVF Gini as
+the mean over 20 k-means seeds (0 to 19) on the same 20,000 rows, for real and generated rows alike.
+The bands do not change: each is centred on the mean of ten draws of real, and averaging moves the
+spread and not the centre. We report the single-seed value (seed 42) beside the mean. The trainer's
+own evaluations keep one clustering, so seed 1 trains exactly as seed 42 did.
+
+Reading for seed 1, fixed before the run. Round 3's arm T at seed 1 reads 5.5 at the last step and
+6.6 for the median over steps 91,000 to 100,000.
+
+- **Decay works at seed 1**: the last step passes all four bands with the averaged Gini, and the
+  median is at or below 4.4. We then propose the round with decay on all three corpora.
+- **Decay helps in part**: the median is below 6.6 but one of the two conditions fails.
+- **Decay does not help**: the median is 6.6 or higher.
+
+Seed 42's verdict stays "helps in part". Its last step would pass with the averaged Gini (0.296), but
+we changed the measurement after seeing that run, so only seed 1 tests the new rule.

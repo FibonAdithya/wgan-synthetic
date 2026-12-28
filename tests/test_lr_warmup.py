@@ -152,10 +152,12 @@ def test_a_warmup_as_long_as_the_run_leaves_nothing_to_decay(tmp_path):
         train(cfg)
 
 
-def test_the_decay_pilot_differs_from_round_3_in_the_decay_alone():
-    with open("configs/generic-r3/t_sift_s42.yaml", encoding="utf-8") as f:
+@pytest.mark.parametrize("seed", [42, 1])
+def test_the_decay_pilot_differs_from_round_3_in_the_decay_alone(seed):
+    name = f"t_sift_s{seed}.yaml"
+    with open(f"configs/generic-r3/{name}", encoding="utf-8") as f:
         expected = yaml.safe_load(f)
-    with open("configs/generic-decay-pilot/t_sift_s42.yaml", encoding="utf-8") as f:
+    with open(f"configs/generic-decay-pilot/{name}", encoding="utf-8") as f:
         pilot = yaml.safe_load(f)
     expected["training"]["lr_g_decay"] = "cosine"
     assert pilot == expected

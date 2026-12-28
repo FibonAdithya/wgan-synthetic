@@ -505,3 +505,27 @@ Reading for seed 1, fixed before the run. Round 3's arm T at seed 1 reads 5.5 at
 
 Seed 42's verdict stays "helps in part". Its last step would pass with the averaged Gini (0.296), but
 we changed the measurement after seeing that run, so only seed 1 tests the new rule.
+
+## Round 4: decaying the generator's learning rate, on all three corpora
+
+Prepared on 2026-12-28 while the decay pilot's seed 1 was training. The owner's instruction that day:
+"if it works queue the other runs, keep running experiments w the gpu until I stop you to review
+progress". So we queue this round only if seed 1 reads "decay works" by the rule above.
+
+- **What changes**: `training.lr_g_decay: cosine`, for arms C and T. Configs in `configs/generic-r4/`
+  differ from their round-3 namesakes in that key alone. Results go to
+  `/workspace/generic-generator-r4/`.
+- **Runs**: arm T's NYTimes pilot, then arms T and C at seed 42 on all three corpora, and seed 1 for a
+  cell whose last step passes. Arm T on SIFT is not run again: the decay pilot's two runs have the same
+  configs. The NYTimes pilot decays over its own 3,000 steps, so it checks that the arm trains and
+  says nothing about the full schedule.
+
+Reading, fixed before the runs:
+
+- We judge the **last step**, with IVF Gini averaged over 20 clustering seeds. A cell is admitted when
+  its last step passes all four bands at seeds 42 and 1 and is not flagged for copying. The selected
+  checkpoint is reported beside it and decides nothing.
+- We rank the cells by the last step's loss and by the median loss of the trainer's evaluations from
+  step 91,000 to 100,000, against their round-3 namesakes. Decay helps an arm on a corpus if both are
+  lower. Round 3's last steps were measured with one clustering, so we measure them again with 20
+  before comparing.

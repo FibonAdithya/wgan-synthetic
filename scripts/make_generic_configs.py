@@ -36,6 +36,11 @@ t with a lower generator learning rate and a warmup, the recipe of the SIFT
 pilot `configs/generic-pilots/t_sift_lr_s42.yaml`. A round-3 config differs
 from its round-2 namesake in those two keys alone.
 
+Round 4 (`configs/generic-r4/`, prepared 2026-12-28) is round 3 with the
+generator's learning rate decayed to zero after the warmup, the change of the
+SIFT pilot `configs/generic-decay-pilot/`. A round-4 config differs from its
+round-3 namesake in that key alone.
+
     python scripts/make_generic_configs.py
 """
 
@@ -54,8 +59,9 @@ OUT_DIRS = {
     1: OUT_DIR,
     2: CONFIG_DIR / "generic-r2",
     3: CONFIG_DIR / "generic-r3",
+    4: CONFIG_DIR / "generic-r4",
 }
-ROUNDS = (1, 2, 3)
+ROUNDS = (1, 2, 3, 4)
 
 ARMS = ("c", "t", "tt")
 FAMILIES = ("sift", "glove", "nytimes")
@@ -65,8 +71,8 @@ PILOT_ARMS = ("t", "tt")
 PILOT_FAMILY = "nytimes"
 PILOT_SEED = 42
 PILOT_STEPS = 3000
-# Round 3 leaves out arm tt: the pilot tested the recipe on arm t only.
-ROUND_ARMS = {1: ARMS, 2: ARMS, 3: ("c", "t")}
+# Rounds 3 and 4 leave out arm tt: their pilots tested arm t only.
+ROUND_ARMS = {1: ARMS, 2: ARMS, 3: ("c", "t"), 4: ("c", "t")}
 
 # The admitted rung whose `data` block each family uses.
 ADMITTED = {
@@ -139,6 +145,8 @@ TRAINING = {
 
 # Round 3's change to the block above, for both of its arms.
 ROUND_3_RECIPE = {"lr_g": 2.5e-5, "lr_g_warmup_steps": 2000}
+# Round 4 keeps it and adds the decay.
+ROUND_4_DECAY = {"lr_g_decay": "cosine"}
 
 # The file each family's gate measures: REAL in scripts/generic_job.sh.
 GATE_FILE = {
@@ -178,8 +186,10 @@ def cell(
         training["num_gen_steps"] = PILOT_STEPS
     if round_no >= 2:
         training["gate_reference_path"] = GATE_FILE[family]
-    if round_no == 3:
+    if round_no >= 3:
         training.update(ROUND_3_RECIPE)
+    if round_no >= 4:
+        training.update(ROUND_4_DECAY)
     config = {
         "seed": seed,
         "device": "auto",

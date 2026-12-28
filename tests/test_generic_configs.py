@@ -390,3 +390,38 @@ def test_round_3_differs_from_round_2_in_the_generator_recipe_alone(name):
     }
     assert config["training"]["lr_g"] == 2.5e-5
     assert config["training"]["lr_g_warmup_steps"] == 2000
+
+
+# ------------------------------------------------------------------ round 4
+
+R4_DIR = CONFIG_DIR / "generic-r4"
+
+
+def _load4(name: str) -> dict[str, Any]:
+    return yaml.safe_load((R4_DIR / f"{name}.yaml").read_text(encoding="utf-8"))
+
+
+def test_round_4_files_match_the_script():
+    """Catches a hand edit, a missing cell and a stray file in round 4."""
+    cells = _script().all_cells(4)
+    assert sorted(cells) == sorted(R3_NAMES)
+    assert sorted(p.stem for p in R4_DIR.iterdir()) == sorted(cells)
+    render = _script().render
+    for name, config in cells.items():
+        text = (R4_DIR / f"{name}.yaml").read_text(encoding="utf-8")
+        assert text == render(config), name
+
+
+@pytest.mark.parametrize("name", R3_NAMES)
+def test_round_4_differs_from_round_3_in_the_decay_alone(name):
+    """Catches any other change riding along, and a cell left undecayed."""
+    config = _load4(name)
+    assert _differing(_load3(name), config) == {"training.lr_g_decay"}
+    assert config["training"]["lr_g_decay"] == "cosine"
+
+
+@pytest.mark.parametrize("seed", [42, 1])
+def test_the_decay_pilots_stand_for_round_4s_sift_cells(seed):
+    """Round 4 reuses the two pilot runs, so their configs must be the same."""
+    path = CONFIG_DIR / "generic-decay-pilot" / f"t_sift_s{seed}.yaml"
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == _load4(f"t_sift_s{seed}")

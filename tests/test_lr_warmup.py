@@ -8,7 +8,7 @@ import torch
 import yaml
 from tests.test_resume import _smoke_config
 
-from src.train.train_wgan_gp import generator_lr, train, warmup_lr
+from src.train.train_wgan_gp import critic_lr, generator_lr, train, warmup_lr
 
 
 def test_the_ramp_is_linear_and_then_flat():
@@ -161,3 +161,65 @@ def test_the_decay_pilot_differs_from_round_3_in_the_decay_alone(seed):
         pilot = yaml.safe_load(f)
     expected["training"]["lr_g_decay"] = "cosine"
     assert pilot == expected
+
+
+# ------------------------------------------------------------ the critic's decay
+
+
+def test_the_critics_rate_keeps_its_ratio_to_the_generators_after_the_warmup():
+    """Catches a critic that decays from step 0, one that is ramped with the
+    generator, and a curve that is not the generator's."""
+    for step in (3, 6, 9):
+        ratio = critic_lr(4.0, step, 2, 10, "cosine") / generator_lr(
+            1.0, step, 2, 10, "cosine"
+        )
+        assert ratio == pytest.approx(4.0)
+    assert critic_lr(4.0, 1, 2, 10, "cosine") == 4.0
+    assert critic_lr(4.0, 2, 2, 10, "cosine") == 4.0
+    assert critic_lr(4.0, 6, 2, 10, "cosine") == pytest.approx(2.0)
+    assert critic_lr(4.0, 6, 2, 10, None) == 4.0
+
+
+@pytest.mark.parametrize("resume_from", [None, 2])
+def test_each_critic_step_uses_the_decayed_rate(tmp_path, monkeypatch, resume_from):
+    """Catches a decay that is validated and never applied, one applied after
+    the critic's steps of that generator step, and one lost on resume."""
+
+    def cfg():
+        c = _config(tmp_path, steps=4, warmup=1)
+        c["training"].update(lr_g_decay="cosine", lr_d_decay="cosine", n_critic=2)
+        return c
+
+    resume = None
+    if resume_from:
+        train(cfg())
+        resume = str(tmp_path / "run" / f"checkpoint_step_{resume_from}.pt")
+    seen = _record_lrs(monkeypatch)
+    train(cfg(), resume=resume)
+    steps = range((resume_from or 0) + 1, 5)
+    factor = {s: 0.5 * (1 + math.cos(math.pi * max(0, s - 1) / 3)) for s in steps}
+    critic = [lr for i, (_, lr) in enumerate(seen) if i % 3 != 2]
+    assert critic == pytest.approx(
+        [1e-4 * factor[s] for s in steps for _ in range(2)], abs=1e-12
+    )
+    assert [lr for _, lr in seen[2::3]] == pytest.approx(
+        [1e-3 * factor[s] for s in steps], abs=1e-12
+    )
+
+
+@pytest.mark.parametrize("bad", ["linear", True, ""])
+def test_an_unknown_critic_decay_is_refused(tmp_path, bad):
+    cfg = _config(tmp_path, steps=2, warmup=None)
+    cfg["training"]["lr_d_decay"] = bad
+    with pytest.raises(ValueError, match="lr_d_decay"):
+        train(cfg)
+
+
+@pytest.mark.parametrize("name", ["t_glove_s42", "t_sift_s42"])
+def test_the_both_decay_probe_differs_from_round_4_in_the_critics_decay_alone(name):
+    with open(f"configs/generic-r4/{name}.yaml", encoding="utf-8") as f:
+        expected = yaml.safe_load(f)
+    with open(f"configs/generic-both-decay/{name}.yaml", encoding="utf-8") as f:
+        probe = yaml.safe_load(f)
+    expected["training"]["lr_d_decay"] = "cosine"
+    assert probe == expected

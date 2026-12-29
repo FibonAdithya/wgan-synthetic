@@ -467,6 +467,20 @@ def generator_lr(
     return lr * 0.5 * (1.0 + math.cos(math.pi * progress))
 
 
+def critic_lr(
+    lr: float, step: int, warmup_steps: int, total_steps: int, decay: str | None
+) -> float:
+    """The critic's learning rate at 1-indexed `step`.
+
+    It is never ramped. With `cosine` it is `lr` until the generator's warmup
+    ends and then follows the generator's curve, so when both decay the ratio
+    of the two rates stays what the config sets.
+    """
+    if decay is None or step <= warmup_steps:
+        return lr
+    return generator_lr(lr, step, warmup_steps, total_steps, decay)
+
+
 def output_normalize(model_cfg: Mapping[str, Any]) -> bool:
     """Whether generator output is L2-normalised before the critic and in samples.
 
@@ -886,15 +900,15 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
             f"{lr_g_warmup_steps!r}"
         )
     lr_g_decay = train_cfg.get("lr_g_decay")
-    if lr_g_decay is not None and lr_g_decay != "cosine":
-        raise ValueError(
-            f"training.lr_g_decay must be cosine or absent, got {lr_g_decay!r}"
-        )
-    if lr_g_decay and lr_g_warmup_steps >= int(train_cfg["num_gen_steps"]):
-        raise ValueError(
-            "training.lr_g_decay needs steps after the warmup: lr_g_warmup_steps is "
-            f"{lr_g_warmup_steps} and num_gen_steps is {train_cfg['num_gen_steps']}"
-        )
+    lr_d_decay = train_cfg.get("lr_d_decay")
+    for key, decay in (("lr_g_decay", lr_g_decay), ("lr_d_decay", lr_d_decay)):
+        if decay is not None and decay != "cosine":
+            raise ValueError(f"training.{key} must be cosine or absent, got {decay!r}")
+        if decay and lr_g_warmup_steps >= int(train_cfg["num_gen_steps"]):
+            raise ValueError(
+                f"training.{key} needs steps after the warmup: lr_g_warmup_steps is "
+                f"{lr_g_warmup_steps} and num_gen_steps is {train_cfg['num_gen_steps']}"
+            )
     betas = tuple(float(x) for x in train_cfg["betas"])
     optim_g = torch.optim.Adam(generator.parameters(), lr=lr_g, betas=betas)
     optim_d = torch.optim.Adam(critic.parameters(), lr=lr_d, betas=betas)
@@ -1173,6 +1187,11 @@ def train(config: dict, resume: str | None = None) -> tuple[Path, dict]:
         wasserstein_val = 0.0
         wasserstein_flag_vals = {BODY: 0.0, TAIL: 0.0}
 
+        if lr_d_decay:
+            for group in optim_d.param_groups:
+                group["lr"] = critic_lr(
+                    lr_d, step, lr_g_warmup_steps, num_gen_steps, lr_d_decay
+                )
         for _ in range(n_critic):
             flags = None
             if flagged:

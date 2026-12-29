@@ -543,3 +543,31 @@ Reading, fixed before the runs:
 Queued on 2026-12-29 at commit `6107122`. We queued seed 1 of every cell behind the seed-42 runs, and
 not only of the cells that pass, so that the card does not stand idle between readings. The admission
 rule is unchanged. A pending seed-1 run may be cancelled if its cell fails at seed 42.
+
+### First cell of round 4: arm T on GloVe, seed 42
+
+Read on 2026-12-29. The last step fails three of four bands: LID 44.55, contrast 1.318 and averaged
+IVF Gini 0.668 miss, hubness skew 6.09 passes. Its loss is 12.6 and the late median is 12.1, against 5.8
+and 5.2 in round 3. So decay hurts arm T on GloVe at this seed, and the cell is not admitted. LID is
+38 to 39 until step 60,000 and then climbs as the generator's rate falls. On SIFT LID also rose in that
+stretch, from 16.4 to 16.8, but there it started below real, so the rise helped.
+
+## Probe: decaying both rates
+
+Fixed on 2026-12-29, before the runs, under the owner's instruction to keep experiments running.
+
+The critic's rate is constant while the generator's falls to zero, so the ratio of the two goes from 4
+to 1 upwards without bound. We ask whether that ratio is what drives LID up. `training.lr_d_decay:
+cosine` puts the critic on the generator's curve, so the ratio stays 4 to 1 after the warmup. Configs
+in `configs/generic-both-decay/` differ from their round-4 namesakes in that key alone: arm T at seed
+42 on GloVe and on SIFT. Results go to `/workspace/generic-both-decay/`.
+
+Reading, at the last step with averaged Gini:
+
+- **The ratio drives the climb** if GloVe's median LID over steps 91,000 to 100,000 is at or below
+  41.3, halfway between round 3 (38.2) and round 4 (44.4). Otherwise it does not, and the climb comes
+  from the generator's own slowing.
+- **Decaying both is the better recipe for arm T** if both runs pass all four bands at the last step
+  and both late medians are at or below the better of rounds 3 and 4 plus 1 (6.2 on GloVe, 3.6 on
+  SIFT). We then run seed 1 of both, and NYTimes.
+- One seed each, so neither reading is a result before seed 1.

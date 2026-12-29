@@ -1,0 +1,239 @@
+{
+  "real_path": "data/glove_250k.npy",
+  "synthetic_paths": [
+    "best=runs/generic/t_glove_s42/synthetic_best.npy",
+    "last=runs/generic/t_glove_s42/synthetic_last.npy"
+  ],
+  "preprocess": "l2",
+  "seed": 42,
+  "ann_settings": {
+    "k": 100,
+    "k_hub": 10,
+    "max_rows": 20000,
+    "nlist": 256,
+    "metric": "angular"
+  },
+  "knn_settings": {
+    "k": 5,
+    "max_rows": 20000
+  },
+  "stats": [
+    {
+      "name": "real",
+      "num_vectors": 50000,
+      "dim": 100,
+      "value_mean": 0.004920051898807287,
+      "value_std": 0.09987889230251312,
+      "value_min": -0.8511760234832764,
+      "value_max": 0.5032374858856201,
+      "exact_zero_fraction": 0.0,
+      "negative_fraction": 0.4827476,
+      "norm_mean": 1.0,
+      "norm_std": 4.9763276166459036e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.3208379745483398,
+      "median_5nn_distance": 1.0051440596580505,
+      "effective_rank": 94.59998321533203,
+      "lid_median": 35.077082146972515,
+      "relative_contrast_median": 1.3894197834890463,
+      "hubness_skew": 5.639745524089706,
+      "ivf_gini": 0.58438884765625,
+      "lid_discarded_queries": 0,
+      "ivf_gini_single": 0.5807324218750001,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256,
+      "ann_measured_ivf_seeds": 20
+    },
+    {
+      "name": "best",
+      "num_vectors": 50000,
+      "dim": 100,
+      "value_mean": 0.006005328148603439,
+      "value_std": 0.09981952607631683,
+      "value_min": -0.6342350244522095,
+      "value_max": 0.5918060541152954,
+      "exact_zero_fraction": 0.0,
+      "negative_fraction": 0.4797504,
+      "norm_mean": 1.0,
+      "norm_std": 2.571855794997191e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.258318305015564,
+      "median_5nn_distance": 0.9303028285503387,
+      "effective_rank": 75.6669692993164,
+      "lid_median": 37.69851924835251,
+      "relative_contrast_median": 1.4068493280102994,
+      "hubness_skew": 5.491844375251764,
+      "ivf_gini": 0.61823708984375,
+      "lid_discarded_queries": 0,
+      "ivf_gini_single": 0.623503515625,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256,
+      "ann_measured_ivf_seeds": 20
+    },
+    {
+      "name": "last",
+      "num_vectors": 50000,
+      "dim": 100,
+      "value_mean": 0.004782587289810181,
+      "value_std": 0.09988556802272797,
+      "value_min": -0.6611324548721313,
+      "value_max": 0.4854217767715454,
+      "exact_zero_fraction": 0.0,
+      "negative_fraction": 0.4830428,
+      "norm_mean": 1.0,
+      "norm_std": 2.703712986829032e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.3175647258758545,
+      "median_5nn_distance": 1.034735918045044,
+      "effective_rank": 94.01214599609375,
+      "lid_median": 44.54903275992187,
+      "relative_contrast_median": 1.3175025522120118,
+      "hubness_skew": 6.093625414687595,
+      "ivf_gini": 0.6678290234375,
+      "lid_discarded_queries": 0,
+      "ivf_gini_single": 0.6522195312500001,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256,
+      "ann_measured_ivf_seeds": 20
+    }
+  ],
+  "worst_dimensions": {
+    "best": [
+      {
+        "dim": 40,
+        "wasserstein1": 0.03672081503830466
+      },
+      {
+        "dim": 25,
+        "wasserstein1": 0.033212549291741854
+      },
+      {
+        "dim": 12,
+        "wasserstein1": 0.028130643476896477
+      },
+      {
+        "dim": 34,
+        "wasserstein1": 0.025098662790295653
+      },
+      {
+        "dim": 28,
+        "wasserstein1": 0.02090683258556997
+      },
+      {
+        "dim": 32,
+        "wasserstein1": 0.020367333375629043
+      },
+      {
+        "dim": 65,
+        "wasserstein1": 0.019557905536901177
+      },
+      {
+        "dim": 80,
+        "wasserstein1": 0.0167262376969623
+      },
+      {
+        "dim": 64,
+        "wasserstein1": 0.01670038161850306
+      },
+      {
+        "dim": 7,
+        "wasserstein1": 0.016615613208937667
+      },
+      {
+        "dim": 59,
+        "wasserstein1": 0.015198346810474595
+      },
+      {
+        "dim": 97,
+        "wasserstein1": 0.014845703741697995
+      },
+      {
+        "dim": 55,
+        "wasserstein1": 0.014806071835355431
+      },
+      {
+        "dim": 87,
+        "wasserstein1": 0.014492968986650654
+      },
+      {
+        "dim": 52,
+        "wasserstein1": 0.014386776444613458
+      },
+      {
+        "dim": 44,
+        "wasserstein1": 0.01430039403621814
+      }
+    ],
+    "last": [
+      {
+        "dim": 40,
+        "wasserstein1": 0.004947515598861295
+      },
+      {
+        "dim": 25,
+        "wasserstein1": 0.006347393593794013
+      },
+      {
+        "dim": 12,
+        "wasserstein1": 0.005360506081374569
+      },
+      {
+        "dim": 34,
+        "wasserstein1": 0.0016024497373071701
+      },
+      {
+        "dim": 28,
+        "wasserstein1": 0.003296415837640594
+      },
+      {
+        "dim": 32,
+        "wasserstein1": 0.0007332225509445139
+      },
+      {
+        "dim": 65,
+        "wasserstein1": 0.0011206129215081601
+      },
+      {
+        "dim": 80,
+        "wasserstein1": 0.0012631635998846956
+      },
+      {
+        "dim": 64,
+        "wasserstein1": 0.0034995034328940797
+      },
+      {
+        "dim": 7,
+        "wasserstein1": 0.0027565799266398563
+      },
+      {
+        "dim": 59,
+        "wasserstein1": 0.0038820383724245296
+      },
+      {
+        "dim": 97,
+        "wasserstein1": 0.0011351539156404524
+      },
+      {
+        "dim": 55,
+        "wasserstein1": 0.001625657048191865
+      },
+      {
+        "dim": 87,
+        "wasserstein1": 0.003200980218836112
+      },
+      {
+        "dim": 52,
+        "wasserstein1": 0.001029298711786088
+      },
+      {
+        "dim": 44,
+        "wasserstein1": 0.0019506807972825865
+      }
+    ]
+  },
+  "report_html": "runs/generic/t_glove_s42/eda/eda_report.html",
+  "png_files": []
+}

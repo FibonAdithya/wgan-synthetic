@@ -506,6 +506,16 @@ Reading for seed 1, fixed before the run. Round 3's arm T at seed 1 reads 5.5 at
 Seed 42's verdict stays "helps in part". Its last step would pass with the averaged Gini (0.296), but
 we changed the measurement after seeing that run, so only seed 1 tests the new rule.
 
+### Result of seed 1, 2026-12-29
+
+By the rule above, **decay works at seed 1**. The last step passes all four bands: LID 16.85, contrast
+2.297, hubness skew 1.793, and averaged IVF Gini 0.295 (0.331 with the single clustering, which would
+have failed the upper bound of 0.3283). The median loss is 3.0 (bound 4.4; round 3 reads 6.6). No
+copying is flagged. The single clustering failed seed 42 for a low Gini and seed 1 for a high one,
+while the two averages agree to within 0.001.
+
+LID still ends about 5% below real at both seeds, so a small part of the drift remains.
+
 ## Round 4: decaying the generator's learning rate, on all three corpora
 
 Prepared on 2026-12-28 while the decay pilot's seed 1 was training. The owner's instruction that day:
@@ -529,3 +539,7 @@ Reading, fixed before the runs:
   step 91,000 to 100,000, against their round-3 namesakes. Decay helps an arm on a corpus if both are
   lower. Round 3's last steps were measured with one clustering, so we measure them again with 20
   before comparing.
+
+Queued on 2026-12-29 at commit `6107122`. We queued seed 1 of every cell behind the seed-42 runs, and
+not only of the cells that pass, so that the card does not stand idle between readings. The admission
+rule is unchanged. A pending seed-1 run may be cancelled if its cell fails at seed 42.

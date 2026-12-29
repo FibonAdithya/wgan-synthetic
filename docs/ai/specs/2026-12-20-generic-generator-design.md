@@ -552,6 +552,14 @@ and 5.2 in round 3. So decay hurts arm T on GloVe at this seed, and the cell is 
 38 to 39 until step 60,000 and then climbs as the generator's rate falls. On SIFT LID also rose in that
 stretch, from 16.4 to 16.8, but there it started below real, so the rise helped.
 
+### Second cell of round 4: arm C on SIFT, seed 42
+
+Read on 2026-12-29. The last step passes all four bands: LID 17.91, contrast 2.227, hubness skew 1.938
+and averaged IVF Gini 0.3015. Nothing is flagged for copying. Its loss is 1.63 and the late median is
+3.02, against 2.87 and 4.43 in round 3, where the last step missed hubness. So decay helps arm C on SIFT
+at this seed, and seed 1 decides whether we admit the cell. LID ends 1% above real and rises only from
+17.7 to 17.8 after step 40,000, so we do not see the climb that arm T shows on GloVe.
+
 ## Probe: decaying both rates
 
 Fixed on 2026-12-29, before the runs, under the owner's instruction to keep experiments running.

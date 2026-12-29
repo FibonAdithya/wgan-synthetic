@@ -560,7 +560,8 @@ The critic's rate is constant while the generator's falls to zero, so the ratio 
 to 1 upwards without bound. We ask whether that ratio is what drives LID up. `training.lr_d_decay:
 cosine` puts the critic on the generator's curve, so the ratio stays 4 to 1 after the warmup. Configs
 in `configs/generic-both-decay/` differ from their round-4 namesakes in that key alone: arm T at seed
-42 on GloVe and on SIFT. Results go to `/workspace/generic-both-decay/`.
+42 on GloVe and on SIFT, after the usual NYTimes pilot, which the job script requires for new training
+settings. Results go to `/workspace/generic-both-decay/`.
 
 Reading, at the last step with averaged Gini:
 

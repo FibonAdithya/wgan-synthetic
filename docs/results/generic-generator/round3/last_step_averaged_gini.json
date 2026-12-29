@@ -1,0 +1,106 @@
+{
+ "t_sift_s42": {
+  "last_loss_single": 8.19,
+  "last_loss_averaged": 7.25,
+  "late_median": 7.04,
+  "gini_single": 0.2809,
+  "gini_mean": 0.2918,
+  "gini_sd": 0.0136,
+  "real_gini_mean": 0.3042,
+  "bands_missed_averaged": [
+   "hubness_skew"
+  ]
+ },
+ "t_sift_s1": {
+  "last_loss_single": 5.47,
+  "last_loss_averaged": 6.5,
+  "late_median": 6.61,
+  "gini_single": 0.3099,
+  "gini_mean": 0.2863,
+  "gini_sd": 0.0177,
+  "real_gini_mean": 0.3042,
+  "bands_missed_averaged": [
+   "hubness_skew"
+  ]
+ },
+ "c_sift_s42": {
+  "last_loss_single": 4.27,
+  "last_loss_averaged": 2.87,
+  "late_median": 4.43,
+  "gini_single": 0.2851,
+  "gini_mean": 0.3016,
+  "gini_sd": 0.0147,
+  "real_gini_mean": 0.3042,
+  "bands_missed_averaged": [
+   "hubness_skew"
+  ]
+ },
+ "t_glove_s42": {
+  "last_loss_single": 5.93,
+  "last_loss_averaged": 5.78,
+  "late_median": 5.15,
+  "gini_single": 0.6074,
+  "gini_mean": 0.6074,
+  "gini_sd": 0.0153,
+  "real_gini_mean": 0.5844,
+  "bands_missed_averaged": []
+ },
+ "t_glove_s1": {
+  "last_loss_single": 3.91,
+  "last_loss_averaged": 4.08,
+  "late_median": 4.75,
+  "gini_single": 0.5845,
+  "gini_mean": 0.5766,
+  "gini_sd": 0.0132,
+  "real_gini_mean": 0.5844,
+  "bands_missed_averaged": []
+ },
+ "c_glove_s42": {
+  "last_loss_single": 10.72,
+  "last_loss_averaged": 9.96,
+  "late_median": 11.74,
+  "gini_single": 0.6028,
+  "gini_mean": 0.5804,
+  "gini_sd": 0.0202,
+  "real_gini_mean": 0.5844,
+  "bands_missed_averaged": []
+ },
+ "c_glove_s1": {
+  "last_loss_single": 9.88,
+  "last_loss_averaged": 9.53,
+  "late_median": 10.35,
+  "gini_single": 0.5921,
+  "gini_mean": 0.5813,
+  "gini_sd": 0.0133,
+  "real_gini_mean": 0.5844,
+  "bands_missed_averaged": []
+ },
+ "t_nytimes_s42": {
+  "last_loss_single": 10.59,
+  "last_loss_averaged": 11.25,
+  "late_median": 12.56,
+  "gini_single": 0.7446,
+  "gini_mean": 0.7473,
+  "gini_sd": 0.0111,
+  "real_gini_mean": 0.8005,
+  "bands_missed_averaged": [
+   "lid_median",
+   "relative_contrast_median",
+   "ivf_gini"
+  ]
+ },
+ "c_nytimes_s42": {
+  "last_loss_single": 43.75,
+  "last_loss_averaged": 44.9,
+  "late_median": 37.11,
+  "gini_single": 0.6773,
+  "gini_mean": 0.6667,
+  "gini_sd": 0.0131,
+  "real_gini_mean": 0.8005,
+  "bands_missed_averaged": [
+   "lid_median",
+   "hubness_skew",
+   "ivf_gini"
+  ]
+ }
+}

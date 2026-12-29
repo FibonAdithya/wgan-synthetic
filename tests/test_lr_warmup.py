@@ -215,7 +215,9 @@ def test_an_unknown_critic_decay_is_refused(tmp_path, bad):
         train(cfg)
 
 
-@pytest.mark.parametrize("name", ["pilot_t_nytimes_s42", "t_glove_s42", "t_sift_s42"])
+@pytest.mark.parametrize(
+    "name", ["pilot_t_nytimes_s42", "t_glove_s42", "t_nytimes_s42", "t_sift_s42"]
+)
 def test_the_both_decay_probe_differs_from_round_4_in_the_critics_decay_alone(name):
     with open(f"configs/generic-r4/{name}.yaml", encoding="utf-8") as f:
         expected = yaml.safe_load(f)

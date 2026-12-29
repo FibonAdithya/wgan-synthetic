@@ -560,6 +560,23 @@ and averaged IVF Gini 0.3015. Nothing is flagged for copying. Its loss is 1.63 a
 at this seed, and seed 1 decides whether we admit the cell. LID ends 1% above real and rises only from
 17.7 to 17.8 after step 40,000, so we do not see the climb that arm T shows on GloVe.
 
+### Third cell of round 4: arm T on NYTimes, seed 42
+
+Read on 2026-12-29. The last step fails all four bands: LID 82.25, contrast 1.158, hubness skew 1.079
+and averaged IVF Gini 0.857. Nothing is flagged for copying. Its loss is 34.9 and the late median is
+35.1, against 11.3 and 12.6 in round 3, so decay hurts arm T on NYTimes at this seed and the cell is
+not admitted. The selected checkpoint, from step 12,000, also fails (hubness and Gini).
+
+The two failures of arm T look alike. In both, the critic's Wasserstein estimate is mostly negative
+until step 80,000 and turns positive after it (medians over the last 10,000 steps: 0.067 on GloVe and
+0.070 on NYTimes, against -0.025 and -0.060 in round 3), and LID climbs over the same steps. This is
+what we would see if the critic outruns the slowed generator, but it does not prove it. On NYTimes
+the loss was already above round 3 by step 20,000, when the rate had barely fallen, and one run cannot
+tell whether decay or the spread between runs caused that part.
+
+We cancel the cell's seed-1 run, because the cell can no longer be admitted, and use the slot for the
+both-decay probe on NYTimes below.
+
 ## Probe: decaying both rates
 
 Fixed on 2026-12-29, before the runs, under the owner's instruction to keep experiments running.
@@ -580,3 +597,10 @@ Reading, at the last step with averaged Gini:
   and both late medians are at or below the better of rounds 3 and 4 plus 1 (6.2 on GloVe, 3.6 on
   SIFT). We then run seed 1 of both, and NYTimes.
 - One seed each, so neither reading is a result before seed 1.
+
+Added on 2026-12-29, before any both-decay run had started: arm T at seed 42 on NYTimes, run now and not
+only after GloVe and SIFT pass, because round 4 failed there in the same way as on GloVe. The ratio
+drives the climb on NYTimes too if its median LID over steps 91,000 to 100,000 is at or below 73.8,
+halfway between round 3 (65.5) and round 4 (82.1). Its late median loss is compared with 13.6, round 3's
+plus 1. Round 3 fails three bands on NYTimes, so we do not expect a pass, and this run does not enter
+the "better recipe" rule above.

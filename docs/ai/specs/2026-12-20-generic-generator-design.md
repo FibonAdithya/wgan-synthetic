@@ -611,6 +611,37 @@ weight-average probe, each after a new pilot where one is required. Their rules 
 from the GTX 1080. Two runs with one seed already differ on one card, so we do not expect the card to
 matter more than that, but we have not measured it.
 
+### Arm C on SIFT, seed 1, and the state of round 4
+
+Read on 2026-12-30, on the RTX 3060. The last step fails one band: hubness skew is 2.0599 and the band
+ends at 2.0549. LID (17.78), contrast (2.235) and averaged IVF Gini (0.3028) pass, and nothing is flagged
+for copying. So **round 4 does not admit arm C on SIFT**. The loss is 2.77 and the late median 2.84. We
+have no round-3 run of this cell at seed 1, so we cannot yet say whether decay helped it.
+
+By the rule, round 4 therefore admits **arm T on SIFT** and nothing else: the decay pilot's two runs, which
+stand for that cell, pass all four bands at the last step at both seeds with averaged Gini. Arm C misses by
+0.0008 of contrast on GloVe and by 0.005 of hubness on SIFT, each at one seed of two. By loss the two arms
+are level on SIFT: the last-step losses are 1.63 and 2.77 for arm C and 2.53 and 3.57 for arm T, and the
+late medians are 3.02 and 2.84 against 2.55 and 2.98.
+
+### Seed 1 of the decay comparison, and a check of the new card
+
+Fixed on 2026-12-30, before the runs, under the owner's instruction to keep experiments running. Outside
+arm T on SIFT and arm C on GloVe, what we say about decay rests on seed 42. We complete the pairs at seed 1:
+
+- round 3 of arm C on SIFT, and rounds 3 and 4 of arms C and T on NYTimes. The round-4 runs of NYTimes
+  and of arm T on GloVe were cancelled earlier because they cannot be admitted. That still holds; they are
+  run here only for the comparison.
+- round 4 of arm T on GloVe, compared with round 3's 4.08 and 4.75.
+
+Decay **helps** an arm on a corpus if the last-step loss and the late median are both lower than round
+3's at both seeds, and **hurts** it if both are higher at both seeds. Anything else is undecided.
+
+We also repeat round 4 of arm C on SIFT at seed 42 on the new card. On the GTX 1080 its last-step loss is
+1.63 and its late median 3.02. If either number moves by more than 1.2, which is about the gap between
+seeds 42 and 1 in the last-step loss, we stop comparing runs across the two cards and rerun the baselines
+we need. Results go to `/workspace/generic-card-check/`. The other runs go to the roots of their rounds.
+
 ## Probe: decaying both rates
 
 Fixed on 2026-12-29, before the runs, under the owner's instruction to keep experiments running.

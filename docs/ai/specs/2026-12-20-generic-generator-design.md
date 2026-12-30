@@ -629,6 +629,21 @@ at the end (-0.019 over the last 10,000 steps, against 0.067), so that sign chan
 to climb. The last step misses LID (41.85) and contrast (1.348), its loss is 11.8 and the late median is
 11.1, so decaying both rates is not the better recipe for arm T, whatever the SIFT run gives.
 
+### Both rates decayed: arm T on SIFT, seed 42
+
+Read on 2026-12-30. The last step passes all four bands (LID 16.43, contrast 2.325, hubness skew 1.794,
+averaged IVF Gini 0.2926) and nothing is flagged for copying. Its loss is 4.73 and the late median is
+6.00, above the limit of 3.6, so on SIFT too decaying both rates is not the better recipe. With the
+generator's rate alone decayed the two numbers are 2.53 and 2.55, and in round 3 they are 7.25 and 7.04.
+
+Most of decay's gain on SIFT disappears when the critic slows down as well. The late median LID is 16.33,
+against 16.83 with the generator's decay alone and 16.27 in round 3. So on SIFT the rise in LID, and most
+of the gain, needs the critic to keep its rate while the generator slows. We set no rule for this before
+the run, so it is an observation at one seed. On GloVe the ratio accounts for only part of the rise.
+
+This lowers what we expect from the probe below, before any of its runs has started: decaying both rates
+also quietens the generator's final weights, and that gave little on SIFT.
+
 ## Probe: a longer weight average
 
 Fixed on 2026-12-30, before the runs, under the owner's instruction to keep experiments running.

@@ -1,0 +1,4 @@
+label	verdict	lid_median	relative_contrast_median	hubness_skew	ivf_gini
+real	pass	35.0771(pass)	1.3894(pass)	5.6397(pass)	0.5844(pass)
+best	pass	37.3282(pass)	1.3615(pass)	5.2317(pass)	0.6126(pass)
+last	fail	38.3757(pass)	1.3539(fail)	4.6050(pass)	0.6162(pass)

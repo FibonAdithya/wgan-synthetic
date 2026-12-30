@@ -592,6 +592,15 @@ At seed 42 decay therefore helps arm C on all three corpora, and arm T on SIFT o
 seed-1 runs of arm C on NYTimes and arm T on GloVe, because neither cell can be admitted any more, and
 use the slots for the weight-average probe below.
 
+### Arm C on GloVe, seed 1
+
+Read on 2026-12-30. The last step fails one band: contrast is 1.3539 and the band starts at 1.3547. LID
+(38.38), hubness skew (4.61) and averaged IVF Gini (0.616) pass, and nothing is flagged for copying. The
+rule asks for all four bands at both seeds, so **round 4 does not admit arm C on GloVe**, although the
+miss is small. The loss is 9.29 and the late median 9.66, against 9.53 and 10.35 in round 3, so decay
+helps at this seed too by the rule, but by far less than at seed 42 (5.98 against 9.96). At both seeds
+LID climbs from about 37.2 at mid-run to 38.3 at the end, just inside the band's upper end of 38.64.
+
 ## Probe: decaying both rates
 
 Fixed on 2026-12-29, before the runs, under the owner's instruction to keep experiments running.

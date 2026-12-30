@@ -601,6 +601,16 @@ miss is small. The loss is 9.29 and the late median 9.66, against 9.53 and 10.35
 helps at this seed too by the rule, but by far less than at seed 42 (5.98 against 9.96). At both seeds
 LID climbs from about 37.2 at mid-run to 38.3 at the end, just inside the band's upper end of 38.64.
 
+### The box was replaced on 2026-12-30
+
+The GTX 1080 box stopped answering at about 14:00 UTC, while arm C's seed-1 run on SIFT was training or
+being measured. Nothing from that run had been copied off, so we run it again from the start. The
+replacement is an RTX 3060 with the same torch build (2.13.0+cu126) and the same corpora, checked by
+hash. These runs use the new card: arm C on SIFT at seed 1, the both-decay run on NYTimes, and the whole
+weight-average probe, each after a new pilot where one is required. Their rules compare them with runs
+from the GTX 1080. Two runs with one seed already differ on one card, so we do not expect the card to
+matter more than that, but we have not measured it.
+
 ## Probe: decaying both rates
 
 Fixed on 2026-12-29, before the runs, under the owner's instruction to keep experiments running.

@@ -425,3 +425,17 @@ def test_the_decay_pilots_stand_for_round_4s_sift_cells(seed):
     """Round 4 reuses the two pilot runs, so their configs must be the same."""
     path = CONFIG_DIR / "generic-decay-pilot" / f"t_sift_s{seed}.yaml"
     assert yaml.safe_load(path.read_text(encoding="utf-8")) == _load4(f"t_sift_s{seed}")
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["pilot_t_nytimes_s42", "t_glove_s1", "t_glove_s42", "t_sift_s1", "t_sift_s42"],
+)
+def test_the_ema_probe_differs_from_round_3_in_the_weight_average_alone(name):
+    with open(f"configs/generic-r3/{name}.yaml", encoding="utf-8") as f:
+        expected = yaml.safe_load(f)
+    with open(f"configs/generic-ema/{name}.yaml", encoding="utf-8") as f:
+        probe = yaml.safe_load(f)
+    assert expected["training"]["ema_decay"] == 0.999
+    expected["training"]["ema_decay"] = 0.9999
+    assert probe == expected

@@ -1,0 +1,239 @@
+{
+  "real_path": "data/glove_250k.npy",
+  "synthetic_paths": [
+    "best=runs/generic/c_glove_s42/synthetic_best.npy",
+    "last=runs/generic/c_glove_s42/synthetic_last.npy"
+  ],
+  "preprocess": "l2",
+  "seed": 42,
+  "ann_settings": {
+    "k": 100,
+    "k_hub": 10,
+    "max_rows": 20000,
+    "nlist": 256,
+    "metric": "angular"
+  },
+  "knn_settings": {
+    "k": 5,
+    "max_rows": 20000
+  },
+  "stats": [
+    {
+      "name": "real",
+      "num_vectors": 50000,
+      "dim": 100,
+      "value_mean": 0.004920051898807287,
+      "value_std": 0.09987889230251312,
+      "value_min": -0.8511760234832764,
+      "value_max": 0.5032374858856201,
+      "exact_zero_fraction": 0.0,
+      "negative_fraction": 0.4827476,
+      "norm_mean": 1.0,
+      "norm_std": 4.9763276166459036e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.3208379745483398,
+      "median_5nn_distance": 1.0051440596580505,
+      "effective_rank": 94.59998321533203,
+      "lid_median": 35.077082146972515,
+      "relative_contrast_median": 1.3894197834890463,
+      "hubness_skew": 5.639745524089706,
+      "ivf_gini": 0.58438884765625,
+      "lid_discarded_queries": 0,
+      "ivf_gini_single": 0.5807324218750001,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256,
+      "ann_measured_ivf_seeds": 20
+    },
+    {
+      "name": "best",
+      "num_vectors": 50000,
+      "dim": 100,
+      "value_mean": 0.005047019571065903,
+      "value_std": 0.09987255930900574,
+      "value_min": -0.7623524069786072,
+      "value_max": 0.5167841911315918,
+      "exact_zero_fraction": 0.0,
+      "negative_fraction": 0.4823008,
+      "norm_mean": 1.0,
+      "norm_std": 2.6581265188951875e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.3165045976638794,
+      "median_5nn_distance": 1.010368525981903,
+      "effective_rank": 94.47845458984375,
+      "lid_median": 37.22544554140852,
+      "relative_contrast_median": 1.3618738075632897,
+      "hubness_skew": 5.160845408830838,
+      "ivf_gini": 0.6216112890625,
+      "lid_discarded_queries": 0,
+      "ivf_gini_single": 0.6265289062499999,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256,
+      "ann_measured_ivf_seeds": 20
+    },
+    {
+      "name": "last",
+      "num_vectors": 50000,
+      "dim": 100,
+      "value_mean": 0.004978591110557318,
+      "value_std": 0.09987599402666092,
+      "value_min": -0.7810622453689575,
+      "value_max": 0.5093199610710144,
+      "exact_zero_fraction": 0.0,
+      "negative_fraction": 0.4822248,
+      "norm_mean": 1.0,
+      "norm_std": 2.6088864402140644e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.3186793327331543,
+      "median_5nn_distance": 1.0164442658424377,
+      "effective_rank": 94.71878814697266,
+      "lid_median": 38.192631557957895,
+      "relative_contrast_median": 1.3551009322478522,
+      "hubness_skew": 5.2418234520171945,
+      "ivf_gini": 0.6179379101562501,
+      "lid_discarded_queries": 0,
+      "ivf_gini_single": 0.634305859375,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256,
+      "ann_measured_ivf_seeds": 20
+    }
+  ],
+  "worst_dimensions": {
+    "best": [
+      {
+        "dim": 25,
+        "wasserstein1": 0.0037519311888480986
+      },
+      {
+        "dim": 12,
+        "wasserstein1": 0.0031430236811709296
+      },
+      {
+        "dim": 87,
+        "wasserstein1": 0.002535724301200364
+      },
+      {
+        "dim": 49,
+        "wasserstein1": 0.0024289360085196954
+      },
+      {
+        "dim": 64,
+        "wasserstein1": 0.002296558598601289
+      },
+      {
+        "dim": 31,
+        "wasserstein1": 0.002291704304148117
+      },
+      {
+        "dim": 40,
+        "wasserstein1": 0.0022430141445366385
+      },
+      {
+        "dim": 44,
+        "wasserstein1": 0.0021272245650771964
+      },
+      {
+        "dim": 65,
+        "wasserstein1": 0.0018844848349032501
+      },
+      {
+        "dim": 18,
+        "wasserstein1": 0.0018497913891990347
+      },
+      {
+        "dim": 59,
+        "wasserstein1": 0.0017702217044727915
+      },
+      {
+        "dim": 61,
+        "wasserstein1": 0.0016543580310099234
+      },
+      {
+        "dim": 46,
+        "wasserstein1": 0.0016389308203255252
+      },
+      {
+        "dim": 34,
+        "wasserstein1": 0.001610137026361176
+      },
+      {
+        "dim": 22,
+        "wasserstein1": 0.0016083290395424445
+      },
+      {
+        "dim": 98,
+        "wasserstein1": 0.0015801069961717512
+      }
+    ],
+    "last": [
+      {
+        "dim": 25,
+        "wasserstein1": 0.0015913407273742243
+      },
+      {
+        "dim": 12,
+        "wasserstein1": 0.0018382194201854935
+      },
+      {
+        "dim": 87,
+        "wasserstein1": 0.0016587485484293916
+      },
+      {
+        "dim": 49,
+        "wasserstein1": 0.0007724291299049587
+      },
+      {
+        "dim": 64,
+        "wasserstein1": 0.0009636746884490402
+      },
+      {
+        "dim": 31,
+        "wasserstein1": 0.0017386676445623544
+      },
+      {
+        "dim": 40,
+        "wasserstein1": 0.0009528208681793855
+      },
+      {
+        "dim": 44,
+        "wasserstein1": 0.0018162692988054425
+      },
+      {
+        "dim": 65,
+        "wasserstein1": 0.0016797500361546047
+      },
+      {
+        "dim": 18,
+        "wasserstein1": 0.0012047383143769055
+      },
+      {
+        "dim": 59,
+        "wasserstein1": 0.0014485203462986183
+      },
+      {
+        "dim": 61,
+        "wasserstein1": 0.0008694409142696814
+      },
+      {
+        "dim": 46,
+        "wasserstein1": 0.0016464933894970962
+      },
+      {
+        "dim": 34,
+        "wasserstein1": 0.001082872677902144
+      },
+      {
+        "dim": 22,
+        "wasserstein1": 0.001100352765738149
+      },
+      {
+        "dim": 98,
+        "wasserstein1": 0.0008602648356049903
+      }
+    ]
+  },
+  "report_html": "runs/generic/c_glove_s42/eda/eda_report.html",
+  "png_files": []
+}

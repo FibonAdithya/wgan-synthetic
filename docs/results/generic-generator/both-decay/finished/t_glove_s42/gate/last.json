@@ -1,0 +1,83 @@
+{
+  "verdict": "fail",
+  "exit_code": 1,
+  "dataset": "glove",
+  "run_dir": "runs/generic/t_glove_s42/eda",
+  "gate_file": "/workspace/queue/work/wgan-synthetic-20261229T090929Z-fae382/gates/glove.yaml",
+  "stats_name": "last",
+  "allow_unset": false,
+  "allow_condition_mismatch": false,
+  "statistics": [
+    {
+      "statistic": "lid_median",
+      "value": 41.84880349805134,
+      "band": {
+        "min": 31.6113,
+        "max": 38.6362
+      },
+      "status": "fail",
+      "reason": "41.84880349805134 is above the band maximum 38.6362"
+    },
+    {
+      "statistic": "relative_contrast_median",
+      "value": 1.3479897210425609,
+      "band": {
+        "min": 1.3547,
+        "max": 1.4243
+      },
+      "status": "fail",
+      "reason": "1.3479897210425609 is below the band minimum 1.3547"
+    },
+    {
+      "statistic": "hubness_skew",
+      "value": 4.715112277578918,
+      "band": {
+        "min": 3.463,
+        "max": 8.3309
+      },
+      "status": "pass"
+    },
+    {
+      "statistic": "ivf_gini",
+      "value": 0.6368889648437499,
+      "band": {
+        "min": 0.5339,
+        "max": 0.6526
+      },
+      "status": "pass"
+    }
+  ],
+  "conditions": {
+    "match": true,
+    "mismatched": [],
+    "checks": [
+      {
+        "condition": "n",
+        "summary_key": "ann_measured_rows",
+        "expected": 20000,
+        "actual": 20000,
+        "match": true
+      },
+      {
+        "condition": "k",
+        "summary_key": "ann_measured_k",
+        "expected": 100,
+        "actual": 100,
+        "match": true
+      },
+      {
+        "condition": "nlist",
+        "summary_key": "ann_measured_nlist",
+        "expected": 256,
+        "actual": 256,
+        "match": true
+      }
+    ],
+    "note": "k_hub is not checked: eda_report records no post-clamp actual for the hubness neighbour depth."
+  },
+  "reasons": [
+    "outside band or unusable: lid_median, relative_contrast_median"
+  ],
+  "ivf_gini_seeds": 20,
+  "ivf_gini_single": 0.6374550781249999
+}

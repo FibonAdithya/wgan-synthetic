@@ -577,6 +577,21 @@ tell whether decay or the spread between runs caused that part.
 We cancel the cell's seed-1 run, because the cell can no longer be admitted, and use the slot for the
 both-decay probe on NYTimes below.
 
+### Fourth and fifth cells of round 4: arm C on GloVe and NYTimes, seed 42
+
+Read on 2026-12-30. Nothing is flagged for copying in either run.
+
+- **GloVe**: the last step passes all four bands. Its loss is 5.98 and the late median is 8.92, against
+  9.96 and 11.74 in round 3, so decay helps at this seed and seed 1 decides whether we admit the cell.
+  LID ends at 38.19, close to the band's upper end of 38.64.
+- **NYTimes**: the last step passes IVF Gini only (LID 66.36, contrast 1.189, hubness skew 6.25). Its
+  loss is 28.6 and the late median is 33.0, against 44.9 and 37.1 in round 3. So decay helps at this
+  seed, but the cell is not admitted.
+
+At seed 42 decay therefore helps arm C on all three corpora, and arm T on SIFT only. We cancel the
+seed-1 runs of arm C on NYTimes and arm T on GloVe, because neither cell can be admitted any more, and
+use the slots for the weight-average probe below.
+
 ## Probe: decaying both rates
 
 Fixed on 2026-12-29, before the runs, under the owner's instruction to keep experiments running.
@@ -604,3 +619,35 @@ drives the climb on NYTimes too if its median LID over steps 91,000 to 100,000 i
 halfway between round 3 (65.5) and round 4 (82.1). Its late median loss is compared with 13.6, round 3's
 plus 1. Round 3 fails three bands on NYTimes, so we do not expect a pass, and this run does not enter
 the "better recipe" rule above.
+
+### Both rates decayed: arm T on GloVe, seed 42
+
+Read on 2026-12-30. The median LID over steps 91,000 to 100,000 is 41.93, above the limit of 41.3, so by
+the rule the ratio does not drive the climb. The result is close to the limit: LID ends 2.4 lower than
+in round 4 and 3.8 higher than in round 3. The critic's Wasserstein estimate no longer turns positive
+at the end (-0.019 over the last 10,000 steps, against 0.067), so that sign change is not needed for LID
+to climb. The last step misses LID (41.85) and contrast (1.348), its loss is 11.8 and the late median is
+11.1, so decaying both rates is not the better recipe for arm T, whatever the SIFT run gives.
+
+## Probe: a longer weight average
+
+Fixed on 2026-12-30, before the runs, under the owner's instruction to keep experiments running.
+
+Decay does two things: it changes training, and it removes the step-to-step noise from the generator's
+final weights. A longer weight average removes that noise too, but leaves training as it is. We
+therefore rerun round 3's arm T, with its constant rate, and raise `training.ema_decay` from 0.999 to
+0.9999, so that the sampled weights average about 10,000 steps in place of 1,000. Configs in
+`configs/generic-ema/` differ from their round-3 namesakes in that key alone: seeds 42 and 1 on SIFT and
+GloVe, after the usual NYTimes pilot. Results go to `/workspace/generic-ema/`.
+
+Reading, at the last step with averaged Gini, against round 3's last-step loss and late median
+(SIFT 7.25 and 7.04 at seed 42, 6.50 and 6.61 at seed 1; GloVe 5.78 and 5.15, 4.08 and 4.75):
+
+- **The average helps arm T on a corpus** if both numbers are lower than round 3's at both seeds.
+- **Weight noise explains decay's gain on SIFT** if the late median is at or below the decay pilot's plus
+  1 at both seeds (3.55 at seed 42, 3.98 at seed 1).
+- **Weight noise explains the LID climb on GloVe** if the median LID over steps 91,000 to 100,000 is at
+  or above 41.3 at seed 42. The generator then has a high LID that the noise hides, and slowing it only
+  reveals this.
+- **It is the better recipe for arm T** if all four runs pass all four bands at the last step. We then
+  run NYTimes at both seeds.

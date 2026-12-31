@@ -743,6 +743,10 @@ Read on 2026-12-31, on the RTX 3060. Nothing is flagged for copying in either ru
 Each of these rules needed seed 42 to hold, so seed 1 cannot change them. The seed-1 run on SIFT had
 already started, so we let it finish. We cancel the one on GloVe.
 
+The seed-1 run on SIFT finished on 2026-12-31 and agrees: its last-step loss is 17.72 and its late median
+17.71, against 6.50 and 6.61 in round 3. It passes none of the four bands, and nothing is flagged for
+copying. The longer average is therefore worse on SIFT at both seeds.
+
 ## Probe: a larger batch
 
 Fixed on 2026-12-31, before the runs, under the owner's instruction to keep experiments running.

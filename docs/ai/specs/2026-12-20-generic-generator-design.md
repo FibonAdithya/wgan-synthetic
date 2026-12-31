@@ -642,6 +642,11 @@ We also repeat round 4 of arm C on SIFT at seed 42 on the new card. On the GTX 1
 seeds 42 and 1 in the last-step loss, we stop comparing runs across the two cards and rerun the baselines
 we need. Results go to `/workspace/generic-card-check/`. The other runs go to the roots of their rounds.
 
+**The card check passes.** Read on 2026-12-31. On the RTX 3060 the last-step loss is 2.30 and the late
+median 2.68, so they move by 0.67 up and 0.34 down, both within 1.2. We therefore keep comparing runs
+across the two cards. This is one run of one arm on SIFT, so it does not show that the card is harmless
+for arm T or on the other corpora. The rerun also passes all four bands at the last step.
+
 ## Probe: decaying both rates
 
 Fixed on 2026-12-29, before the runs, under the owner's instruction to keep experiments running.

@@ -1,0 +1,239 @@
+{
+  "real_path": "data/sift_1m.npy",
+  "synthetic_paths": [
+    "best=runs/generic/c_sift_s42/synthetic_best.npy",
+    "last=runs/generic/c_sift_s42/synthetic_last.npy"
+  ],
+  "preprocess": "l2",
+  "seed": 42,
+  "ann_settings": {
+    "k": 100,
+    "k_hub": 10,
+    "max_rows": 20000,
+    "nlist": 256,
+    "metric": "l2"
+  },
+  "knn_settings": {
+    "k": 5,
+    "max_rows": 20000
+  },
+  "stats": [
+    {
+      "name": "real",
+      "num_vectors": 50000,
+      "dim": 128,
+      "value_mean": 0.05232822149991989,
+      "value_std": 0.07123381644487381,
+      "value_min": 0.0,
+      "value_max": 0.4153096377849579,
+      "exact_zero_fraction": 0.22980328125,
+      "negative_fraction": 0.0,
+      "norm_mean": 1.0,
+      "norm_std": 3.108712220978305e-08,
+      "duplicate_row_fraction": 0.0006199999999999539,
+      "median_pairwise_distance": 1.0995333194732666,
+      "median_5nn_distance": 0.5153149664402008,
+      "effective_rank": 27.99394989013672,
+      "lid_median": 17.738288203443098,
+      "relative_contrast_median": 2.267281670673283,
+      "hubness_skew": 1.8839015220354034,
+      "ivf_gini": 0.30419517578124994,
+      "lid_discarded_queries": 6,
+      "ivf_gini_single": 0.30403671874999993,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256,
+      "ann_measured_ivf_seeds": 20
+    },
+    {
+      "name": "best",
+      "num_vectors": 50000,
+      "dim": 128,
+      "value_mean": 0.05217358469963074,
+      "value_std": 0.07134716212749481,
+      "value_min": -0.17595551908016205,
+      "value_max": 0.4730980694293976,
+      "exact_zero_fraction": 1.5625e-07,
+      "negative_fraction": 0.135593125,
+      "norm_mean": 1.0,
+      "norm_std": 2.2195028037685915e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.1020870208740234,
+      "median_5nn_distance": 0.5181481838226318,
+      "effective_rank": 27.97401237487793,
+      "lid_median": 17.750510310098036,
+      "relative_contrast_median": 2.241081974485284,
+      "hubness_skew": 2.027612911233962,
+      "ivf_gini": 0.30879585937500004,
+      "lid_discarded_queries": 0,
+      "ivf_gini_single": 0.29332187499999995,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256,
+      "ann_measured_ivf_seeds": 20
+    },
+    {
+      "name": "last",
+      "num_vectors": 50000,
+      "dim": 128,
+      "value_mean": 0.052205171436071396,
+      "value_std": 0.07132405042648315,
+      "value_min": -0.17156930267810822,
+      "value_max": 0.4756214916706085,
+      "exact_zero_fraction": 0.0,
+      "negative_fraction": 0.135374375,
+      "norm_mean": 1.0,
+      "norm_std": 2.210520833045848e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.1012942790985107,
+      "median_5nn_distance": 0.5180559158325195,
+      "effective_rank": 27.915367126464844,
+      "lid_median": 17.738062099777437,
+      "relative_contrast_median": 2.241703980972237,
+      "hubness_skew": 2.020965692984572,
+      "ivf_gini": 0.3010711328125,
+      "lid_discarded_queries": 0,
+      "ivf_gini_single": 0.32743750000000005,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256,
+      "ann_measured_ivf_seeds": 20
+    }
+  ],
+  "worst_dimensions": {
+    "best": [
+      {
+        "dim": 59,
+        "wasserstein1": 0.004352877873148684
+      },
+      {
+        "dim": 76,
+        "wasserstein1": 0.004317863090056352
+      },
+      {
+        "dim": 80,
+        "wasserstein1": 0.004271122743680179
+      },
+      {
+        "dim": 118,
+        "wasserstein1": 0.00426636710250929
+      },
+      {
+        "dim": 10,
+        "wasserstein1": 0.00425214978486107
+      },
+      {
+        "dim": 92,
+        "wasserstein1": 0.004208883965548527
+      },
+      {
+        "dim": 60,
+        "wasserstein1": 0.0041713986676809875
+      },
+      {
+        "dim": 36,
+        "wasserstein1": 0.004130980081401551
+      },
+      {
+        "dim": 104,
+        "wasserstein1": 0.004129750899495724
+      },
+      {
+        "dim": 38,
+        "wasserstein1": 0.004063865260367411
+      },
+      {
+        "dim": 8,
+        "wasserstein1": 0.004060922006268467
+      },
+      {
+        "dim": 58,
+        "wasserstein1": 0.004045066116538666
+      },
+      {
+        "dim": 52,
+        "wasserstein1": 0.004019729157674624
+      },
+      {
+        "dim": 64,
+        "wasserstein1": 0.004011857002418861
+      },
+      {
+        "dim": 68,
+        "wasserstein1": 0.00401056790732502
+      },
+      {
+        "dim": 94,
+        "wasserstein1": 0.003986617384974138
+      }
+    ],
+    "last": [
+      {
+        "dim": 59,
+        "wasserstein1": 0.004363673139942785
+      },
+      {
+        "dim": 76,
+        "wasserstein1": 0.004321941535770296
+      },
+      {
+        "dim": 80,
+        "wasserstein1": 0.00425436369676689
+      },
+      {
+        "dim": 118,
+        "wasserstein1": 0.0038112674565017705
+      },
+      {
+        "dim": 10,
+        "wasserstein1": 0.00421238473887758
+      },
+      {
+        "dim": 92,
+        "wasserstein1": 0.004236058197598305
+      },
+      {
+        "dim": 60,
+        "wasserstein1": 0.0041905192864426545
+      },
+      {
+        "dim": 36,
+        "wasserstein1": 0.004165133362626059
+      },
+      {
+        "dim": 104,
+        "wasserstein1": 0.00410049656629823
+      },
+      {
+        "dim": 38,
+        "wasserstein1": 0.004052707663017044
+      },
+      {
+        "dim": 8,
+        "wasserstein1": 0.004056040895974162
+      },
+      {
+        "dim": 58,
+        "wasserstein1": 0.004036571435414793
+      },
+      {
+        "dim": 52,
+        "wasserstein1": 0.004015194850348611
+      },
+      {
+        "dim": 64,
+        "wasserstein1": 0.0038672623942901797
+      },
+      {
+        "dim": 68,
+        "wasserstein1": 0.003987909393781803
+      },
+      {
+        "dim": 94,
+        "wasserstein1": 0.003922815044934084
+      }
+    ]
+  },
+  "report_html": "runs/generic/c_sift_s42/eda/eda_report.html",
+  "png_files": []
+}

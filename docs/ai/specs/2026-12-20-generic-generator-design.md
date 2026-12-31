@@ -659,6 +659,19 @@ undecided. That difference is 0.53, which is smaller than the 0.67 that the last
 check. The round-3 run at seed 1 passes all four bands at the last step and is not flagged for copying.
 Round 3 still does not admit the cell, because its seed-42 run misses hubness (2.057 against 2.0549).
 
+**Decay hurts arm T on GloVe.** Read on 2026-12-31. All four numbers are higher than round 3's.
+
+| arm T on GloVe | last-step loss, round 3 | last-step loss, round 4 | late median, round 3 | late median, round 4 |
+|---|---|---|---|---|
+| seed 42 | 5.78 | 12.58 | 5.15 | 12.07 |
+| seed 1 | 4.08 | 10.72 | 4.75 | 11.38 |
+
+At seed 1 the last step passes hubness skew and IVF Gini and misses LID (44.19) and contrast (1.318).
+Nothing is flagged for copying. The loss is lowest near mid-run, at 3.33 around step 50,000, and then rises
+as LID climbs from 36.5 to 44.0 while the learning rate falls. The round-4 run at seed 1 is from the
+RTX 3060 and the round-3 one from the GTX 1080, but the gap of more than 6 is well above what the
+card check moved.
+
 ## Probe: decaying both rates
 
 Fixed on 2026-12-29, before the runs, under the owner's instruction to keep experiments running.

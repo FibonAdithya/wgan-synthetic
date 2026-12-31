@@ -672,6 +672,12 @@ as LID climbs from 36.5 to 44.0 while the learning rate falls. The round-4 run a
 RTX 3060 and the round-3 one from the GTX 1080, but the gap of more than 6 is well above what the
 card check moved.
 
+**Round 3 of arm T on NYTimes, seed 1.** Read on 2026-12-31. The last-step loss is 6.99 and the late median
+5.83, against 11.25 and 12.56 at seed 42. The last step passes contrast and hubness skew and misses LID
+(59.80, the band ends at 58.81) and IVF Gini (0.711, the band starts at 0.760). Nothing is flagged for
+copying. The two seeds differ by 4 to 7 points of loss with one recipe, so on this corpus one seed cannot
+show a gain of that size.
+
 ## Probe: decaying both rates
 
 Fixed on 2026-12-29, before the runs, under the owner's instruction to keep experiments running.
@@ -798,3 +804,13 @@ Reading, at the last step with averaged Gini, against round 3 (last-step loss an
   gradients less noisy and shows the model twice as many rows, so a lower loss without this says nothing
   about scale.
 - If it helps either arm we run seed 1 of that arm, and the same arm on SIFT and GloVe at seed 42.
+
+**Changed on 2026-12-31, before either run of this probe had started.** Round 3's two seeds of arm T on
+NYTimes turned out to differ by 4 to 7 points of loss, so we do not read this probe at one seed. We run
+seed 1 of both arms whatever seed 42 shows, and compare each seed with round 3 at the same seed (arm T
+at seed 1: 6.99 and 5.83, late LID 60.12; arm C at seed 1 is still queued):
+
+- The larger batch **helps** an arm if both numbers are lower than round 3's at both seeds, and **hurts**
+  it if both are higher at both seeds. Anything else is undecided.
+- It acts through the local scale if it helps and the late LID is also closer to 55.97 at both seeds.
+- If it helps an arm, we run that arm on SIFT and GloVe at seed 42.

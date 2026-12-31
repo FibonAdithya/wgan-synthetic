@@ -442,7 +442,14 @@ def test_the_ema_probe_differs_from_round_3_in_the_weight_average_alone(name):
 
 
 @pytest.mark.parametrize(
-    "name", ["pilot_t_nytimes_s42", "t_nytimes_s42", "c_nytimes_s42"]
+    "name",
+    [
+        "pilot_t_nytimes_s42",
+        "t_nytimes_s42",
+        "c_nytimes_s42",
+        "t_nytimes_s1",
+        "c_nytimes_s1",
+    ],
 )
 def test_the_batch_probe_differs_from_round_3_in_the_batch_size_alone(name):
     with open(f"configs/generic-r3/{name}.yaml", encoding="utf-8") as f:

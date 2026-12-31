@@ -647,6 +647,18 @@ median 2.68, so they move by 0.67 up and 0.34 down, both within 1.2. We therefor
 across the two cards. This is one run of one arm on SIFT, so it does not show that the card is harmless
 for arm T or on the other corpora. The rerun also passes all four bands at the last step.
 
+**Arm C on SIFT is undecided.** Read on 2026-12-31. Both seed-1 runs are from the RTX 3060.
+
+| arm C on SIFT | last-step loss, round 3 | last-step loss, round 4 | late median, round 3 | late median, round 4 |
+|---|---|---|---|---|
+| seed 42 | 2.87 | 1.63 | 4.43 | 3.02 |
+| seed 1 | 2.24 | 2.77 | 3.91 | 2.84 |
+
+Three of the four comparisons favour decay, but the last-step loss at seed 1 does not, so the rule leaves it
+undecided. That difference is 0.53, which is smaller than the 0.67 that the last-step loss moved in the card
+check. The round-3 run at seed 1 passes all four bands at the last step and is not flagged for copying.
+Round 3 still does not admit the cell, because its seed-42 run misses hubness (2.057 against 2.0549).
+
 ## Probe: decaying both rates
 
 Fixed on 2026-12-29, before the runs, under the owner's instruction to keep experiments running.

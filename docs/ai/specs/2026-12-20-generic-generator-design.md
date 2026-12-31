@@ -694,6 +694,14 @@ the run, so it is an observation at one seed. On GloVe the ratio accounts for on
 This lowers what we expect from the probe below, before any of its runs has started: decaying both rates
 also quietens the generator's final weights, and that gave little on SIFT.
 
+### Both rates decayed: arm T on NYTimes, seed 42
+
+Read on 2026-12-31, on the RTX 3060. The median LID over steps 91,000 to 100,000 is 78.21, above the
+limit of 73.8, so by the rule the ratio does not drive the climb on NYTimes. LID jumps from 64 to 78
+between steps 20,000 and 40,000, long before either rate is small, and then stays there. The last step
+passes IVF Gini only, its loss is 21.9 and the late median is 30.0, against a limit of 13.6. Nothing is
+flagged for copying.
+
 ## Probe: a longer weight average
 
 Fixed on 2026-12-30, before the runs, under the owner's instruction to keep experiments running.
@@ -716,3 +724,43 @@ Reading, at the last step with averaged Gini, against round 3's last-step loss a
   reveals this.
 - **It is the better recipe for arm T** if all four runs pass all four bands at the last step. We then
   run NYTimes at both seeds.
+
+### The weight average at seed 42
+
+Read on 2026-12-31, on the RTX 3060. Nothing is flagged for copying in either run.
+
+| arm T, seed 42 | last-step loss, round 3 | last-step loss, longer average | late median, round 3 | late median, longer average | bands passed |
+|---|---|---|---|---|---|
+| SIFT | 7.25 | 9.77 | 7.04 | 9.06 | 0 of 4 |
+| GloVe | 5.78 | 8.36 | 5.15 | 6.72 | 3 of 4 (LID 39.09 misses) |
+
+- The longer average does not help arm T on either corpus: all four numbers are higher than round 3's.
+- Weight noise does not explain decay's gain on SIFT: the late median is 9.06 and the limit was 3.55.
+- Weight noise does not explain the LID climb on GloVe: the late median LID is 39.26 and the limit was
+  41.3.
+- It is not the better recipe for arm T.
+
+Each of these rules needed seed 42 to hold, so seed 1 cannot change them. The seed-1 run on SIFT had
+already started, so we let it finish. We cancel the one on GloVe.
+
+## Probe: a larger batch
+
+Fixed on 2026-12-31, before the runs, under the owner's instruction to keep experiments running.
+
+No run passes NYTimes at the last step, and the errors there are in the local statistics. The critic
+sees each row's 20 nearest neighbours within its batch of 512, which is about 4% of the rows, while the
+gate measures LID over the nearest 100 of 20,000, which is 0.5%. So the critic judges neighbourhoods at a
+coarser scale than the gate does. We double `training.batch_size` to 1024 and keep the 20 neighbours, so
+that they cover about 2%. Configs in `configs/generic-batch/` differ from their round-3 namesakes in that
+key alone: arms C and T on NYTimes at seed 42, after the usual pilot. Results go to
+`/workspace/generic-batch/`.
+
+Reading, at the last step with averaged Gini, against round 3 (last-step loss and late median 11.25 and
+12.56 for arm T, 44.9 and 37.1 for arm C):
+
+- **The larger batch helps an arm** if both numbers are lower than round 3's.
+- **It acts through the local scale** if, as well, the median LID over steps 91,000 to 100,000 is closer to
+  the real 55.97 than round 3's (65.54 for arm T, 51.28 for arm C). A larger batch also makes the
+  gradients less noisy and shows the model twice as many rows, so a lower loss without this says nothing
+  about scale.
+- If it helps either arm we run seed 1 of that arm, and the same arm on SIFT and GloVe at seed 42.

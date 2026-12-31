@@ -439,3 +439,16 @@ def test_the_ema_probe_differs_from_round_3_in_the_weight_average_alone(name):
     assert expected["training"]["ema_decay"] == 0.999
     expected["training"]["ema_decay"] = 0.9999
     assert probe == expected
+
+
+@pytest.mark.parametrize(
+    "name", ["pilot_t_nytimes_s42", "t_nytimes_s42", "c_nytimes_s42"]
+)
+def test_the_batch_probe_differs_from_round_3_in_the_batch_size_alone(name):
+    with open(f"configs/generic-r3/{name}.yaml", encoding="utf-8") as f:
+        expected = yaml.safe_load(f)
+    with open(f"configs/generic-batch/{name}.yaml", encoding="utf-8") as f:
+        probe = yaml.safe_load(f)
+    assert expected["training"]["batch_size"] == 512
+    expected["training"]["batch_size"] = 1024
+    assert probe == expected

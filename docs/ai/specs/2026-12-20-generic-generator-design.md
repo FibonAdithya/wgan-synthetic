@@ -839,6 +839,14 @@ decides. The last step passes LID (58.18), contrast and hubness skew and misses 
 band starts at 0.760 and round 3 had 0.747. Nothing is flagged for copying. The run took 6.3 hours in
 place of about 3.2.
 
+### The larger batch, arm C at seed 42
+
+Read on 2027-01-01. The last-step loss is 14.72 and the late median 11.48, against 44.9 and 37.11 in round 3,
+and the late LID is 56.58 against 51.28. So this seed also points to a gain through the local scale. Round
+3's run at this seed was unusually poor, so seed 1 is the harder comparison: 11.91 and 13.17, with a late
+LID of 56.96. The last step passes LID (56.66) and contrast and misses hubness skew (1.686, the band starts
+at 2.006) and IVF Gini (0.699, against 0.667 in round 3). Nothing is flagged for copying.
+
 ## Probe: the critic's neighbourhood size
 
 Fixed on 2027-01-01, before the runs, under the owner's instruction to keep experiments running.

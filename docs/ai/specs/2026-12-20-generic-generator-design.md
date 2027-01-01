@@ -922,3 +922,11 @@ neighbour probe above):
 - It **moves arm T off the line** if the last step's Gini is more than 0.03 above the line at both seeds.
 - If it helps, it goes to SIFT and GloVe at seed 42. If it moves arm T off the line but does not help, we
   combine it with whatever setting lowers the late LID.
+
+### Seed 1 only where it can change the reading
+
+Added on 2027-01-01, before any run of the neighbour or mean-pooling probes had finished. Each of these probes
+needs both seeds to show that a change helps or that it moves arm T off the line. If seed 42 shows neither (at
+least one of the two losses is not below round 3's, and the last step's Gini is not more than 0.03 above the
+line), seed 1 cannot give a positive reading, so we cancel it and report that the change is not shown to
+help. We queue the seed-1 runs after all the seed-42 runs, so that there is time to decide.

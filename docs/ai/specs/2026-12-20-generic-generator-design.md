@@ -691,8 +691,8 @@ Arm T is worse at both seeds. Its seed-1 run has a loss of 6 to 9 until step 80,
 62.6 to 76.8. Arm C is better with decay at seed 42 and worse at seed 1. Both arms' round-4 runs end with LID
 between 66 and 82 at both seeds, so the rule is undecided for arm C because round 3's seed-42 run is itself
 so poor. Round 3 of arm C at seed 1 passes three bands at the last step and misses IVF Gini (0.724). Nothing
-is flagged for copying. With this the decay comparison is complete: decay helps arm T on SIFT, hurts it on
-GloVe and NYTimes, and is undecided for arm C on SIFT and NYTimes.
+is flagged for copying. With this the decay comparison is complete: decay helps arm T on SIFT and arm C on GloVe,
+hurts arm T on GloVe and NYTimes, and is undecided for arm C on SIFT and NYTimes.
 
 ## Probe: decaying both rates
 

@@ -855,6 +855,13 @@ larger batch is undecided for arm T**, and arm T does not go to SIFT and GloVe w
 passes hubness skew (2.34) and IVF Gini (0.763) and misses LID (66.56) and contrast (1.1996). Nothing is
 flagged for copying.
 
+### The larger batch, arm C at seed 1
+
+Read on 2027-01-01. The last-step loss is 14.40 and the late median 10.04, against 11.91 and 13.17 in round 3.
+One is higher and one lower, so **the larger batch is undecided for arm C too**, and the probe ends here: it
+takes neither arm to SIFT and GloVe. The last step passes LID (54.81) and contrast and misses hubness skew
+(1.737) and IVF Gini (0.688). Nothing is flagged for copying.
+
 ### On NYTimes, arm T's Gini follows its LID
 
 This is an observation made on 2027-01-01 after seeing the results, not a rule fixed before them. Over all

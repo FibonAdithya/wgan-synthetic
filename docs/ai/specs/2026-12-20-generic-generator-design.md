@@ -678,6 +678,22 @@ card check moved.
 copying. The two seeds differ by 4 to 7 points of loss with one recipe, so on this corpus one seed cannot
 show a gain of that size.
 
+**Decay hurts arm T on NYTimes, and arm C is undecided.** Read on 2027-01-01.
+
+| NYTimes | last-step loss, round 3 | last-step loss, round 4 | late median, round 3 | late median, round 4 |
+|---|---|---|---|---|
+| arm T, seed 42 | 11.25 | 34.94 | 12.56 | 35.05 |
+| arm T, seed 1 | 6.99 | 29.05 | 5.83 | 31.09 |
+| arm C, seed 42 | 44.9 | 28.6 | 37.11 | 33.0 |
+| arm C, seed 1 | 11.91 | 30.01 | 13.17 | 28.18 |
+
+Arm T is worse at both seeds. Its seed-1 run has a loss of 6 to 9 until step 80,000, and then LID climbs from
+62.6 to 76.8. Arm C is better with decay at seed 42 and worse at seed 1. Both arms' round-4 runs end with LID
+between 66 and 82 at both seeds, so the rule is undecided for arm C because round 3's seed-42 run is itself
+so poor. Round 3 of arm C at seed 1 passes three bands at the last step and misses IVF Gini (0.724). Nothing
+is flagged for copying. With this the decay comparison is complete: decay helps arm T on SIFT, hurts it on
+GloVe and NYTimes, and is undecided for arm C on SIFT and NYTimes.
+
 ## Probe: decaying both rates
 
 Fixed on 2026-12-29, before the runs, under the owner's instruction to keep experiments running.
@@ -814,3 +830,37 @@ at seed 1: 6.99 and 5.83, late LID 60.12; arm C at seed 1 is still queued):
   it if both are higher at both seeds. Anything else is undecided.
 - It acts through the local scale if it helps and the late LID is also closer to 55.97 at both seeds.
 - If it helps an arm, we run that arm on SIFT and GloVe at seed 42.
+
+### The larger batch, arm T at seed 42
+
+Read on 2027-01-01. The last-step loss is 8.94 and the late median 7.11, against 11.25 and 12.56 in round 3,
+and the late LID is 59.65 against 65.54. So this seed points to a gain through the local scale, and seed 1
+decides. The last step passes LID (58.18), contrast and hubness skew and misses IVF Gini: 0.697, where the
+band starts at 0.760 and round 3 had 0.747. Nothing is flagged for copying. The run took 6.3 hours in
+place of about 3.2.
+
+## Probe: the critic's neighbourhood size
+
+Fixed on 2027-01-01, before the runs, under the owner's instruction to keep experiments running.
+
+Doubling the batch changes three things at once: the 20 neighbours cover a smaller share of the rows, the
+gradients are less noisy, and the model sees twice as many rows. Here we change the share alone, by changing
+`model.critic_k` at round 3's batch of 512. With 10 neighbours they cover about 2% of the batch, as in the
+larger-batch probe, at about half its cost. We also run 40 neighbours, about 8%, because IVF Gini is too low
+in every NYTimes run with a constant rate. Gini measures how unevenly the rows fill k-means cells, which is
+about density differences between regions, and a wider neighbourhood may show the critic more of them.
+Configs in `configs/generic-k10/` and `configs/generic-k40/` differ from their round-3 namesakes in that key
+alone: arm T on NYTimes at seeds 42 and 1, each after its own pilot. Results go to `/workspace/generic-k10/`
+and `/workspace/generic-k40/`.
+
+Reading, at the last step with averaged Gini, against round 3 at the same seed (last-step loss and late median
+11.25 and 12.56 at seed 42, 6.99 and 5.83 at seed 1; late LID 65.54 and 60.12; Gini 0.7473 and 0.7107):
+
+- A neighbourhood size **helps** if both loss numbers are lower at both seeds, and **hurts** if both are
+  higher at both seeds. Anything else is undecided.
+- **The share of the batch explains the larger batch's effect** if that probe helps arm T and 10
+  neighbours help too, with a late LID closer to 55.97 at both seeds. If the larger batch helps and 10
+  neighbours do not, the gain comes from the less noisy gradients or the extra rows.
+- **The neighbourhood size controls the clustering error** if Gini at the last step is higher than round
+  3's at both seeds for one of the two sizes, and lower at both seeds for the other.
+- A size that helps goes to SIFT and GloVe at seed 42, because we want one recipe for all three corpora.

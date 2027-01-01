@@ -459,3 +459,17 @@ def test_the_batch_probe_differs_from_round_3_in_the_batch_size_alone(name):
     assert expected["training"]["batch_size"] == 512
     expected["training"]["batch_size"] = 1024
     assert probe == expected
+
+
+@pytest.mark.parametrize("k", [10, 40])
+@pytest.mark.parametrize(
+    "name", ["pilot_t_nytimes_s42", "t_nytimes_s42", "t_nytimes_s1"]
+)
+def test_the_neighbour_probe_differs_from_round_3_in_critic_k_alone(name, k):
+    with open(f"configs/generic-r3/{name}.yaml", encoding="utf-8") as f:
+        expected = yaml.safe_load(f)
+    with open(f"configs/generic-k{k}/{name}.yaml", encoding="utf-8") as f:
+        probe = yaml.safe_load(f)
+    assert expected["model"]["critic_k"] == 20
+    expected["model"]["critic_k"] = k
+    assert probe == expected

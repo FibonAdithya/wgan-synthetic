@@ -847,6 +847,28 @@ and the late LID is 56.58 against 51.28. So this seed also points to a gain thro
 LID of 56.96. The last step passes LID (56.66) and contrast and misses hubness skew (1.686, the band starts
 at 2.006) and IVF Gini (0.699, against 0.667 in round 3). Nothing is flagged for copying.
 
+### The larger batch, arm T at seed 1
+
+Read on 2027-01-01. The last-step loss is 8.94 and the late median 11.46, against 6.99 and 5.83 in round 3,
+and the late LID is 66.89 against 60.12. Both losses are higher here and both were lower at seed 42, so **the
+larger batch is undecided for arm T**, and arm T does not go to SIFT and GloVe with it. The last step
+passes hubness skew (2.34) and IVF Gini (0.763) and misses LID (66.56) and contrast (1.1996). Nothing is
+flagged for copying.
+
+### On NYTimes, arm T's Gini follows its LID
+
+This is an observation made on 2027-01-01 after seeing the results, not a rule fixed before them. Over all
+seven 100,000-step runs of arm T on NYTimes (two seeds each of rounds 3 and 4 and of the larger batch, and the
+both-decay run at seed 42), the last step's averaged Gini is almost a straight line in its LID:
+
+    Gini = 0.3140 + 0.006641 x LID        r = 0.997, largest miss 0.007
+
+So the seed, the decay and the batch size move the model along one line, and real is not on it. At real's LID of
+55.97 the line gives a Gini of 0.686, and real has 0.800. To reach the Gini band the line needs a LID of 67.2,
+and the LID band ends at 58.81. Where LID is at the top of its band the line gives 0.705, which is 0.056 below
+the Gini band. **No run on this line can pass both bands**, so more seeds of these recipes cannot solve
+NYTimes. We need a change that moves the model off the line.
+
 ## Probe: the critic's neighbourhood size
 
 Fixed on 2027-01-01, before the runs, under the owner's instruction to keep experiments running.
@@ -872,3 +894,31 @@ Reading, at the last step with averaged Gini, against round 3 at the same seed (
 - **The neighbourhood size controls the clustering error** if Gini at the last step is higher than round
   3's at both seeds for one of the two sizes, and lower at both seeds for the other.
 - A size that helps goes to SIFT and GloVe at seed 42, because we want one recipe for all three corpora.
+
+**Added on 2027-01-01, before any run of this probe had started.** A higher Gini can come from a higher LID alone
+(see "On NYTimes, arm T's Gini follows its LID"), so the clustering rule above does not show that a size
+controls the clustering. We therefore also read each run against the line:
+
+- A size **moves arm T off the line** if the last step's averaged Gini is more than 0.03 above
+  0.3140 + 0.006641 x LID at both seeds. The seven earlier runs lie within 0.007 of it. We claim better
+  clustering only if this holds.
+
+## Probe: mean pooling in the critic
+
+Fixed on 2027-01-01, before the runs, under the owner's instruction to keep experiments running.
+
+For each row the critic passes its 20 neighbours through an edge network and keeps the maximum of each feature
+over them. The maximum depends on one neighbour per feature, so it says little about how far away the
+neighbours are on average. That average is what tells a dense region from a sparse one, and a generator whose
+regions are too alike in density has too low a Gini. We change `model.critic_edge_pool` from max to mean.
+Configs in `configs/generic-meanpool/` differ from their round-3 namesakes in that key alone: arm T on
+NYTimes at seeds 42 and 1, after a pilot. Results go to `/workspace/generic-meanpool/`.
+
+Reading, at the last step with averaged Gini, against round 3 at the same seed (the numbers are in the
+neighbour probe above):
+
+- Mean pooling **helps** if the last-step loss and the late median are both lower at both seeds, and **hurts** if
+  both are higher at both seeds. Anything else is undecided.
+- It **moves arm T off the line** if the last step's Gini is more than 0.03 above the line at both seeds.
+- If it helps, it goes to SIFT and GloVe at seed 42. If it moves arm T off the line but does not help, we
+  combine it with whatever setting lowers the late LID.

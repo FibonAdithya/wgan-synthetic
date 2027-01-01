@@ -473,3 +473,16 @@ def test_the_neighbour_probe_differs_from_round_3_in_critic_k_alone(name, k):
     assert expected["model"]["critic_k"] == 20
     expected["model"]["critic_k"] = k
     assert probe == expected
+
+
+@pytest.mark.parametrize(
+    "name", ["pilot_t_nytimes_s42", "t_nytimes_s42", "t_nytimes_s1"]
+)
+def test_the_mean_pool_probe_differs_from_round_3_in_the_pooling_alone(name):
+    with open(f"configs/generic-r3/{name}.yaml", encoding="utf-8") as f:
+        expected = yaml.safe_load(f)
+    with open(f"configs/generic-meanpool/{name}.yaml", encoding="utf-8") as f:
+        probe = yaml.safe_load(f)
+    assert expected["model"]["critic_edge_pool"] == "max"
+    expected["model"]["critic_edge_pool"] = "mean"
+    assert probe == expected

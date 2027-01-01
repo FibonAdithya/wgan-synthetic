@@ -1,0 +1,239 @@
+{
+  "real_path": "data/nytimes_250k_l2_clean.npy",
+  "synthetic_paths": [
+    "best=runs/generic/t_nytimes_s1/synthetic_best.npy",
+    "last=runs/generic/t_nytimes_s1/synthetic_last.npy"
+  ],
+  "preprocess": "l2",
+  "seed": 42,
+  "ann_settings": {
+    "k": 100,
+    "k_hub": 10,
+    "max_rows": 20000,
+    "nlist": 256,
+    "metric": "angular"
+  },
+  "knn_settings": {
+    "k": 5,
+    "max_rows": 20000
+  },
+  "stats": [
+    {
+      "name": "real",
+      "num_vectors": 50000,
+      "dim": 256,
+      "value_mean": 0.00029404458473436534,
+      "value_std": 0.062499307096004486,
+      "value_min": -0.324775367975235,
+      "value_max": 0.31607556343078613,
+      "exact_zero_fraction": 0.0,
+      "negative_fraction": 0.4981146875,
+      "norm_mean": 1.0,
+      "norm_std": 2.203599258621125e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.403799295425415,
+      "median_5nn_distance": 1.2048945426940918,
+      "effective_rank": 247.4195556640625,
+      "lid_median": 55.97422906108723,
+      "relative_contrast_median": 1.2705325931542948,
+      "hubness_skew": 2.5287887763407393,
+      "ivf_gini": 0.8005255664062499,
+      "lid_discarded_queries": 0,
+      "ivf_gini_single": 0.7767078125,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256,
+      "ann_measured_ivf_seeds": 20
+    },
+    {
+      "name": "best",
+      "num_vectors": 50000,
+      "dim": 256,
+      "value_mean": 0.0007261982536874712,
+      "value_std": 0.06249578297138214,
+      "value_min": -0.3349393606185913,
+      "value_max": 0.3353517949581146,
+      "exact_zero_fraction": 0.0,
+      "negative_fraction": 0.495170859375,
+      "norm_mean": 1.0,
+      "norm_std": 2.1303137032191444e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.362705945968628,
+      "median_5nn_distance": 1.121586561203003,
+      "effective_rank": 160.1644287109375,
+      "lid_median": 55.226711568548055,
+      "relative_contrast_median": 1.2489869686106112,
+      "hubness_skew": 3.1879498124066807,
+      "ivf_gini": 0.68299607421875,
+      "lid_discarded_queries": 0,
+      "ivf_gini_single": 0.6829429687499999,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256,
+      "ann_measured_ivf_seeds": 20
+    },
+    {
+      "name": "last",
+      "num_vectors": 50000,
+      "dim": 256,
+      "value_mean": -0.0016266314778476954,
+      "value_std": 0.06247883290052414,
+      "value_min": -0.35560643672943115,
+      "value_max": 0.3043619394302368,
+      "exact_zero_fraction": 0.0,
+      "negative_fraction": 0.510329375,
+      "norm_mean": 1.0,
+      "norm_std": 2.1835159458305498e-08,
+      "duplicate_row_fraction": 0.0,
+      "median_pairwise_distance": 1.376737117767334,
+      "median_5nn_distance": 1.174538791179657,
+      "effective_rank": 201.4997100830078,
+      "lid_median": 66.56026268111877,
+      "relative_contrast_median": 1.1996182822128283,
+      "hubness_skew": 2.336794196763036,
+      "ivf_gini": 0.76291822265625,
+      "lid_discarded_queries": 0,
+      "ivf_gini_single": 0.7628640625,
+      "ann_measured_rows": 20000,
+      "ann_measured_k": 100,
+      "ann_measured_nlist": 256,
+      "ann_measured_ivf_seeds": 20
+    }
+  ],
+  "worst_dimensions": {
+    "best": [
+      {
+        "dim": 34,
+        "wasserstein1": 0.03993929334869787
+      },
+      {
+        "dim": 222,
+        "wasserstein1": 0.03483593854690268
+      },
+      {
+        "dim": 92,
+        "wasserstein1": 0.01971261940088697
+      },
+      {
+        "dim": 7,
+        "wasserstein1": 0.03139124653671652
+      },
+      {
+        "dim": 16,
+        "wasserstein1": 0.029279931205291106
+      },
+      {
+        "dim": 157,
+        "wasserstein1": 0.027712411336463356
+      },
+      {
+        "dim": 28,
+        "wasserstein1": 0.0027145524363047803
+      },
+      {
+        "dim": 233,
+        "wasserstein1": 0.02664891114220633
+      },
+      {
+        "dim": 25,
+        "wasserstein1": 0.026590464615352277
+      },
+      {
+        "dim": 254,
+        "wasserstein1": 0.002546701953309336
+      },
+      {
+        "dim": 121,
+        "wasserstein1": 0.026183928352539076
+      },
+      {
+        "dim": 17,
+        "wasserstein1": 0.005363123736553821
+      },
+      {
+        "dim": 91,
+        "wasserstein1": 0.025694355336522916
+      },
+      {
+        "dim": 127,
+        "wasserstein1": 0.012418293264575546
+      },
+      {
+        "dim": 201,
+        "wasserstein1": 0.010358134849528099
+      },
+      {
+        "dim": 220,
+        "wasserstein1": 0.02445596691903793
+      }
+    ],
+    "last": [
+      {
+        "dim": 34,
+        "wasserstein1": 0.012316916287083408
+      },
+      {
+        "dim": 222,
+        "wasserstein1": 0.010325509547112229
+      },
+      {
+        "dim": 92,
+        "wasserstein1": 0.032216921644504015
+      },
+      {
+        "dim": 7,
+        "wasserstein1": 0.0006240263970911126
+      },
+      {
+        "dim": 16,
+        "wasserstein1": 0.006634523338376581
+      },
+      {
+        "dim": 157,
+        "wasserstein1": 0.001364633157467612
+      },
+      {
+        "dim": 28,
+        "wasserstein1": 0.02696137074124481
+      },
+      {
+        "dim": 233,
+        "wasserstein1": 0.0013391473864536748
+      },
+      {
+        "dim": 25,
+        "wasserstein1": 0.006025083988773522
+      },
+      {
+        "dim": 254,
+        "wasserstein1": 0.02622215127526484
+      },
+      {
+        "dim": 121,
+        "wasserstein1": 0.011790647113729876
+      },
+      {
+        "dim": 17,
+        "wasserstein1": 0.025930004651352763
+      },
+      {
+        "dim": 91,
+        "wasserstein1": 0.0024685180472554906
+      },
+      {
+        "dim": 127,
+        "wasserstein1": 0.025552469536887536
+      },
+      {
+        "dim": 201,
+        "wasserstein1": 0.025408012103578657
+      },
+      {
+        "dim": 220,
+        "wasserstein1": 0.013624690195070253
+      }
+    ]
+  },
+  "report_html": "runs/generic/t_nytimes_s1/eda/eda_report.html",
+  "png_files": []
+}

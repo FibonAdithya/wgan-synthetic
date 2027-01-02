@@ -491,11 +491,17 @@ def test_the_mean_pool_probe_differs_from_round_3_in_the_pooling_alone(name):
 @pytest.mark.parametrize(
     "name", ["pilot_t_nytimes_s42", "t_nytimes_s42", "t_nytimes_s1"]
 )
-def test_the_mixture_probe_differs_from_round_3_in_the_components_alone(name):
+@pytest.mark.parametrize(
+    "config_dir, components",
+    [("generic-mixture", 64), ("generic-mixture16", 16), ("generic-mixture256", 256)],
+)
+def test_the_mixture_probes_differ_from_round_3_in_the_components_alone(
+    name, config_dir, components
+):
     with open(f"configs/generic-r3/{name}.yaml", encoding="utf-8") as f:
         expected = yaml.safe_load(f)
-    with open(f"configs/generic-mixture/{name}.yaml", encoding="utf-8") as f:
+    with open(f"configs/{config_dir}/{name}.yaml", encoding="utf-8") as f:
         probe = yaml.safe_load(f)
     assert "transformer_components" not in expected["model"]
-    expected["model"]["transformer_components"] = 64
+    expected["model"]["transformer_components"] = components
     assert probe == expected

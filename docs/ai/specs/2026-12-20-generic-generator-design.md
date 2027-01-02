@@ -983,3 +983,52 @@ Reading, at the last step with averaged Gini, against round 3 at the same seed:
 - We run seed 1 only if seed 42 shows one of the two, as for the other probes. It runs before the seed-1 runs of
   the neighbour probe if there is time to choose, because it tests the line and they no longer can.
 - If it helps or moves arm T off the line, it goes to SIFT and GloVe at seed 42, because we want one recipe.
+
+### Seed 42: off the line, with LID too low
+
+Read on 2027-01-02. The last step has a loss of 13.34 and a late median of 13.62, against 11.25 and 12.56 in
+round 3. Both are higher, so mixture noise **cannot be read as helping**, and seed 1 decides between "hurts" and
+undecided. The last step has LID 38.53, contrast 1.303, hubness skew 2.566 and IVF Gini 0.7099. Contrast and
+hubness pass, and LID and Gini miss low. Nothing is flagged for copying.
+
+The line gives a Gini of 0.570 at that LID, so this run lies 0.140 above it, and the rule asks for 0.03. Seed 42
+therefore moves arm T off the line, and seed 1 has to run. It goes ahead of the seed-1 run with 40 neighbours.
+The run with 10 neighbours had already started.
+
+The seven runs that gave the line have LIDs from 58 to 82, so 38.5 is an extrapolation. Arm T's round-2 run has
+the same model and critic at a higher learning rate, and a low LID. It has LID 22.22 and Gini 0.445 (from one
+k-means seed), which is 0.016 below the line, so the line roughly holds there too.
+
+We then looked for what lowers LID. We estimate LID from the nearest k rows among 20,000, as the gate does with
+k = 100, on one draw of the saved samples and of real (the median over 4,000 queries):
+
+| k | 10 | 20 | 50 | 100 | 200 |
+|---|---:|---:|---:|---:|---:|
+| mixture noise, seed 42, last step | 53.4 | 48.4 | 42.5 | 38.3 | 35.5 |
+| real | 36.2 | 40.2 | 49.3 | 55.8 | 60.1 |
+
+The mixture's LID falls as the neighbourhood grows and real's rises. Among 50,000 generated rows, 90% of a row's 20
+nearest neighbours come from its own component, so the components are separate clusters. With 64 equal components, one
+holds about 312 of the 20,000 rows, so 100 neighbours take in a third of it. We think this is why LID at k = 100
+is low. This is an explanation made after seeing the run, and the next probe tests it.
+
+## Probe: the number of components
+
+Fixed on 2027-01-02, before the runs, under the owner's instruction to keep experiments running.
+
+If LID is low because 100 neighbours fill much of a component, larger components should raise it. We therefore
+change `model.transformer_components` alone: 16 components hold about 1,250 of the gate's 20,000 rows each, and
+256 hold about 78, fewer than the 100 neighbours. Configs are in `configs/generic-mixture16/` and
+`configs/generic-mixture256/`, for arm T on NYTimes, each after its own pilot. Results go to
+`/workspace/generic-mixture16/` and `/workspace/generic-mixture256/`.
+
+Reading, at the last step with averaged Gini, at seed 42 first:
+
+- **The size of the components sets LID** if LID at 16 components is at least 5 above the 38.53 of 64
+  components. If it is not, the explanation above is wrong. We make no prediction for 256, because there the
+  neighbourhood always spans several components.
+- Each count is read against round 3 at the same seed and against the line, by the same rules as 64 components.
+- We run seed 1 of a count only if its seed-42 run has both loss numbers below round 3's (11.25 and 12.56), or
+  lies more than 0.03 above the line with a last-step loss below the 13.34 of 64 components. Being off the line
+  is not enough here, because 64 components already show that.
+- A count that helps at both seeds goes to SIFT and GloVe at seed 42.

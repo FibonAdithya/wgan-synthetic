@@ -955,6 +955,10 @@ Read on 2027-01-02. Nothing is flagged for copying. Round 3's numbers at this se
   It neither helps nor raises Gini, so seed 1 cannot change the reading. It had already started when we read
   this, so we let it finish.
 
+Seed 1 of mean pooling finished on 2027-01-02 and collapses in the same way: the last-step loss is 79.75 and
+the late median 80.21, against 6.99 and 5.83 in round 3, with LID 24.70 and Gini 0.223. So **mean pooling hurts
+arm T on NYTimes**. Nothing is flagged for copying.
+
 ## Probe: mixture noise
 
 Fixed on 2027-01-02, before the runs, under the owner's instruction to keep experiments running.

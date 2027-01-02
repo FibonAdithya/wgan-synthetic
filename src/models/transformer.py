@@ -98,6 +98,13 @@ class TransformerGenerator(nn.Module):
     (`check_output_nonneg` in `src.train.train_wgan_gp`). With it the output
     has exact zeros, as SIFT does. The trainer's `normalize_l2` follows when
     `model.output_normalize` is on.
+
+    With `num_components` K the noise is a mixture. The largest of the first K
+    entries of z picks one of K components, each equally likely, and the
+    component's learned embedding is added to the tokens, which are cut from
+    the other entries. A continuous map of one Gaussian cannot tear it into
+    separate clusters; a discrete choice can. The choice is read from z, so
+    every caller still draws `randn(n, latent_dim)`.
     """
 
     def __init__(
@@ -110,9 +117,17 @@ class TransformerGenerator(nn.Module):
         heads: int,
         mlp_dim: int,
         output_nonneg: bool,
+        num_components: int = 0,
     ):
         super().__init__()
-        if num_tokens < 1 or latent_dim % num_tokens != 0:
+        token_noise = latent_dim - num_components
+        if num_components and (token_noise < 1 or token_noise % num_tokens != 0):
+            raise ValueError(
+                f"transformer_components must leave noise that the tokens divide: "
+                f"got latent_dim {latent_dim}, transformer_components "
+                f"{num_components}, transformer_tokens {num_tokens}"
+            )
+        if num_tokens < 1 or token_noise % num_tokens != 0:
             raise ValueError(
                 f"transformer_tokens must divide latent_dim: got latent_dim "
                 f"{latent_dim}, transformer_tokens {num_tokens}"
@@ -121,11 +136,18 @@ class TransformerGenerator(nn.Module):
             raise ValueError(f"transformer_depth must be positive, got {depth}")
         self.latent_dim = int(latent_dim)
         self.num_tokens = int(num_tokens)
-        self.token_dim = self.latent_dim // self.num_tokens
+        self.num_components = int(num_components)
+        self.token_dim = token_noise // self.num_tokens
         self.output_nonneg = bool(output_nonneg)
         self.embed = nn.Linear(self.token_dim, width)
         self.pos = nn.Parameter(torch.empty(self.num_tokens, width))
         nn.init.normal_(self.pos, std=0.02)
+        if self.num_components:
+            # As large as the embedded noise, so components differ from the start.
+            self.components = nn.Parameter(
+                torch.empty(self.num_components, self.num_tokens, width)
+            )
+            nn.init.normal_(self.components, std=0.5)
         self.blocks = nn.ModuleList(
             TransformerBlock(width, heads, mlp_dim) for _ in range(depth)
         )
@@ -134,7 +156,11 @@ class TransformerGenerator(nn.Module):
 
     def forward(self, z: Tensor) -> Tensor:
         n = z.shape[0]
-        h = self.embed(z.reshape(n, self.num_tokens, self.token_dim)) + self.pos
+        k = self.num_components
+        tokens = z[:, k:].reshape(n, self.num_tokens, self.token_dim)
+        h = self.embed(tokens) + self.pos
+        if k:
+            h = h + self.components[z[:, :k].argmax(dim=1)]
         for block in self.blocks:
             h = block(h)
         x = self.readout(self.norm(h).reshape(n, -1))

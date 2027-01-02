@@ -647,6 +647,14 @@ def _build_transformer(
     nonneg = model_cfg["output_nonneg"]
     if not isinstance(nonneg, bool):
         raise ValueError(f"model.output_nonneg must be true or false, got {nonneg!r}")
+    components = 0
+    if "transformer_components" in model_cfg:
+        components = model_cfg["transformer_components"]
+        if type(components) is not int or components < 2:
+            raise ValueError(
+                "model.transformer_components must be an integer of at least 2, "
+                f"got {components!r}"
+            )
     return TransformerGenerator(
         latent_dim=int(model_cfg["latent_dim"]),
         output_dim=output_dim,
@@ -656,6 +664,7 @@ def _build_transformer(
         heads=int(model_cfg["transformer_heads"]),
         mlp_dim=int(model_cfg["transformer_mlp_dim"]),
         output_nonneg=nonneg,
+        num_components=components,
     )
 
 
@@ -675,6 +684,11 @@ def build_generator(model_cfg: Mapping[str, Any], output_dim: int) -> nn.Module:
         raise ValueError(
             "model.output_nonneg is read by generator_type 'transformer' only, "
             f"got generator_type {kind!r}"
+        )
+    if "transformer_components" in model_cfg and kind != "transformer":
+        raise ValueError(
+            "model.transformer_components is read by generator_type 'transformer' "
+            f"only, got generator_type {kind!r}"
         )
     n_flags = model_cfg.get("n_flags")
     if n_flags is not None:

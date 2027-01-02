@@ -141,3 +141,78 @@ def test_heads_must_divide_width():
 def test_depth_must_be_positive():
     with pytest.raises(ValueError, match="depth"):
         build_generator(dict(CFG, transformer_depth=0), output_dim=10)
+
+
+def _mixture(**changes):
+    torch.manual_seed(0)
+    cfg = dict(CFG, latent_dim=28, transformer_components=4, **changes)
+    return build_generator(cfg, output_dim=10)
+
+
+def _noise(n=6, seed=1):
+    return torch.randn(n, 28, generator=torch.Generator().manual_seed(seed))
+
+
+def test_component_is_the_largest_of_the_first_noise_entries():
+    """Catches a component read from the wrong entries, or from their values:
+    entries that change without changing which is largest must not matter."""
+    g = _mixture()
+    z = _noise()
+    c = z[:, :4].argmax(dim=1)
+    same = z.clone()
+    same[:, :4] = torch.nn.functional.one_hot(c, 4).float()
+    assert torch.equal(g(z), g(same))
+    other = z.clone()
+    other[:, :4] = torch.nn.functional.one_hot((c + 1) % 4, 4).float()
+    assert ((g(z) - g(other)).abs().amax(dim=1) > 1e-3).all()
+
+
+def test_mixture_tokens_read_the_rest_of_the_noise():
+    """Catches the within-component noise being dropped or overlapping."""
+    g = _mixture()
+    assert g.embed.in_features == 6
+    z = _noise().requires_grad_(True)
+    g(z).sum().backward()
+    assert (z.grad[:, :4] == 0).all()
+    assert (z.grad[:, 4:].abs().sum(dim=0) > 0).all()
+
+
+def test_only_drawn_components_get_a_gradient():
+    """Catches an embedding that is a buffer, or one shared by all rows."""
+    g = _mixture()
+    z = _noise()
+    z[:, :4] = torch.tensor([0.0, 0.0, 1.0, 0.0])
+    g(z).sum().backward()
+    per_component = g.components.grad.abs().sum(dim=(1, 2))
+    assert per_component[2] > 0
+    assert (per_component[[0, 1, 3]] == 0).all()
+
+
+def test_without_the_key_the_generator_is_unchanged():
+    """Catches a new parameter that would stop old checkpoints loading."""
+    names = dict(build_generator(dict(CFG), output_dim=10).named_parameters())
+    assert "components" not in names
+
+
+@pytest.mark.parametrize("value", [0, 1, -4, True, 4.0, "4"])
+def test_component_count_must_be_an_int_of_at_least_two(value):
+    with pytest.raises(ValueError, match="transformer_components"):
+        build_generator(dict(CFG, transformer_components=value), output_dim=10)
+
+
+@pytest.mark.parametrize("value", [5, 24, 28])
+def test_components_must_leave_noise_the_tokens_divide(value):
+    with pytest.raises(ValueError, match="transformer_components"):
+        build_generator(dict(CFG, transformer_components=value), output_dim=10)
+
+
+def test_factory_refuses_components_on_other_types():
+    """Catches the key being ignored by a generator without components."""
+    cfg = {
+        "latent_dim": 16,
+        "generator_hidden_dims": [8],
+        "negative_slope": 0.2,
+        "transformer_components": 4,
+    }
+    with pytest.raises(ValueError, match="transformer_components"):
+        build_generator(cfg, output_dim=10)

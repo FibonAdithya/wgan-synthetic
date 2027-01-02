@@ -486,3 +486,16 @@ def test_the_mean_pool_probe_differs_from_round_3_in_the_pooling_alone(name):
     assert expected["model"]["critic_edge_pool"] == "max"
     expected["model"]["critic_edge_pool"] = "mean"
     assert probe == expected
+
+
+@pytest.mark.parametrize(
+    "name", ["pilot_t_nytimes_s42", "t_nytimes_s42", "t_nytimes_s1"]
+)
+def test_the_mixture_probe_differs_from_round_3_in_the_components_alone(name):
+    with open(f"configs/generic-r3/{name}.yaml", encoding="utf-8") as f:
+        expected = yaml.safe_load(f)
+    with open(f"configs/generic-mixture/{name}.yaml", encoding="utf-8") as f:
+        probe = yaml.safe_load(f)
+    assert "transformer_components" not in expected["model"]
+    expected["model"]["transformer_components"] = 64
+    assert probe == expected

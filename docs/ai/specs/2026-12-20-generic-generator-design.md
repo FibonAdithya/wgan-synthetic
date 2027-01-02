@@ -937,3 +937,45 @@ needs both seeds to show that a change helps or that it moves arm T off the line
 least one of the two losses is not below round 3's, and the last step's Gini is not more than 0.03 above the
 line), seed 1 cannot give a positive reading, so we cancel it and report that the change is not shown to
 help. We queue the seed-1 runs after all the seed-42 runs, so that there is time to decide.
+
+### The neighbour and mean-pooling probes at seed 42
+
+Read on 2027-01-02. Nothing is flagged for copying. Round 3's numbers at this seed are 11.25 and 12.56.
+
+| arm T on NYTimes, seed 42 | last-step loss | late median | LID, last step | Gini, last step | Gini on the line at that LID |
+|---|---|---|---|---|---|
+| 10 neighbours | 10.60 | 9.66 | 66.66 | 0.761 | 0.757 |
+| 40 neighbours | 10.46 | 10.39 | 64.49 | 0.745 | 0.742 |
+| mean pooling | 82.67 | 75.3 | 24.22 | 0.215 | 0.475 |
+
+- **Neither neighbourhood size moves arm T off the line.** Both runs land within 0.005 of a line we fixed before
+  they ran, and the rule asked for 0.03 at both seeds. So the line held on two runs it was not fitted to.
+- Both sizes have both losses below round 3's at this seed, so seed 1 decides whether either helps.
+- **Mean pooling collapses.** LID falls from step 10,000 to the end and the effective rank ends at 46 of 247.
+  It neither helps nor raises Gini, so seed 1 cannot change the reading. It had already started when we read
+  this, so we let it finish.
+
+## Probe: mixture noise
+
+Fixed on 2027-01-02, before the runs, under the owner's instruction to keep experiments running.
+
+Six changes to the training and the critic have left arm T on the line or made it worse, so we now change the
+generator. Arm T maps one Gaussian to the corpus by a continuous function, and a continuous function cannot tear
+one blob into separate clusters. It can only stretch it, which costs LID. This may be why Gini rises only when
+LID does. We therefore give the generator a discrete choice: `model.transformer_components` set to 64 makes the
+largest of the first 64 noise entries pick one of 64 components, each equally likely, and we add that
+component's learned embedding to the tokens. The other 448 entries are the noise within a component. Components
+may still overlap, and the model can ignore them. Equal shares do not rule out a high Gini, because tight and
+loose components fill k-means cells unevenly. Configs in `configs/generic-mixture/` differ from their round-3
+namesakes in that key alone: arm T on NYTimes at seeds 42 and 1, after a pilot. Results go to
+`/workspace/generic-mixture/`.
+
+Reading, at the last step with averaged Gini, against round 3 at the same seed:
+
+- Mixture noise **helps** if the last-step loss and the late median are both lower at both seeds, and **hurts** if
+  both are higher at both seeds. Anything else is undecided.
+- It **moves arm T off the line** if the last step's Gini is more than 0.03 above 0.3140 + 0.006641 x LID at both
+  seeds. If it does not, one Gaussian's continuity is not what holds the model on the line.
+- We run seed 1 only if seed 42 shows one of the two, as for the other probes. It runs before the seed-1 runs of
+  the neighbour probe if there is time to choose, because it tests the line and they no longer can.
+- If it helps or moves arm T off the line, it goes to SIFT and GloVe at seed 42, because we want one recipe.

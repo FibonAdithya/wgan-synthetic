@@ -959,6 +959,13 @@ Seed 1 of mean pooling finished on 2027-01-02 and collapses in the same way: the
 the late median 80.21, against 6.99 and 5.83 in round 3, with LID 24.70 and Gini 0.223. So **mean pooling hurts
 arm T on NYTimes**. Nothing is flagged for copying.
 
+Seed 1 with 10 neighbours also finished on 2027-01-02. The last-step loss is 5.99 and the late median 6.67,
+against 6.99 and 5.83 in round 3. One is lower and one higher, so **10 neighbours are undecided**, and they do not
+go to SIFT and GloVe. The last step has LID 63.06 and Gini 0.746, which is 0.013 above the line, so this size does
+not move arm T off it. Gini is above round 3's at both seeds (0.761 against 0.747, and 0.746 against 0.711). The
+rule on the clustering error also needs 40 neighbours to be below round 3 at both seeds, so it waits for that
+size's seed-1 run. Contrast and hubness pass, LID and Gini miss, and nothing is flagged for copying.
+
 ## Probe: mixture noise
 
 Fixed on 2027-01-02, before the runs, under the owner's instruction to keep experiments running.

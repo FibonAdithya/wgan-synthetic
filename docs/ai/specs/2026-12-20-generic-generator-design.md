@@ -1019,6 +1019,25 @@ nearest neighbours come from its own component, so the components are separate c
 holds about 312 of the 20,000 rows, so 100 neighbours take in a third of it. We think this is why LID at k = 100
 is low. This is an explanation made after seeing the run, and the next probe tests it.
 
+### Seed 1: off the line again, and a worse loss
+
+Read on 2027-01-02. The last step has a loss of 12.95 and a late median of 13.10, against 6.99 and 5.83 in
+round 3. It has LID 42.32, contrast 1.278, hubness skew 2.279 and IVF Gini 0.7039. Contrast and hubness pass, LID
+and Gini miss low, and nothing is flagged for copying.
+
+- Both losses are higher than round 3's at both seeds, so **64 components hurt arm T on NYTimes**.
+- The line gives 0.595 at that LID, so the run lies 0.109 above it, after 0.140 at seed 42. So **mixture noise
+  moves arm T off the line**, which no change to the training or the critic did.
+
+By the rule above, moving off the line sends 64 components to SIFT and GloVe at seed 42, although the loss on
+NYTimes is worse. Fixed before those runs: we read each against round 3 at seed 42 (last-step loss and late
+median 7.25 and 7.04 on SIFT, 5.78 and 5.15 on GloVe). If both are lower we run seed 1 on that corpus. If not,
+64 components are not shown to help there, and we stop. They run after the probe below.
+
+LID is still rising when both runs end. The trainer's ten-evaluation median goes from 26.5 at its lowest to 40.9
+at the end of seed 1, and from 31.6 to 38.4 at seed 42. So part of the gap may be unfinished training. We do not
+test that yet, because the number of components may matter more.
+
 ## Probe: the number of components
 
 Fixed on 2027-01-02, before the runs, under the owner's instruction to keep experiments running.

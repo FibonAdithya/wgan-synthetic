@@ -489,11 +489,20 @@ def test_the_mean_pool_probe_differs_from_round_3_in_the_pooling_alone(name):
 
 
 @pytest.mark.parametrize(
-    "name", ["pilot_t_nytimes_s42", "t_nytimes_s42", "t_nytimes_s1"]
-)
-@pytest.mark.parametrize(
-    "config_dir, components",
-    [("generic-mixture", 64), ("generic-mixture16", 16), ("generic-mixture256", 256)],
+    "config_dir, components, name",
+    [
+        (config_dir, components, name)
+        for config_dir, components in [
+            ("generic-mixture", 64),
+            ("generic-mixture16", 16),
+            ("generic-mixture256", 256),
+        ]
+        for name in ["pilot_t_nytimes_s42", "t_nytimes_s42", "t_nytimes_s1"]
+    ]
+    + [
+        ("generic-mixture", 64, "t_sift_s42"),
+        ("generic-mixture", 64, "t_glove_s42"),
+    ],
 )
 def test_the_mixture_probes_differ_from_round_3_in_the_components_alone(
     name, config_dir, components
